@@ -87,6 +87,15 @@ UART_X, UART_W = -33.15, 8.0                              # J1 UART debug cable 
 SMA = (-53.0, 18.0)                                       # x, z of the hole centre
 SMA_D = 6.6                                               # printed holes come out ~0.1 mm small
 SMA_CAP = 0.3                                             # teardrop cut-off above the circle top
+# Second SMA bulkhead jack, same type, for the LTE add-on module (SIM7080G on J2, U.FL J3) on a
+# U.FL pigtail. West wall above the USB-C window: the north wall next to the WiFi jack is
+# blocked behind by the J1/J2 sockets and the module itself, the other walls by terminals and
+# relays. Above the board at this end nothing is taller than 12.3 mm (ESP32 module, USB-C),
+# so the jack body has room at the same height as the WiFi jack. y = 12.5 leaves ~1.3 mm
+# between its 8 mm nut and a USB-C overmould (12.35 mm max) and keeps the body clear of the
+# north clip tab. SMA_LTE = None leaves the wall closed.
+SMA_LTE = (12.5, 18.0)                                    # y, z of the hole centre (west wall)
+LTE_MODULE = (-41.4, 8.6, -8.25, 19.05, 19.5, 23.6)       # add-on envelope x0 x1 y0 y1 z0 z1 (check only)
 VENT_D = 3.4                                              # low wall vents: 45 deg diamonds, 5 mm pitch
 LID_HEX = (3.0, 1.2)                                      # lid vents: hexagon across flats, web
 LID_VENT_ZONES = [(45.2, 62.8, -7.5, 7.5),                # relays (x0 x1 y0 y1)
@@ -251,6 +260,12 @@ if SMA:
     t = r * 2 ** 0.5 - zt                                 # half width of the flat top
     cuts.append(Part.makeCylinder(r, WALL + 2, V(sx, Y1 - 1, sz), V(0, 1, 0)))
     cuts.append(wall_prism("N", [(sx - k, sz + k), (sx + k, sz + k), (sx + t, sz + zt), (sx - t, sz + zt)]))
+if SMA_LTE:                                                # same teardrop hole, west wall
+    r, (sy, sz) = SMA_D / 2, SMA_LTE
+    k, zt = r / 2 ** 0.5, r + SMA_CAP
+    t = r * 2 ** 0.5 - zt
+    cuts.append(Part.makeCylinder(r, WALL + 2, V(X0 - WALL - 1, sy, sz), V(1, 0, 0)))
+    cuts.append(wall_prism("W", [(sy - k, sz + k), (sy + k, sz + k), (sy + t, sz + zt), (sy - t, sz + zt)]))
 # Clip windows through the wall: the catch can be pushed in from outside with a screwdriver
 CLIP_W, CLIP_Z0, CLIP_Z1 = 8.0, H - 8.0, H - 5.6
 for x in CLIP_X:
@@ -339,6 +354,17 @@ if SMA:
     checks["sma_body_hits"] = [label for label, s in pcb_solids if body.common(s).Volume > 0.001]
     checks["sma_body_lid_mm3"] = round(body.common(lid).Volume, 3)
     assert not checks["sma_body_hits"] and checks["sma_body_lid_mm3"] == 0, checks
+if SMA_LTE:
+    # Same 10.2 x 12 mm body behind the west wall: board parts, lid, and the plugged-in LTE
+    # add-on (not in the board STEP, so its envelope box) must stay clear.
+    body = Part.makeCylinder(5.1, 12.0, V(X0, SMA_LTE[0], SMA_LTE[1]), V(1, 0, 0))
+    checks["sma_lte_body_hits"] = [label for label, s in pcb_solids if body.common(s).Volume > 0.001]
+    checks["sma_lte_body_lid_mm3"] = round(body.common(lid).Volume, 3)
+    checks["sma_lte_body_module_mm3"] = round(body.common(box(*LTE_MODULE)).Volume, 3)
+    # Nut (8 mm hex, 9.24 across corners) next to a USB-C overmould (12.35 mm wide max)
+    checks["sma_lte_nut_usb_gap_mm"] = round(SMA_LTE[0] - 9.24 / 2 - (USB_C[0] + 12.35 / 2), 2)
+    assert not checks["sma_lte_body_hits"] and checks["sma_lte_body_lid_mm3"] == 0, checks
+    assert checks["sma_lte_body_module_mm3"] == 0 and checks["sma_lte_nut_usb_gap_mm"] > 0.5, checks
 # MDB lid tab vs header top (the 2 mm left above it are for the plug latch, not modelled)
 checks["mdb_tab_header_gap_mm"] = round(MDB_TAB_Z - max(
     s.BoundBox.ZMax for _, s in pcb_solids

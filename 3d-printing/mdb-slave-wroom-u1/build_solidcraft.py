@@ -315,8 +315,12 @@ def build(variant):
     P("uart_x", p["UART_X"], "UART debug slot, north wall")
     P("uart_w", p["UART_W"], "UART debug slot width")
     if p["SMA"]:
-        P("sma_x", p["SMA"][0], "SMA jack hole centre x, north wall")
+        P("sma_x", p["SMA"][0], "SMA jack hole centre x, north wall (WiFi)")
         P("sma_z", p["SMA"][1], "SMA jack hole centre height")
+    if p.get("SMA_LTE"):
+        P("sma_lte_y", p["SMA_LTE"][0], "LTE SMA jack hole centre y, west wall")
+        P("sma_lte_z", p["SMA_LTE"][1], "LTE SMA jack hole centre height")
+    if p["SMA"] or p.get("SMA_LTE"):
         P("sma_d", p["SMA_D"], "SMA jack hole diameter (panel cutout 6.5)")
         P("sma_cap", p["SMA_CAP"], "teardrop cut-off above the hole top")
     P("led_x", p["LEDS"][0][0], "LED window")
@@ -449,19 +453,25 @@ def build(variant):
                                                     "h + 3", "1")),
          wall_cut("Cable slots", "N", lambda k: (k.rect("antenna_x - 1.5", "antenna_x + 1.5", "h - 2", "h + 1"),
                                                 k.rect("uart_x - uart_w / 2", "uart_x + uart_w / 2", "h - 2", "h + 1")))]
-    if p["SMA"]:
-        # round hole plus a teardrop top cut off just above the circle (prints without support)
+    def sma_hole(name, side, sa, sz):
+        """Round hole plus a teardrop top cut off just above the circle (prints without support).
+        sa, sz: parameter names of the centre in wall coordinates."""
         def cap(k):
             a, b = "sma_d / 2 * 0.70710678", "(sma_d / 2 + sma_cap)"
             t = "(sma_d / 2 * 1.41421356 - %s)" % b
-            k.polygon([("sma_x - %s" % a, "sma_z"), ("sma_x + %s" % a, "sma_z"), ("sma_x + %s" % a, "sma_z + %s" % a),
-                       ("sma_x + %s" % t, "sma_z + %s" % b), ("sma_x - %s" % t, "sma_z + %s" % b),
-                       ("sma_x - %s" % a, "sma_z + %s" % a)],
+            k.polygon([("%s - %s" % (sa, a), sz), ("%s + %s" % (sa, a), sz), ("%s + %s" % (sa, a), "%s + %s" % (sz, a)),
+                       ("%s + %s" % (sa, t), "%s + %s" % (sz, b)), ("%s - %s" % (sa, t), "%s + %s" % (sz, b)),
+                       ("%s - %s" % (sa, a), "%s + %s" % (sz, a))],
                       [(0, "2 * %s" % a), (1, a), (3, "2 * %s" % t), (5, a), (2, "(%s - %s) * 1.41421356" % (b, a))],
-                      [(0, "sma_z"), (5, "sma_x - %s" % a), (3, "sma_z + %s" % b)])
+                      [(0, sz), (5, "%s - %s" % (sa, a)), (3, "%s + %s" % (sz, b))])
         # two steps: SolidCraft does not split a circle and an overlapping polygon into regions
-        f.append(wall_cut("SMA jack hole", "N", lambda k: k.circle("sma_x", "sma_z", "sma_d")))
-        f.append(wall_cut("SMA jack hole cap", "N", cap))
+        f.append(wall_cut(name, side, lambda k: k.circle(sa, sz, "sma_d")))
+        f.append(wall_cut(name + " cap", side, cap))
+
+    if p["SMA"]:
+        sma_hole("SMA jack hole", "N", "sma_x", "sma_z")
+    if p.get("SMA_LTE"):
+        sma_hole("LTE SMA jack hole", "W", "sma_lte_y", "sma_lte_z")
     s.group("Connector windows", sum(([n + " sketch", n] for n in f), []))
 
     # ---------------------------------------------------------------- terminal wire windows
