@@ -769,6 +769,28 @@ void network_disable_modem_probe(void) {
     s_modem_probe_disabled = true;
 }
 
+/* Modem found: true (and s_wifi_awaiting_apn set) when NVS has no APN
+ * but the STA has saved credentials, so this boot should run on WiFi.
+ * Own noinline frame with static buffers — network_init() runs on the
+ * 3.5 KB main task, and these locals inside its frame overflowed it
+ * during the WiFi/SoftAP start. */
+static __attribute__((noinline)) bool wifi_until_apn_check(void) {
+    static char apn[MODEM_APN_MAX], pin[MODEM_PIN_MAX];
+    static wifi_config_t sta_cfg;
+    modem_lte_mode_t mode;
+    if (modem_nvs_load(apn, sizeof(apn), pin, sizeof(pin), &mode) == ESP_OK) return false;
+
+    cred_backup_restore_wifi_if_empty();
+    memset(&sta_cfg, 0, sizeof(sta_cfg));
+    esp_wifi_get_config(WIFI_IF_STA, &sta_cfg);
+    if (sta_cfg.sta.ssid[0] == 0) return false;
+
+    ESP_LOGW(TAG, "modem present but no APN in NVS — staying on WiFi until an APN is set");
+    s_wifi_awaiting_apn = true;
+    s_user_committed_wifi = true;   /* lets network_wifi_configure work */
+    return true;
+}
+
 void network_init(void) {
     /* PPP IPCP-completion event group — created before any handler
      * registration so the GOT_IP callback always finds a non-NULL handle. */
@@ -866,20 +888,7 @@ void network_init(void) {
      * plugged in), stay on WiFi until someone enters an APN instead of
      * sitting offline on the captive portal. Without WiFi credentials
      * the cellular branch below asks for the APN as before. */
-    char apn_probe[MODEM_APN_MAX], pin_probe[MODEM_PIN_MAX];
-    modem_lte_mode_t mode_probe;
-    if (modem_present &&
-        modem_nvs_load(apn_probe, sizeof(apn_probe), pin_probe, sizeof(pin_probe), &mode_probe) != ESP_OK) {
-        cred_backup_restore_wifi_if_empty();
-        wifi_config_t probe_cfg = {0};
-        esp_wifi_get_config(WIFI_IF_STA, &probe_cfg);
-        if (probe_cfg.sta.ssid[0] != 0) {
-            ESP_LOGW(TAG, "modem present but no APN in NVS — staying on WiFi until an APN is set");
-            s_wifi_awaiting_apn = true;
-            s_user_committed_wifi = true;   /* lets network_wifi_configure work */
-            modem_present = false;
-        }
-    }
+    if (modem_present && wifi_until_apn_check()) modem_present = false;
 
     if (modem_present) {
         ESP_LOGI(TAG, "cellular branch — WiFi STA will NOT be initialised");
