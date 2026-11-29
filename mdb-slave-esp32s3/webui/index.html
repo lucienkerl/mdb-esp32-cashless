@@ -791,6 +791,9 @@
           'device, find this unit under <em>Devices</em>, tap the Wi-Fi icon, ' +
           'and use the new SSID + password shown there.' +
         '</div>' +
+        /* Filled only when a modem board waits on WiFi for its APN (the
+         * saved WiFi may be out of reach, so this view can stay up). */
+        '<div id="uplink_switch" style="margin-top:14px;text-align:left"></div>' +
       '</div>'
     );
   }
@@ -1171,6 +1174,7 @@
       renderUplinkSwitch(info);
     } else if (currentView === "claimed_connecting") {
       renderClaimedConnecting(info);
+      if (info.uplink_switch && info.uplink_switch.awaiting_apn) renderUplinkSwitch(info);
     } else if (currentView === "cellular_config") {
       /* Same control as the post-claim "claimed" view — pre-claim, this is
        * the only reliably reachable place to switch to WiFi: the
