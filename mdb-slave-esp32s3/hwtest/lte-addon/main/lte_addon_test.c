@@ -38,7 +38,7 @@
 #include "nvs.h"
 #include "sdkconfig.h"
 
-#define FW_VERSION       "1.0"
+#define FW_VERSION       "1.1"
 
 #define PIN_BOARD_ID     GPIO_NUM_3    /* 10k pull-down on the WROOM-1U PCB */
 #define PIN_DETECT       GPIO_NUM_42
@@ -226,8 +226,11 @@ static bool wait_line(const char *prefix, char *out, size_t outlen, int timeout_
 static void modem_uart_init(int baud)
 {
     if (uart_is_driver_installed(MODEM_UART)) {
-        uart_set_baudrate(MODEM_UART, baud);
-        uart_flush_input(MODEM_UART);
+        /* No uart_flush_input() here: it waits forever for the driver's RX
+         * lock, which modem_rx_task (higher priority) re-takes every 20 ms.
+         * Dropping the already-split lines is enough. */
+        if (baud != s_baud) uart_set_baudrate(MODEM_UART, baud);
+        xQueueReset(s_lines);
         s_baud = baud;
         return;
     }
@@ -400,7 +403,7 @@ static bool try_bauds(void)
 static bool test_power_on(void)
 {
     section("2. Einschalten / AT-Kommunikation");
-    modem_uart_init(MODEM_BAUD);
+    if (s_baud != MODEM_BAUD) modem_uart_init(MODEM_BAUD);
     uint32_t rx_before = s_rx_bytes;
 
     if (at_alive(3, 400)) {
