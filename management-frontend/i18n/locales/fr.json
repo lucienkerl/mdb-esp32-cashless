@@ -847,7 +847,18 @@
     "contactPhone": "Téléphone d'assistance",
     "contactWhatsapp": "WhatsApp",
     "contactHours": "Disponibilité",
-    "contactEmail": "E-mail de contact"
+    "contactEmail": "E-mail de contact",
+    "deleteMachine": "Supprimer le distributeur",
+    "deleteMachineHint": "Supprime le distributeur avec ses compartiments, son stock et ses plans. Les ventes de l'appareil restent dans les rapports et l'appareil reste enregistré.",
+    "deleteConfirmTitle": "Supprimer « {name} » ?",
+    "deleteUnnamed": "distributeur sans nom",
+    "deleteConfirmIntro": "Voici ce qui se passe :",
+    "deleteConsequenceData": "Les compartiments, le stock dans le distributeur, les réaffectations prévues, les notes de tournée, les affiches et les analyses sont supprimés. Le stock du distributeur n'est pas remis en entrepôt.",
+    "deleteConsequenceSales": "Les ventes de l'appareil restent dans le chiffre d'affaires et les rapports, sans distributeur. Les ventes saisies à la main ou importées de Nayax sont également supprimées.",
+    "deleteConsequenceDevice": "L'appareil est détaché et reste enregistré sous « Appareils ». Vous pouvez l'attribuer à un autre distributeur.",
+    "deleteIrreversible": "Cette action est irréversible.",
+    "deleteConfirmButton": "Supprimer définitivement",
+    "deleteFailed": "Le distributeur n'a pas pu être supprimé"
   },
   "insights": {
     "productSwap": "Remplacement de produit",
@@ -1812,7 +1823,8 @@
       "machine_unassigned_from_cash_book": "Machine retirée de la caisse",
       "cash_book_settings_updated": "Paramètres de caisse mis à jour",
       "poster_printed": "Affiche imprimée",
-      "slot_change_applied": "Emplacements réaménagés"
+      "slot_change_applied": "Emplacements réaménagés",
+      "machine_deleted": "Distributeur supprimé"
     },
     "field": {
       "machine": "Machine",
@@ -1848,7 +1860,8 @@
       "slotsRebuilt": "Réaménagés",
       "slotsSkipped": "Non réaménagés",
       "returnedToWarehouse": "Retour à l'entrepôt",
-      "writtenOff": "Mis au rebut"
+      "writtenOff": "Mis au rebut",
+      "salesKept": "Ventes conservées"
     }
   },
   "deals": {

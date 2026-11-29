@@ -29,6 +29,15 @@ class MachinesViewModel : ViewModel() {
 
     init {
         loadMachines()
+        // A machine deleted on its detail screen disappears from the list
+        // without waiting for the next refresh.
+        viewModelScope.launch {
+            MachineRepository.deletedMachines.collect { id ->
+                _uiState.value = _uiState.value.copy(
+                    machines = _uiState.value.machines.filter { it.machine.id != id }
+                )
+            }
+        }
     }
 
     fun loadMachines() {

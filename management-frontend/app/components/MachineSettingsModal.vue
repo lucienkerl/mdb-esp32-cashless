@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from '~/components/ui/dialog'
 import { IconTrash } from '@tabler/icons-vue'
 import QRCode from 'qrcode'
@@ -30,16 +31,21 @@ const props = defineProps<{
   publicListing: boolean
   /** Latest readings of the board's temperature sensors, to name and pick them. */
   tempReadings?: TempReading[]
+  /** Shown in the delete confirmation. */
+  machineName?: string | null
+  /** Whether a device is assigned: the delete confirmation then says it is kept. */
+  hasDevice?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:open', value: boolean): void
   (e: 'saved'): void
+  (e: 'deleted'): void
 }>()
 
 const { t } = useI18n()
 const supabase = useSupabaseClient()
-const { updateMachineSettings } = useMachines()
+const { updateMachineSettings, deleteMachine } = useMachines()
 
 type MachineSettingsForm = LocationModel & { nayax_machine_id: string | null; item_number_offset: number; linked_selections: boolean; temp_sensors: TempSensorSetting[] }
 
@@ -279,6 +285,31 @@ function clearLocation() {
 function cancel() {
   emit('update:open', false)
 }
+
+// ── Delete machine ──────────────────────────────────────────────────────────
+const deleteOpen = ref(false)
+const deleting = ref(false)
+const deleteError = ref<string | null>(null)
+
+function openDelete() {
+  deleteError.value = null
+  deleteOpen.value = true
+}
+
+async function confirmDeleteMachine() {
+  deleting.value = true
+  deleteError.value = null
+  try {
+    await deleteMachine(props.machineId)
+    deleteOpen.value = false
+    emit('update:open', false)
+    emit('deleted')
+  } catch (err) {
+    deleteError.value = (err as Error).message || t('machineSettings.deleteFailed')
+  } finally {
+    deleting.value = false
+  }
+}
 </script>
 
 <template>
@@ -515,6 +546,22 @@ function cancel() {
             </div>
           </template>
         </div>
+
+        <!-- ── Delete machine ──────────────────────────────────── -->
+        <div class="rounded-xl border border-destructive/40 p-4">
+          <p class="text-sm font-medium">{{ t('machineSettings.deleteMachine') }}</p>
+          <p class="mt-1 text-xs text-muted-foreground">{{ t('machineSettings.deleteMachineHint') }}</p>
+          <button
+            type="button"
+            class="mt-3 inline-flex h-9 items-center gap-1.5 rounded-md border border-destructive/50 px-3 text-sm font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
+            :disabled="saving"
+            data-testid="delete-machine"
+            @click="openDelete"
+          >
+            <IconTrash class="size-4" />
+            {{ t('machineSettings.deleteMachine') }}
+          </button>
+        </div>
       </div>
 
       <DialogFooter class="flex items-center justify-between gap-2 sm:justify-between">
@@ -547,6 +594,41 @@ function cancel() {
             {{ t('machineSettings.save') }}
           </button>
         </div>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+
+  <Dialog :open="deleteOpen" @update:open="(v) => { if (!deleting) deleteOpen = v }">
+    <DialogContent class="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>{{ t('machineSettings.deleteConfirmTitle', { name: machineName || t('machineSettings.deleteUnnamed') }) }}</DialogTitle>
+        <DialogDescription>{{ t('machineSettings.deleteConfirmIntro') }}</DialogDescription>
+      </DialogHeader>
+      <ul class="list-disc space-y-1.5 pl-5 text-sm">
+        <li>{{ t('machineSettings.deleteConsequenceData') }}</li>
+        <li>{{ t('machineSettings.deleteConsequenceSales') }}</li>
+        <li v-if="hasDevice">{{ t('machineSettings.deleteConsequenceDevice') }}</li>
+      </ul>
+      <p class="text-sm font-medium text-destructive">{{ t('machineSettings.deleteIrreversible') }}</p>
+      <p v-if="deleteError" class="text-xs text-destructive">{{ deleteError }}</p>
+      <DialogFooter class="gap-2">
+        <button
+          type="button"
+          class="h-9 rounded-md border border-input bg-background px-4 text-sm font-medium shadow-sm hover:bg-accent"
+          :disabled="deleting"
+          @click="deleteOpen = false"
+        >
+          {{ t('machineSettings.cancel') }}
+        </button>
+        <button
+          type="button"
+          class="h-9 rounded-md bg-destructive px-4 text-sm font-medium text-destructive-foreground shadow hover:bg-destructive/90 disabled:opacity-50"
+          :disabled="deleting"
+          data-testid="confirm-delete-machine"
+          @click="confirmDeleteMachine"
+        >
+          {{ deleting ? t('common.deleting') : t('machineSettings.deleteConfirmButton') }}
+        </button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

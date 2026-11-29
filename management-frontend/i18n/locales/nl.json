@@ -847,7 +847,18 @@
     "contactPhone": "Supporttelefoon",
     "contactWhatsapp": "WhatsApp",
     "contactHours": "Bereikbaarheid",
-    "contactEmail": "Contact-e-mail"
+    "contactEmail": "Contact-e-mail",
+    "deleteMachine": "Automaat verwijderen",
+    "deleteMachineHint": "Verwijdert de automaat met vakken, voorraad en plannen. De verkopen van het apparaat blijven in de rapporten en het apparaat blijft geregistreerd.",
+    "deleteConfirmTitle": "“{name}” verwijderen?",
+    "deleteUnnamed": "automaat zonder naam",
+    "deleteConfirmIntro": "Dit gebeurt er:",
+    "deleteConsequenceData": "Vakken, voorraad in de automaat, geplande vakwijzigingen, tournotities, posters en analyses worden verwijderd. De voorraad in de automaat wordt niet teruggeboekt naar het magazijn.",
+    "deleteConsequenceSales": "De verkopen van het apparaat blijven in omzet en rapporten, zonder automaat. Handmatig ingevoerde of uit Nayax geïmporteerde verkopen worden ook verwijderd.",
+    "deleteConsequenceDevice": "Het apparaat wordt losgekoppeld en blijft geregistreerd onder “Apparaten”. Je kunt het aan een andere automaat toewijzen.",
+    "deleteIrreversible": "Dit kan niet ongedaan worden gemaakt.",
+    "deleteConfirmButton": "Definitief verwijderen",
+    "deleteFailed": "Automaat kon niet worden verwijderd"
   },
   "insights": {
     "productSwap": "Productvervanging",
@@ -1812,7 +1823,8 @@
       "machine_unassigned_from_cash_book": "Machine verwijderd uit kasboek",
       "cash_book_settings_updated": "Kasboekinstellingen bijgewerkt",
       "poster_printed": "Biljet afgedrukt",
-      "slot_change_applied": "Vakken omgebouwd"
+      "slot_change_applied": "Vakken omgebouwd",
+      "machine_deleted": "Automaat verwijderd"
     },
     "field": {
       "machine": "Machine",
@@ -1848,7 +1860,8 @@
       "slotsRebuilt": "Omgebouwd",
       "slotsSkipped": "Niet omgebouwd",
       "returnedToWarehouse": "Terug naar magazijn",
-      "writtenOff": "Afgeschreven"
+      "writtenOff": "Afgeschreven",
+      "salesKept": "Verkopen behouden"
     }
   },
   "deals": {

@@ -847,7 +847,18 @@
     "contactPhone": "Support phone",
     "contactWhatsapp": "WhatsApp",
     "contactHours": "Availability",
-    "contactEmail": "Contact email"
+    "contactEmail": "Contact email",
+    "deleteMachine": "Delete machine",
+    "deleteMachineHint": "Removes the machine with its slots, stock and plans. The device's sales stay in the reports and the device stays registered.",
+    "deleteConfirmTitle": "Delete “{name}”?",
+    "deleteUnnamed": "unnamed machine",
+    "deleteConfirmIntro": "This is what happens:",
+    "deleteConsequenceData": "Slots, stock in the machine, planned slot changes, tour notes, posters and analyses are deleted. Stock in the machine is not booked back into the warehouse.",
+    "deleteConsequenceSales": "The device's sales stay in revenue and reports, without the machine. Sales entered by hand or imported from Nayax are deleted too.",
+    "deleteConsequenceDevice": "The device is detached and stays registered under “Devices”. You can assign it to another machine.",
+    "deleteIrreversible": "This cannot be undone.",
+    "deleteConfirmButton": "Delete permanently",
+    "deleteFailed": "Machine could not be deleted"
   },
   "insights": {
     "productSwap": "Product Swap",
@@ -1812,7 +1823,8 @@
       "machine_unassigned_from_cash_book": "Machine removed from cash book",
       "cash_book_settings_updated": "Cash book settings updated",
       "poster_printed": "Sign printed",
-      "slot_change_applied": "Slots rebuilt"
+      "slot_change_applied": "Slots rebuilt",
+      "machine_deleted": "Machine deleted"
     },
     "field": {
       "machine": "Machine",
@@ -1848,7 +1860,8 @@
       "slotsRebuilt": "Rebuilt",
       "slotsSkipped": "Not rebuilt",
       "returnedToWarehouse": "Back to warehouse",
-      "writtenOff": "Written off"
+      "writtenOff": "Written off",
+      "salesKept": "Sales kept"
     }
   },
   "deals": {

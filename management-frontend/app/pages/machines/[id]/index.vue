@@ -3408,7 +3408,10 @@ async function handleAddSale() {
           temp_sensors: (machine as any).temp_sensors ?? [],
         }"
         :temp-readings="tempReadings"
+        :machine-name="machine.name"
+        :has-device="!!machine.embedded"
         @saved="() => { fetchMachine(); posters.load() }"
+        @deleted="navigateTo('/machines', { replace: true })"
       />
 
       <SoftApCredentialsModal

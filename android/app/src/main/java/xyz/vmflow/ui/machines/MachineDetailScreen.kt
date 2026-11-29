@@ -279,6 +279,15 @@ fun MachineDetailScreen(
                         nayaxMachineId = fields.nayaxMachineId,
                         publicListing = fields.publicListing
                     )
+                },
+                canDelete = uiState.isAdmin,
+                onDelete = {
+                    val deleted = viewModel.deleteMachine()
+                    if (deleted) {
+                        showMachineSettings = false
+                        onNavigateBack()
+                    }
+                    deleted
                 }
             )
         }

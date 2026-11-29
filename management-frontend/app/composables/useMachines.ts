@@ -625,9 +625,22 @@ export function useMachines() {
     await fetchPendingTokens()
   }
 
+  /**
+   * Delete a machine for good (admin only, server-side in
+   * `delete_vending_machine`): the device is kept and becomes unassigned,
+   * device sales stay in the reports without the machine, hand-entered sales
+   * and everything machine-only (slots, stock, plans, posters…) are deleted.
+   */
+  async function deleteMachine(machineId: string): Promise<void> {
+    const supabase = useSupabaseClient()
+    const { error } = await (supabase as any).rpc('delete_vending_machine', { p_machine_id: machineId })
+    if (error) throw error
+    machines.value = machines.value.filter(m => m.id !== machineId)
+  }
+
   return {
     machines, loading, fetchMachines, fetchUnassignedEmbeddeds, swapDevice, subscribeToStatusUpdates,
-    createMachine, updateMachineSettings,
+    createMachine, updateMachineSettings, deleteMachine,
     pendingTokens, fetchPendingTokens, deletePendingToken,
   }
 }
