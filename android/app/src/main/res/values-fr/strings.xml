@@ -476,6 +476,16 @@
     <string name="machine_settings_public_footer">Toute personne disposant de ce lien peut voir le statut en direct de cette machine, sans se connecter.</string>
     <string name="machine_settings_qr_content_description">Code QR de la page de statut publique</string>
     <string name="machine_settings_save_error">Échec de l\'enregistrement des réglages.</string>
+    <string name="machine_settings_delete">Supprimer le distributeur</string>
+    <string name="machine_settings_delete_hint">Supprime le distributeur avec ses compartiments, son stock et ses plans. Les ventes de l\'appareil restent dans les rapports et l\'appareil reste enregistré.</string>
+    <string name="machine_settings_delete_confirm_title">Supprimer « %1$s » ?</string>
+    <string name="machine_settings_delete_unnamed">distributeur sans nom</string>
+    <string name="machine_settings_delete_consequence_data">Les compartiments, le stock dans le distributeur, les réaffectations prévues, les notes de tournée, les affiches et les analyses sont supprimés. Le stock du distributeur n\'est pas remis en entrepôt.</string>
+    <string name="machine_settings_delete_consequence_sales">Les ventes de l\'appareil restent dans le chiffre d\'affaires et les rapports, sans distributeur. Les ventes saisies à la main ou importées de Nayax sont également supprimées.</string>
+    <string name="machine_settings_delete_consequence_device">L\'appareil est détaché et reste enregistré sous « Appareils ». Vous pouvez l\'attribuer à un autre distributeur.</string>
+    <string name="machine_settings_delete_irreversible">Cette action est irréversible.</string>
+    <string name="machine_settings_delete_confirm">Supprimer définitivement</string>
+    <string name="machine_settings_delete_error">Le distributeur n\'a pas pu être supprimé.</string>
     <!-- Refill wizard — pack step (Phase 5 Task 10) -->
     <string name="refill_pack_unknown_product">Produit inconnu</string>
     <string name="refill_pack_stock_unavailable_title">Stock de l\'entrepôt indisponible</string>

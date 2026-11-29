@@ -97,6 +97,7 @@ const KNOWN_ACTIONS = new Set([
   'machine_unassigned_from_cash_book',
   'cash_book_settings_updated',
   'poster_printed',
+  'machine_deleted',
 ])
 
 export function activityActionLabel(action: string, t: TFn): string {
@@ -127,6 +128,7 @@ export function activityIcon(action: string): ActivityIconSpec {
     case 'machine_unassigned_from_cash_book': return { icon: 'Unlink', tint: 'cashbook' }
     case 'cash_book_settings_updated': return { icon: 'Settings', tint: 'cashbook' }
     case 'poster_printed': return { icon: 'Printer', tint: 'neutral' }
+    case 'machine_deleted': return { icon: 'Trash2', tint: 'danger' }
     default: return { icon: 'Activity', tint: 'neutral' }
   }
 }
@@ -409,6 +411,13 @@ export function activityChips(entry: ActivityEntryLike, ctx: DescriptorCtx): Act
           push(k, typeof v === 'boolean' ? (v ? t('activity.yes') : t('activity.no')) : v, { icon: 'Settings' })
         }
       }
+      break
+    }
+
+    case 'machine_deleted': {
+      pushMachine()
+      if (m.trays != null) push(F('trays'), String(m.trays), { icon: 'Boxes' })
+      if (m.sales_kept != null) push(F('salesKept'), String(m.sales_kept), { icon: 'ShoppingCart' })
       break
     }
 

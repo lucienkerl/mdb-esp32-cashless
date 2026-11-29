@@ -456,6 +456,16 @@
     <string name="machine_settings_public_footer">Iedereen met deze link kan de live status van deze automaat zien, zonder in te loggen.</string>
     <string name="machine_settings_qr_content_description">QR-code voor de openbare statuspagina</string>
     <string name="machine_settings_save_error">Instellingen opslaan mislukt.</string>
+    <string name="machine_settings_delete">Automaat verwijderen</string>
+    <string name="machine_settings_delete_hint">Verwijdert de automaat met vakken, voorraad en plannen. De verkopen van het apparaat blijven in de rapporten en het apparaat blijft geregistreerd.</string>
+    <string name="machine_settings_delete_confirm_title">“%1$s” verwijderen?</string>
+    <string name="machine_settings_delete_unnamed">automaat zonder naam</string>
+    <string name="machine_settings_delete_consequence_data">Vakken, voorraad in de automaat, geplande vakwijzigingen, tournotities, posters en analyses worden verwijderd. De voorraad in de automaat wordt niet teruggeboekt naar het magazijn.</string>
+    <string name="machine_settings_delete_consequence_sales">De verkopen van het apparaat blijven in omzet en rapporten, zonder automaat. Handmatig ingevoerde of uit Nayax geïmporteerde verkopen worden ook verwijderd.</string>
+    <string name="machine_settings_delete_consequence_device">Het apparaat wordt losgekoppeld en blijft geregistreerd onder “Apparaten”. Je kunt het aan een andere automaat toewijzen.</string>
+    <string name="machine_settings_delete_irreversible">Dit kan niet ongedaan worden gemaakt.</string>
+    <string name="machine_settings_delete_confirm">Definitief verwijderen</string>
+    <string name="machine_settings_delete_error">Automaat kon niet worden verwijderd.</string>
     <!-- Refill wizard — pack step (Phase 5 Task 10) -->
     <string name="refill_pack_unknown_product">Onbekend product</string>
     <string name="refill_pack_stock_unavailable_title">Magazijnvoorraad niet beschikbaar</string>

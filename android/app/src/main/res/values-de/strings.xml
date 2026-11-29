@@ -456,6 +456,16 @@
     <string name="machine_settings_public_footer">Jeder mit diesem Link kann den Live-Status dieses Automaten sehen, ohne sich anzumelden.</string>
     <string name="machine_settings_qr_content_description">QR-Code für die öffentliche Statusseite</string>
     <string name="machine_settings_save_error">Einstellungen konnten nicht gespeichert werden.</string>
+    <string name="machine_settings_delete">Automat löschen</string>
+    <string name="machine_settings_delete_hint">Entfernt den Automaten mit Fächern, Bestand und Plänen. Verkäufe des Geräts bleiben in den Berichten, das Gerät bleibt registriert.</string>
+    <string name="machine_settings_delete_confirm_title">„%1$s“ löschen?</string>
+    <string name="machine_settings_delete_unnamed">Automat ohne Namen</string>
+    <string name="machine_settings_delete_consequence_data">Fächer, Bestand im Automaten, geplante Umbelegungen, Tour-Notizen, Aushänge und Analysen werden gelöscht. Der Bestand im Automaten wird nicht ins Lager zurückgebucht.</string>
+    <string name="machine_settings_delete_consequence_sales">Verkäufe des Geräts bleiben in Umsätzen und Berichten erhalten, aber ohne Automat. Von Hand erfasste oder aus Nayax importierte Verkäufe werden mitgelöscht.</string>
+    <string name="machine_settings_delete_consequence_device">Das Gerät wird getrennt und bleibt unter „Geräte“ registriert. Du kannst es einem anderen Automaten zuweisen.</string>
+    <string name="machine_settings_delete_irreversible">Das lässt sich nicht rückgängig machen.</string>
+    <string name="machine_settings_delete_confirm">Endgültig löschen</string>
+    <string name="machine_settings_delete_error">Automat konnte nicht gelöscht werden.</string>
     <!-- Nachfüll-Assistent — Pack-Schritt (Phase 5, Task 10) -->
     <string name="refill_pack_unknown_product">Unbekanntes Produkt</string>
     <string name="refill_pack_stock_unavailable_title">Lagerbestand nicht verfügbar</string>

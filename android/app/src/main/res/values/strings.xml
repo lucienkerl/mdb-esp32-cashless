@@ -460,6 +460,16 @@
     <string name="machine_settings_public_footer">Anyone with this link can see this machine\'s live status, without signing in.</string>
     <string name="machine_settings_qr_content_description">QR code for the public status page</string>
     <string name="machine_settings_save_error">Failed to save settings.</string>
+    <string name="machine_settings_delete">Delete machine</string>
+    <string name="machine_settings_delete_hint">Removes the machine with its slots, stock and plans. The device\'s sales stay in the reports and the device stays registered.</string>
+    <string name="machine_settings_delete_confirm_title">Delete “%1$s”?</string>
+    <string name="machine_settings_delete_unnamed">unnamed machine</string>
+    <string name="machine_settings_delete_consequence_data">Slots, stock in the machine, planned slot changes, tour notes, posters and analyses are deleted. Stock in the machine is not booked back into the warehouse.</string>
+    <string name="machine_settings_delete_consequence_sales">The device\'s sales stay in revenue and reports, without the machine. Sales entered by hand or imported from Nayax are deleted too.</string>
+    <string name="machine_settings_delete_consequence_device">The device is detached and stays registered under “Devices”. You can assign it to another machine.</string>
+    <string name="machine_settings_delete_irreversible">This cannot be undone.</string>
+    <string name="machine_settings_delete_confirm">Delete permanently</string>
+    <string name="machine_settings_delete_error">Machine could not be deleted.</string>
     <!-- Refill wizard — pack step (Phase 5 Task 10) -->
     <string name="refill_pack_unknown_product">Unknown product</string>
     <string name="refill_pack_stock_unavailable_title">Warehouse stock unavailable</string>

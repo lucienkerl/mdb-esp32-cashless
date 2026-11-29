@@ -25685,6 +25685,204 @@
           }
         }
       }
+    },
+    "Delete Machine": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automat löschen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer le distributeur"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaat verwijderen"
+          }
+        }
+      }
+    },
+    "Removes the machine with its slots, stock and plans. The device's sales stay in the reports and the device stays registered.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entfernt den Automaten mit Fächern, Bestand und Plänen. Verkäufe des Geräts bleiben in den Berichten, das Gerät bleibt registriert."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprime le distributeur avec ses compartiments, son stock et ses plans. Les ventes de l'appareil restent dans les rapports et l'appareil reste enregistré."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verwijdert de automaat met vakken, voorraad en plannen. De verkopen van het apparaat blijven in de rapporten en het apparaat blijft geregistreerd."
+          }
+        }
+      }
+    },
+    "Delete “%@”?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ löschen?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer « %@ » ?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” verwijderen?"
+          }
+        }
+      }
+    },
+    "Delete Permanently": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endgültig löschen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supprimer définitivement"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Definitief verwijderen"
+          }
+        }
+      }
+    },
+    "Slots, stock in the machine, planned slot changes, tour notes, posters and analyses are deleted. Stock in the machine is not booked back into the warehouse.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fächer, Bestand im Automaten, geplante Umbelegungen, Tour-Notizen, Aushänge und Analysen werden gelöscht. Der Bestand im Automaten wird nicht ins Lager zurückgebucht."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les compartiments, le stock dans le distributeur, les réaffectations prévues, les notes de tournée, les affiches et les analyses sont supprimés. Le stock du distributeur n'est pas remis en entrepôt."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vakken, voorraad in de automaat, geplande vakwijzigingen, tournotities, posters en analyses worden verwijderd. De voorraad in de automaat wordt niet teruggeboekt naar het magazijn."
+          }
+        }
+      }
+    },
+    "The device's sales stay in revenue and reports, without the machine. Sales entered by hand or imported from Nayax are deleted too.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verkäufe des Geräts bleiben in Umsätzen und Berichten erhalten, aber ohne Automat. Von Hand erfasste oder aus Nayax importierte Verkäufe werden mitgelöscht."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les ventes de l'appareil restent dans le chiffre d'affaires et les rapports, sans distributeur. Les ventes saisies à la main ou importées de Nayax sont également supprimées."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De verkopen van het apparaat blijven in omzet en rapporten, zonder automaat. Handmatig ingevoerde of uit Nayax geïmporteerde verkopen worden ook verwijderd."
+          }
+        }
+      }
+    },
+    "The device is detached and stays registered under “Devices”. You can assign it to another machine.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Gerät wird getrennt und bleibt unter „Geräte“ registriert. Du kannst es einem anderen Automaten zuweisen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'appareil est détaché et reste enregistré sous « Appareils ». Vous pouvez l'attribuer à un autre distributeur."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het apparaat wordt losgekoppeld en blijft geregistreerd onder “Apparaten”. Je kunt het aan een andere automaat toewijzen."
+          }
+        }
+      }
+    },
+    "This cannot be undone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette action est irréversible."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dit kan niet ongedaan worden gemaakt."
+          }
+        }
+      }
+    },
+    "Machine could not be deleted": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automat konnte nicht gelöscht werden"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le distributeur n'a pas pu être supprimé"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automaat kon niet worden verwijderd"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

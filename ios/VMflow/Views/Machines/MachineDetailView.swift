@@ -15,10 +15,12 @@ struct MachineDetailView: View {
     @State private var selectedProduct: ProductSelection?
     @State private var rowToRestore: SuppressedSale?
     @State private var showMachineSettings = false
+    @State private var machineDeleted = false
     @State private var showDeviceHealth = false
     @State private var showSendCredit = false
     @EnvironmentObject private var realtime: RealtimeService
     @EnvironmentObject private var auth: AuthService
+    @Environment(\.dismiss) private var dismiss
 
     struct ProductSelection: Identifiable {
         let id: UUID
@@ -91,8 +93,17 @@ struct MachineDetailView: View {
                 .accessibilityLabel(String(localized: "Machine Settings"))
             }
         }
-        .sheet(isPresented: $showMachineSettings) {
-            MachineSettingsSheet(viewModel: viewModel)
+        .sheet(isPresented: $showMachineSettings, onDismiss: {
+            // Leave a deleted machine only once the sheet is gone: popping
+            // while it still animates out is dropped by SwiftUI. Reloading the
+            // list also clears the iPad selection, which shows the placeholder.
+            guard machineDeleted else { return }
+            realtime.machinesVersion += 1
+            dismiss()
+        }) {
+            MachineSettingsSheet(viewModel: viewModel, canDelete: isAdmin) {
+                machineDeleted = true
+            }
         }
         .sheet(isPresented: $showDeviceHealth) {
             DeviceHealthSheet(detailViewModel: viewModel)

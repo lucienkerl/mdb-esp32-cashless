@@ -337,3 +337,23 @@ describe('activitySummary — compact dashboard line', () => {
     expect(activitySummary({ action: 'cash_book_deleted', metadata: {} }, ctx)).toBe('')
   })
 })
+
+describe('machine_deleted', () => {
+  const entry = {
+    id: 'a1',
+    action: 'machine_deleted',
+    metadata: { machine_name: 'Testautomat', device_id: 'dev-1', trays: 12, sales_kept: 340, manual_sales_deleted: 2 },
+  }
+
+  it('is a known, red trash action', () => {
+    expect(activityActionLabel('machine_deleted', t)).toBe('activity.actions.machine_deleted')
+    expect(activityIcon('machine_deleted')).toEqual({ icon: 'Trash2', tint: 'danger' })
+  })
+
+  it('names the machine from metadata (it no longer exists to look up) plus slots and kept sales', () => {
+    const chips = activityChips(entry, ctx)
+    expect(valueOf(chips, 'activity.field.machine')).toBe('Testautomat')
+    expect(valueOf(chips, 'activity.field.trays')).toBe('12')
+    expect(valueOf(chips, 'activity.field.salesKept')).toBe('340')
+  })
+})

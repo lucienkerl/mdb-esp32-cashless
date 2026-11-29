@@ -4,6 +4,9 @@ import io.github.jan.supabase.functions.functions
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -11,6 +14,8 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.encodeToJsonElement
 import xyz.vmflow.R
@@ -493,6 +498,28 @@ object MachineRepository {
                 ) {
                     filter { eq("id", machineId) }
                 }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Deletes the machine for good via `delete_vending_machine` (admin only,
+     * same RPC as web and iOS): the device is kept and becomes unassigned,
+     * device sales stay in the reports without the machine, hand-entered
+     * sales and everything machine-only (slots, stock, plans, posters…) are
+     * deleted.
+     */
+    private val _deletedMachines = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    /** Ids of machines deleted in this app session, so open lists drop them right away. */
+    val deletedMachines: SharedFlow<String> = _deletedMachines.asSharedFlow()
+
+    suspend fun deleteMachine(machineId: String): Result<Unit> {
+        return try {
+            postgrest.rpc("delete_vending_machine", buildJsonObject { put("p_machine_id", machineId) })
+            _deletedMachines.tryEmit(machineId)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

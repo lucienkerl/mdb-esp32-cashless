@@ -10,6 +10,10 @@ import CoreImage.CIFilterBuiltins
 /// machine on-site.
 struct MachineSettingsSheet: View {
     @ObservedObject var viewModel: MachineDetailViewModel
+    /// Admins only: shows "Delete Machine" at the bottom.
+    var canDelete: Bool = false
+    /// Called after the machine was deleted, once the sheet is closing.
+    var onDeleted: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
 
     /// Same list as the web's `COUNTRY_OPTIONS` (useTaxSettings.ts) — native-
@@ -33,6 +37,8 @@ struct MachineSettingsSheet: View {
     @State private var isSaving = false
     @State private var isLocating = false
     @State private var saveError: String?
+    @State private var showDeleteConfirm = false
+    @State private var isDeleting = false
 
     /// Best-effort public frontend origin, remembered once the user confirms
     /// or corrects it — see `defaultPublicOrigin()`.
@@ -41,8 +47,10 @@ struct MachineSettingsSheet: View {
 
     @StateObject private var locationFetcher = OneShotLocationFetcher()
 
-    init(viewModel: MachineDetailViewModel) {
+    init(viewModel: MachineDetailViewModel, canDelete: Bool = false, onDeleted: @escaping () -> Void = {}) {
         self.viewModel = viewModel
+        self.canDelete = canDelete
+        self.onDeleted = onDeleted
         let machine = viewModel.machine
         _nayaxId = State(initialValue: machine.nayaxMachineId ?? "")
         _countryCode = State(initialValue: machine.countryCode)
@@ -164,6 +172,35 @@ struct MachineSettingsSheet: View {
                 if let saveError {
                     Section { Text(saveError).font(.footnote).foregroundStyle(.red) }
                 }
+
+                if canDelete {
+                    Section {
+                        Button(role: .destructive) {
+                            showDeleteConfirm = true
+                        } label: {
+                            if isDeleting {
+                                ProgressView()
+                            } else {
+                                Label(String(localized: "Delete Machine"), systemImage: "trash")
+                            }
+                        }
+                        .disabled(isDeleting || isSaving)
+                        .accessibilityIdentifier("delete-machine")
+                    } footer: {
+                        Text(String(localized: "Removes the machine with its slots, stock and plans. The device's sales stay in the reports and the device stays registered."))
+                    }
+                }
+            }
+            .alert(
+                String(localized: "Delete “\(viewModel.machine.displayName)”?"),
+                isPresented: $showDeleteConfirm
+            ) {
+                Button(String(localized: "Delete Permanently"), role: .destructive) {
+                    Task { await deleteMachine() }
+                }
+                Button(String(localized: "Cancel"), role: .cancel) {}
+            } message: {
+                Text(deleteConsequences)
             }
             .navigationTitle(String(localized: "Machine Settings"))
             .navigationBarTitleDisplayMode(.inline)
@@ -182,6 +219,31 @@ struct MachineSettingsSheet: View {
                 publicOrigin = storedOrigin.isEmpty ? defaultPublicOrigin() : storedOrigin
             }
             .onChange(of: publicOrigin) { _, newValue in storedOrigin = newValue }
+        }
+    }
+
+    /// Same three points as the web's confirmation, the device line only
+    /// when a device is assigned.
+    private var deleteConsequences: String {
+        var lines = [
+            String(localized: "Slots, stock in the machine, planned slot changes, tour notes, posters and analyses are deleted. Stock in the machine is not booked back into the warehouse."),
+            String(localized: "The device's sales stay in revenue and reports, without the machine. Sales entered by hand or imported from Nayax are deleted too."),
+        ]
+        if viewModel.machine.embedded != nil {
+            lines.append(String(localized: "The device is detached and stays registered under “Devices”. You can assign it to another machine."))
+        }
+        lines.append(String(localized: "This cannot be undone."))
+        return lines.joined(separator: "\n\n")
+    }
+
+    private func deleteMachine() async {
+        isDeleting = true
+        defer { isDeleting = false }
+        if await viewModel.deleteMachine() {
+            onDeleted()
+            dismiss()
+        } else {
+            saveError = viewModel.error ?? String(localized: "Machine could not be deleted")
         }
     }
 

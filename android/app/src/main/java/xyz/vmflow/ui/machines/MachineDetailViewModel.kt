@@ -229,6 +229,17 @@ class MachineDetailViewModel : ViewModel() {
         )
     }
 
+    /** Deletes the machine (admin only). `false` leaves the reason in `error`. */
+    suspend fun deleteMachine(): Boolean {
+        return MachineRepository.deleteMachine(machineId).fold(
+            onSuccess = { true },
+            onFailure = { e ->
+                _uiState.value = _uiState.value.copy(error = e.message)
+                false
+            }
+        )
+    }
+
     /** Clears a surfaced error once the caller has shown/dismissed it. */
     fun clearError() {
         _uiState.value = _uiState.value.copy(error = null)

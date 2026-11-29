@@ -7,9 +7,11 @@ import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +23,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -98,7 +103,11 @@ fun MachineSettingsSheet(
     machine: VendingMachineWithEmbedded,
     errorMessage: String?,
     onDismiss: () -> Unit,
-    onSave: suspend (MachineSettingsFields) -> Boolean
+    onSave: suspend (MachineSettingsFields) -> Boolean,
+    /** Admins only: shows "Delete machine" at the bottom. */
+    canDelete: Boolean = false,
+    /** Deletes the machine; `true` once it is gone (the caller then leaves the screen). */
+    onDelete: suspend () -> Boolean = { false }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -120,6 +129,9 @@ fun MachineSettingsSheet(
     var permissionDenied by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var saveFailed by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var isDeleting by remember { mutableStateOf(false) }
+    var deleteFailed by remember { mutableStateOf(false) }
 
     // Best-effort public frontend origin, remembered once the user confirms
     // or corrects it — mirrors iOS's `@AppStorage("vmflow-public-frontend-origin")`.
@@ -222,10 +234,31 @@ fun MachineSettingsSheet(
         }
     }
 
+    fun delete() {
+        scope.launch {
+            isDeleting = true
+            deleteFailed = false
+            val ok = onDelete()
+            isDeleting = false
+            showDeleteConfirm = false
+            if (!ok) deleteFailed = true
+        }
+    }
+
+    if (showDeleteConfirm) {
+        DeleteMachineDialog(
+            machineName = machine.name,
+            hasDevice = machine.embedded != null,
+            isDeleting = isDeleting,
+            onConfirm = { delete() },
+            onDismiss = { if (!isDeleting) showDeleteConfirm = false }
+        )
+    }
+
     // Swipe-to-dismiss/scrim-tap is blocked while a save is in flight, same
     // intent as SendCreditSheet's isSending gate.
     ModalBottomSheet(
-        onDismissRequest = { if (!isSaving) onDismiss() },
+        onDismissRequest = { if (!isSaving && !isDeleting) onDismiss() },
         sheetState = sheetState
     ) {
         LazyColumn(
@@ -300,8 +333,100 @@ fun MachineSettingsSheet(
                     }
                 }
             }
+            if (canDelete) {
+                item {
+                    DeleteMachineSection(
+                        enabled = !isSaving && !isDeleting,
+                        failed = deleteFailed,
+                        errorMessage = errorMessage,
+                        onClick = { showDeleteConfirm = true }
+                    )
+                }
+            }
         }
     }
+}
+
+// ─── Delete ──────────────────────────────────────────────────────────────
+
+@Composable
+private fun DeleteMachineSection(
+    enabled: Boolean,
+    failed: Boolean,
+    errorMessage: String?,
+    onClick: () -> Unit
+) {
+    SectionCard(title = stringResource(R.string.machine_settings_delete)) {
+        Text(
+            text = stringResource(R.string.machine_settings_delete_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
+        ) {
+            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(stringResource(R.string.machine_settings_delete))
+        }
+        if (failed) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = errorMessage ?: stringResource(R.string.machine_settings_delete_error),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+    }
+}
+
+/** Same three points as the web's and iOS's confirmation, the device line only with a device. */
+@Composable
+private fun DeleteMachineDialog(
+    machineName: String?,
+    hasDevice: Boolean,
+    isDeleting: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val name = machineName?.takeIf { it.isNotBlank() } ?: stringResource(R.string.machine_settings_delete_unnamed)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.machine_settings_delete_confirm_title, name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.machine_settings_delete_consequence_data))
+                Text(stringResource(R.string.machine_settings_delete_consequence_sales))
+                if (hasDevice) Text(stringResource(R.string.machine_settings_delete_consequence_device))
+                Text(
+                    text = stringResource(R.string.machine_settings_delete_irreversible),
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = !isDeleting,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+            ) {
+                if (isDeleting) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text(stringResource(R.string.machine_settings_delete_confirm))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isDeleting) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 // ─── Nayax ───────────────────────────────────────────────────────────────

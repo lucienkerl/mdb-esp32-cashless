@@ -847,7 +847,18 @@
     "contactPhone": "Support-Telefon",
     "contactWhatsapp": "WhatsApp",
     "contactHours": "Erreichbarkeit",
-    "contactEmail": "Kontakt-E-Mail"
+    "contactEmail": "Kontakt-E-Mail",
+    "deleteMachine": "Automat löschen",
+    "deleteMachineHint": "Entfernt den Automaten mit Fächern, Bestand und Plänen. Verkäufe des Geräts bleiben in den Berichten, das Gerät bleibt registriert.",
+    "deleteConfirmTitle": "„{name}“ löschen?",
+    "deleteUnnamed": "Automat ohne Namen",
+    "deleteConfirmIntro": "Das passiert beim Löschen:",
+    "deleteConsequenceData": "Fächer, Bestand im Automaten, geplante Umbelegungen, Tour-Notizen, Aushänge und Analysen werden gelöscht. Der Bestand im Automaten wird nicht ins Lager zurückgebucht.",
+    "deleteConsequenceSales": "Verkäufe des Geräts bleiben in Umsätzen und Berichten erhalten, aber ohne Automat. Von Hand erfasste oder aus Nayax importierte Verkäufe werden mitgelöscht.",
+    "deleteConsequenceDevice": "Das Gerät wird getrennt und bleibt unter „Geräte“ registriert. Du kannst es einem anderen Automaten zuweisen.",
+    "deleteIrreversible": "Das lässt sich nicht rückgängig machen.",
+    "deleteConfirmButton": "Endgültig löschen",
+    "deleteFailed": "Automat konnte nicht gelöscht werden"
   },
   "insights": {
     "productSwap": "Produktwechsel",
@@ -1812,7 +1823,8 @@
       "machine_unassigned_from_cash_book": "Automat aus Kassenbuch entfernt",
       "cash_book_settings_updated": "Kassenbuch-Einstellungen geändert",
       "poster_printed": "Aushang gedruckt",
-      "slot_change_applied": "Fächer umgebaut"
+      "slot_change_applied": "Fächer umgebaut",
+      "machine_deleted": "Automat gelöscht"
     },
     "field": {
       "machine": "Automat",
@@ -1848,7 +1860,8 @@
       "slotsRebuilt": "Umgebaut",
       "slotsSkipped": "Nicht umgebaut",
       "returnedToWarehouse": "Zurück ins Lager",
-      "writtenOff": "Abgeschrieben"
+      "writtenOff": "Abgeschrieben",
+      "salesKept": "Verkäufe behalten"
     }
   },
   "deals": {

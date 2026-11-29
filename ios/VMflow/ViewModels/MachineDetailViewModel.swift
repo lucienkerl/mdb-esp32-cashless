@@ -243,6 +243,24 @@ final class MachineDetailViewModel: ObservableObject {
         }
     }
 
+    // MARK: - Delete
+
+    /// Deletes the machine for good via `delete_vending_machine` (admin only,
+    /// same RPC as the web): the device is kept and becomes unassigned, device
+    /// sales stay in the reports without the machine, hand-entered sales and
+    /// everything machine-only (slots, stock, plans, posters…) are deleted.
+    func deleteMachine() async -> Bool {
+        do {
+            try await client.rpc("delete_vending_machine", params: [
+                "p_machine_id": AnyJSON.string(machine.id.uuidString),
+            ]).execute()
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+
     // MARK: - Revenue Helpers
 
     /// Today's revenue for this machine.
