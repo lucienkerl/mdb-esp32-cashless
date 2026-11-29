@@ -20,6 +20,7 @@
 
 #include "network.h"
 #include "cred_backup.h"
+#include "restart.h"
 
 #include <string.h>
 #include <fcntl.h>
@@ -155,6 +156,11 @@ static volatile bool        s_probe_complete = false;
 /* Set by network_disable_modem_probe() on boards without a modem. */
 static bool                 s_modem_probe_disabled = false;
 static volatile bool        s_user_committed_wifi = false;
+/* Modem found but no APN stored, and WiFi credentials exist: this boot
+ * runs on WiFi until an APN is entered (network_cellular_configure then
+ * saves it and reboots onto cellular). Not persisted — re-decided every
+ * boot from whether an APN is in NVS. */
+static volatile bool        s_wifi_awaiting_apn = false;
 
 /* WiFi STA initialisation tracking — toggled true the first time
  * network_init's WiFi branch (or network_skip_modem_probe) runs the
@@ -855,6 +861,26 @@ void network_init(void) {
         }
     }
 
+    /* A modem without an APN cannot get online. If the board has WiFi
+     * credentials (e.g. a WiFi device that just got the LTE add-on
+     * plugged in), stay on WiFi until someone enters an APN instead of
+     * sitting offline on the captive portal. Without WiFi credentials
+     * the cellular branch below asks for the APN as before. */
+    char apn_probe[MODEM_APN_MAX], pin_probe[MODEM_PIN_MAX];
+    modem_lte_mode_t mode_probe;
+    if (modem_present &&
+        modem_nvs_load(apn_probe, sizeof(apn_probe), pin_probe, sizeof(pin_probe), &mode_probe) != ESP_OK) {
+        cred_backup_restore_wifi_if_empty();
+        wifi_config_t probe_cfg = {0};
+        esp_wifi_get_config(WIFI_IF_STA, &probe_cfg);
+        if (probe_cfg.sta.ssid[0] != 0) {
+            ESP_LOGW(TAG, "modem present but no APN in NVS — staying on WiFi until an APN is set");
+            s_wifi_awaiting_apn = true;
+            s_user_committed_wifi = true;   /* lets network_wifi_configure work */
+            modem_present = false;
+        }
+    }
+
     if (modem_present) {
         ESP_LOGI(TAG, "cellular branch — WiFi STA will NOT be initialised");
 
@@ -1009,6 +1035,16 @@ esp_err_t network_stop_softap(void) {
     return ESP_OK;
 }
 
+bool network_wifi_awaiting_apn(void) {
+    return s_wifi_awaiting_apn;
+}
+
+/* Gives the HTTP reply time to flush before the reboot. */
+static void apn_set_restart_task(void *arg) {
+    vTaskDelay(pdMS_TO_TICKS(500));
+    tracked_restart("apn_set");
+}
+
 esp_err_t network_cellular_configure(const char *apn, const char *pin, modem_lte_mode_t mode) {
     /* Reject re-entry while a bring-up is in flight. Without this guard a
      * rapidly-resubmitting captive portal could spawn parallel cell_up
@@ -1023,6 +1059,14 @@ esp_err_t network_cellular_configure(const char *apn, const char *pin, modem_lte
         ESP_LOGE(TAG, "network_cellular_configure: modem_nvs_save failed: %s",
                  esp_err_to_name(err));
         return err;
+    }
+    /* Running on WiFi only because the APN was missing: never both
+     * uplinks at once, and network_init() only branches at boot — so
+     * reboot onto cellular now that the APN is saved. */
+    if (s_wifi_awaiting_apn) {
+        ESP_LOGW(TAG, "network_cellular_configure: APN saved — rebooting from WiFi onto cellular");
+        xTaskCreate(apn_set_restart_task, "apn_restart", 3072, NULL, 5, NULL);
+        return ESP_OK;
     }
     /* Spawn the bring-up task — same one network_init uses. */
     xTaskCreate(cellular_bring_up_task, "cell_up", 4096, NULL, 4, NULL);

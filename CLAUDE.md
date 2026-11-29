@@ -225,6 +225,13 @@ signal bars + operator + IP, and disables submit buttons during in-flight
 or registering states. The old combined `/api/v1/settings/set` endpoint
 was removed in P3.
 
+**No APN yet → WiFi**: when the probe finds a modem but NVS has no APN and the STA has saved
+credentials (e.g. a WiFi board that just got the LTE add-on), `network_init()` takes the WiFi
+branch for this boot (`s_wifi_awaiting_apn`, not persisted) instead of waiting offline on the
+portal. `/system/info` reports `variant:"wifi"` and `uplink_switch.awaiting_apn:true`; the portal
+then shows an APN form, and `network_cellular_configure()` saves it and reboots onto cellular.
+Without WiFi credentials the cellular branch asks for the APN as before. 
+
 **Uplink switch — WiFi instead of cellular (Option A)**: a modem-equipped board can be switched
 to run on WiFi instead of cellular, and back, via the captive portal — never both at once, and
 never live: `network_init()` only branches once at boot, so switching always reboots. Three new

@@ -533,6 +533,57 @@
       return;
     }
 
+    if (usw.awaiting_apn) {
+      if (uplinkSwitchMode === "apn_form") return;
+      uplinkSwitchMode = "apn_form";
+      box.innerHTML =
+        '<div class="panel" id="form_uplink_apn" style="text-align:left;padding:14px">' +
+          '<strong>Uplink:</strong> WiFi (no APN set yet)' +
+          '<p class="muted" style="font-size:12px;margin:4px 0 10px">' +
+            'A mobile modem is fitted. Enter the APN of your SIM to switch to the mobile connection; ' +
+            'the device reboots onto cellular.' +
+          '</p>' +
+          '<label class="first">APN</label>' +
+          '<input id="i_apn_sw" placeholder="e.g. sensor.net" autocapitalize="none" autocorrect="off">' +
+          '<label>SIM PIN <span class="muted" style="font-weight:400">(optional)</span></label>' +
+          '<input id="i_pin_sw" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="leave empty if no PIN">' +
+          '<label>LTE mode</label>' +
+          '<select id="i_mode_sw">' +
+            '<option value="3">Auto (LTE-M + NB-IoT)</option>' +
+            '<option value="1">LTE-M (Cat-M1)</option>' +
+            '<option value="2">NB-IoT</option>' +
+          '</select>' +
+          '<div class="err-banner"></div>' +
+          '<button type="button" id="uplink_apn_submit" style="margin-top:10px">Switch to cellular &amp; reboot</button>' +
+        '</div>';
+      var apnBtn = el("uplink_apn_submit");
+      apnBtn.onclick = function () {
+        var apn = (el("i_apn_sw").value || "").trim();
+        if (!apn) { setError("#form_uplink_apn", "APN is required."); return; }
+        apnBtn.disabled = true;
+        apnBtn.textContent = "Switching…";
+        postJson("/api/v1/cellular/configure", {
+          apn: apn,
+          pin: (el("i_pin_sw").value || "").trim(),
+          lte_mode: parseInt(el("i_mode_sw").value, 10) || 3
+        }).then(function (j) {
+          if (j && j.ok) {
+            uplinkSwitchMode = "switching";
+            box.innerHTML = '<div class="info-banner"><span class="spinner sm"></span> Rebooting onto cellular…</div>';
+          } else {
+            setError("#form_uplink_apn", (j && j.error) || "Failed to save the APN.");
+            apnBtn.disabled = false;
+            apnBtn.textContent = "Switch to cellular & reboot";
+          }
+        }).catch(function () {
+          setError("#form_uplink_apn", "Network error.");
+          apnBtn.disabled = false;
+          apnBtn.textContent = "Switch to cellular & reboot";
+        });
+      };
+      return;
+    }
+
     var onWifi = (usw.preference === "wifi");
     var wantMode = onWifi
       ? (uplinkCellularConfirmOpen ? "cellular_confirm" : "wifi")

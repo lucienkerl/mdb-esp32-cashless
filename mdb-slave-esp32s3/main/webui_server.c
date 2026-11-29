@@ -132,7 +132,10 @@ static esp_err_t system_info_get_handler(httpd_req_t *req) {
     bool modem_present = modem_is_present();
 
     cJSON *root = cJSON_CreateObject();
-    cJSON_AddStringToObject(root, "variant", modem_present ? "cellular" : "wifi");
+    /* A modem board running on WiFi until an APN is set behaves like a
+     * WiFi board in the wizard (WiFi forms, not the cellular ones). */
+    cJSON_AddStringToObject(root, "variant",
+                            (modem_present && !network_wifi_awaiting_apn()) ? "cellular" : "wifi");
 
     /* Uplink switch (Option A): only offered once this board has ever
      * confirmed modem hardware (network_has_cellular_hw persists across
@@ -143,6 +146,9 @@ static esp_err_t system_info_get_handler(httpd_req_t *req) {
     cJSON_AddBoolToObject(usw, "available", network_has_cellular_hw());
     cJSON_AddStringToObject(usw, "preference",
                              network_get_uplink_preference() ? "wifi" : "cellular");
+    /* Modem present but no APN yet, so this boot runs on WiFi; the
+     * portal offers the APN form, and saving it reboots onto cellular. */
+    cJSON_AddBoolToObject(usw, "awaiting_apn", network_wifi_awaiting_apn());
 
     /* Wizard state mapping. SOFTAP_ONLY needs special handling because it
      * means different things on the two variants.
@@ -170,7 +176,7 @@ static esp_err_t system_info_get_handler(httpd_req_t *req) {
     } else if (!network_modem_probe_complete()) {
         ws = "probing";
     } else if (st.state == NETWORK_STATE_SOFTAP_ONLY) {
-        ws = modem_present ? "cellular_config" : "wifi_connecting";
+        ws = (modem_present && !network_wifi_awaiting_apn()) ? "cellular_config" : "wifi_connecting";
     } else {
         ws = wizard_state_str(st.state);
     }
