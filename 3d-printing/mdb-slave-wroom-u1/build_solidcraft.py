@@ -142,6 +142,7 @@ class Sketch:
             self._dim([right], "(%s) - (%s)" % (y1, y0))
         else:
             self.a += 4
+            self.l += 1      # its construction diagonal (SolidCraft 0.44) takes the next line id
             self.s.cmd("sketch.rectangle.rounded", p0=p0, p1=p1, radius=str(r))
             self._dim([bottom], "(%s) - (%s) - 2 * (%s)" % (x1, x0, r))
             self._dim([right], "(%s) - (%s) - 2 * (%s)" % (y1, y0, r))

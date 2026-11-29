@@ -1360,7 +1360,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l5"
+     "l6"
     ],
     "value": "(out_x1 + ear_l) - (out_x1 - 2) - 2 * (r_outer)"
    }
@@ -1369,7 +1369,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l6"
+     "l7"
     ],
     "value": "(ear_w / 2) - (-ear_w / 2) - 2 * (r_outer)"
    }
@@ -1379,7 +1379,7 @@
    "params": {
     "entities": [
      "origin",
-     "l8"
+     "l9"
     ],
     "value": "out_x1 - 2"
    }
@@ -1389,7 +1389,7 @@
    "params": {
     "entities": [
      "origin",
-     "l5"
+     "l6"
     ],
     "value": "-(-ear_w / 2)"
    }
@@ -4635,7 +4635,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l5"
+     "l6"
     ],
     "value": "(cav_x1 - fit - lip_t) - (cav_x0 + fit + lip_t) - 2 * (0.5)"
    }
@@ -4644,7 +4644,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l6"
+     "l7"
     ],
     "value": "(cav_y - fit - lip_t) - (-(cav_y - fit - lip_t)) - 2 * (0.5)"
    }
@@ -4654,7 +4654,7 @@
    "params": {
     "entities": [
      "origin",
-     "l8"
+     "l9"
     ],
     "value": "-(cav_x0 + fit + lip_t)"
    }
@@ -4664,7 +4664,7 @@
    "params": {
     "entities": [
      "origin",
-     "l5"
+     "l6"
     ],
     "value": "-(-(cav_y - fit - lip_t))"
    }
