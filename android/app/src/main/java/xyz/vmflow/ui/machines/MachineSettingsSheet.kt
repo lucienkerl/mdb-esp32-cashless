@@ -248,7 +248,7 @@ fun MachineSettingsSheet(
     if (showDeleteConfirm) {
         DeleteMachineDialog(
             machineName = machine.name,
-            hasDevice = machine.embedded != null,
+            hasDevice = machine.embeddeds != null,
             isDeleting = isDeleting,
             onConfirm = { delete() },
             onDismiss = { if (!isDeleting) showDeleteConfirm = false }
