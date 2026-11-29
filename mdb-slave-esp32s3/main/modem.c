@@ -5,6 +5,7 @@
  */
 
 #include "modem.h"
+#include "esp_attr.h"
 
 #include <string.h>
 #include <esp_log.h>
@@ -20,6 +21,15 @@
 #include <freertos/semphr.h>
 
 #define TAG "modem"
+
+/* Survives esp_restart() (not a power cycle): set right after
+ * modem_kick_for_host_reboot()'s PWRKEY toggle. The SIM7080G keeps
+ * answering AT for a few seconds while it powers down, and the ESP is
+ * back in modem_probe after ~1 s — so the warm probe used to "find" a
+ * modem that then went dark mid-bring-up (no PDP, CFUN timeouts, minutes
+ * of recovery ladder). Seen on the LTE add-on after the APN-set reboot. */
+#define KICK_MAGIC 0x4B49434BU   /* "KICK" */
+static RTC_NOINIT_ATTR uint32_t s_kick_magic;
 
 #define NVS_NAMESPACE   "vmflow"
 #define NVS_KEY_APN     "apn"
@@ -304,11 +314,37 @@ static bool modem_probe_body(void) {
      *   (B) ~7-8 s     — escape + sync
      *   (C) ~13-17 s   — escape miss + PWRKEY + boot poll */
 
-    /* (A) Warm-COMMAND fast-path — single sync attempt. */
-    esp_err_t ret = esp_modem_sync(s_dce);
-    ESP_LOGI(TAG, "esp_modem_sync (warm-COMMAND probe): %s", esp_err_to_name(ret));
+    esp_err_t ret;
+    bool kicked = (s_kick_magic == KICK_MAGIC);
+    s_kick_magic = 0;
+    if (kicked) {
+        /* The previous boot toggled PWRKEY just before restarting. Wait
+         * for the modem to stop answering (it is shutting down), then go
+         * straight to the cold path. If it keeps answering for 12 s the
+         * toggle switched it on (it was off) — use it as it is. */
+        ESP_LOGI(TAG, "probe after kick-reboot: waiting for the modem to power down");
+        bool still_on = true;
+        for (int i = 0; i < 24 && still_on; i++) {
+            still_on = (esp_modem_sync(s_dce) == ESP_OK);
+            if (still_on) vTaskDelay(pdMS_TO_TICKS(500));
+        }
+        if (!still_on) {
+            /* Silent can also mean "the toggle switched an off modem on
+             * and it is still booting" — a PWRKEY now would switch it
+             * off again. Give a booting modem time to answer first. */
+            vTaskDelay(pdMS_TO_TICKS(8000));
+            still_on = (esp_modem_sync(s_dce) == ESP_OK);
+        }
+        ret = still_on ? ESP_OK : ESP_FAIL;
+        ESP_LOGI(TAG, "probe after kick-reboot: modem %s",
+                 still_on ? "is on — using it" : "is off — cold boot");
+    } else {
+        /* (A) Warm-COMMAND fast-path — single sync attempt. */
+        ret = esp_modem_sync(s_dce);
+        ESP_LOGI(TAG, "esp_modem_sync (warm-COMMAND probe): %s", esp_err_to_name(ret));
+    }
 
-    if (ret != ESP_OK) {
+    if (ret != ESP_OK && !kicked) {
         /* (B) Warm-DATA recovery — escape PPP via "+++". esp_modem's
          * set_mode(COMMAND) sends the escape, waits, retries up to 3x.
          * On a cold modem this still takes ~7 s (escape misses 3x) but
@@ -939,6 +975,7 @@ void modem_kick_for_host_reboot(void) {
     s_in_data_mode = false;
     ESP_LOGW(TAG, "kick-reboot: single PWRKEY toggle");
     pwrkey_pulse();
+    s_kick_magic = KICK_MAGIC;   /* tells the next boot's probe, see there */
 }
 
 /* Convert AT+CSQ raw value (0-31, 99 = unknown) to dBm. Per 3GPP 27.007:
