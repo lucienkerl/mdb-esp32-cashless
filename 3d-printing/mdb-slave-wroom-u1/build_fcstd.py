@@ -301,8 +301,12 @@ def build(variant):
     UART_X = P("UartX", p["UART_X"], "UART debug slot, north wall")
     UART_W = P("UartW", p["UART_W"], "UART debug slot width")
     if p["SMA"]:
-        SMA_X = P("SmaX", p["SMA"][0], "SMA jack hole centre x, north wall")
+        SMA_X = P("SmaX", p["SMA"][0], "SMA jack hole centre x, north wall (WiFi)")
         SMA_Z = P("SmaZ", p["SMA"][1], "SMA jack hole centre height")
+    if p.get("SMA_LTE"):
+        SMA_LTE_Y = P("SmaLteY", p["SMA_LTE"][0], "LTE SMA jack hole centre y, west wall")
+        SMA_LTE_Z = P("SmaLteZ", p["SMA_LTE"][1], "LTE SMA jack hole centre height")
+    if p["SMA"] or p.get("SMA_LTE"):
         SMA_D = P("SmaD", p["SMA_D"], "SMA jack hole diameter (panel cutout 6.5)")
         SMA_CAP = P("SmaCap", p["SMA_CAP"], "teardrop cut-off above the hole top")
     led = []
@@ -438,16 +442,22 @@ def build(variant):
     cuts.append(d.box("UART slot", "%s - %s / 2" % (UART_X, UART_W), "%s + %s / 2" % (UART_X, UART_W),
                       "%s - 1" % Y1, "%s + %s + 1" % (Y1, WALL), "%s - 2" % H, "%s + 1" % H, g))
 
-    if p["SMA"]:
-        # round hole plus a teardrop top cut off just above the circle (prints without support)
-        plane, c0, c1 = wall_plane("N")
-        sg = d.folder("SMA jack hole parts", g)
+    def sma_hole(label, side, A, Z):
+        """Round hole plus a teardrop top cut off just above the circle (prints without support)."""
+        plane, c0, c1 = wall_plane(side)
+        sg = d.folder(label + " parts", g)
         r = "(%s / 2)" % SMA_D
-        cap = d.common("SMA hole cap", [
-            d.diamond("SMA hole cap diamond", plane, SMA_X, SMA_Z, "%s * 1.41421356" % r, c0, c1, sg),
-            plain("SMA hole cap band", plane, "%s - %s" % (SMA_X, r), "%s + %s" % (SMA_X, r),
-                  "%s + %s * 0.70710678" % (SMA_Z, r), "%s + %s + %s" % (SMA_Z, r, SMA_CAP), c0, c1, sg)], sg)
-        cuts.append(d.fuse("SMA jack hole", [d.cyl("SMA hole", SMA_X, SMA_Z, r, c0, c1, sg, axis="y"), cap], g))
+        cap = d.common(label + " cap", [
+            d.diamond(label + " cap diamond", plane, A, Z, "%s * 1.41421356" % r, c0, c1, sg),
+            plain(label + " cap band", plane, "%s - %s" % (A, r), "%s + %s" % (A, r),
+                  "%s + %s * 0.70710678" % (Z, r), "%s + %s + %s" % (Z, r, SMA_CAP), c0, c1, sg)], sg)
+        return d.fuse(label, [d.cyl(label + " round", A, Z, r, c0, c1, sg, axis="y" if plane == "xz" else "x"),
+                              cap], g)
+
+    if p["SMA"]:
+        cuts.append(sma_hole("SMA jack hole", "N", SMA_X, SMA_Z))
+    if p.get("SMA_LTE"):
+        cuts.append(sma_hole("LTE SMA jack hole", "W", SMA_LTE_Y, SMA_LTE_Z))
 
     g = d.folder("Terminal wire windows", cut_g)
     for n, side, axis, first, other in blocks:

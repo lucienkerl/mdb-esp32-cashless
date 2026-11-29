@@ -53,6 +53,15 @@ For a version with optional lid screws, see [`../screw-clips`](../screw-clips).
   ESP32 module, and the script checks that a 10.2 × 12 mm body behind the wall touches
   neither the board nor the lid. The top of the hole is a cut-off teardrop, so it prints
   without support. Set `SMA = None` for a closed wall.
+- **LTE SMA antenna jack:** a second Ø6.6 mm hole of the same type in the west wall, above
+  the USB-C window (centre 12.5 mm north of the board centre line, 18 mm above the bottom),
+  for the antenna of the LTE add-on module (`kicad/lte-addon-sim7080g`, SIM7080G on
+  J2) on a U.FL → SMA bulkhead pigtail from the module's U.FL (J3, about 80 mm cable run).
+  The north wall next to the WiFi jack is not possible: right behind it sit the J1/J2 sockets
+  and the add-on itself. At the west end nothing on the board is taller than 12.3 mm, so the
+  jack body has room; the script checks it against the board, the lid and the plugged-in
+  add-on, and that its nut leaves 1.3 mm next to a USB-C plug. Set `SMA_LTE = None` for a
+  closed wall.
 - **UART debug:** 8 × 2 mm slot at the top of the north wall, under the lid, above
   the J1 header (EN/TXD/RXD/IO0). Lets debug wires out with the lid closed.
 - **Ventilation:** a row of 3.4 mm diamonds (45° sides) below the board in the long walls,

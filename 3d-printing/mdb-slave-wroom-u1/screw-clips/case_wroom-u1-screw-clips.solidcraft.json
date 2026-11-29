@@ -556,7 +556,7 @@
    "params": {
     "name": "sma_x",
     "expression": "-53.0 mm",
-    "comment": "SMA jack hole centre x, north wall"
+    "comment": "SMA jack hole centre x, north wall (WiFi)"
    }
   },
   {
@@ -565,6 +565,22 @@
     "name": "sma_z",
     "expression": "18.0 mm",
     "comment": "SMA jack hole centre height"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "sma_lte_y",
+    "expression": "12.5 mm",
+    "comment": "LTE SMA jack hole centre y, west wall"
+   }
+  },
+  {
+   "command": "parameters.add",
+   "params": {
+    "name": "sma_lte_z",
+    "expression": "18.0 mm",
+    "comment": "LTE SMA jack hole centre height"
    }
   },
   {
@@ -1927,7 +1943,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l5"
+     "l6"
     ],
     "value": "(out_x1 + ear_l) - (out_x1 - 2) - 2 * (r_outer)"
    }
@@ -1936,7 +1952,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l6"
+     "l7"
     ],
     "value": "(ear_w / 2) - (-ear_w / 2) - 2 * (r_outer)"
    }
@@ -1946,7 +1962,7 @@
    "params": {
     "entities": [
      "origin",
-     "l8"
+     "l9"
     ],
     "value": "out_x1 - 2"
    }
@@ -1956,7 +1972,7 @@
    "params": {
     "entities": [
      "origin",
-     "l5"
+     "l6"
     ],
     "value": "-(-ear_w / 2)"
    }
@@ -3110,6 +3126,238 @@
    "params": {
     "distance": "wall + 2",
     "name": "SMA jack hole cap",
+    "direction": "symmetric",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "x_dir": [
+      0,
+      1,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "LTE SMA jack hole sketch",
+    "project_edges": false,
+    "offset": "cav_x0 - wall / 2"
+   }
+  },
+  {
+   "command": "sketch.circle.center",
+   "params": {
+    "center": [
+     12.5,
+     18.0
+    ],
+    "diameter": 6.6
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "c1"
+    ],
+    "value": "sma_d",
+    "type": "diameter"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "origin",
+     "c1.center"
+    ],
+    "value": "sma_lte_y",
+    "type": "horizontal"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "origin",
+     "c1.center"
+    ],
+    "value": "sma_lte_z",
+    "type": "vertical"
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "wall + 2",
+    "name": "LTE SMA jack hole",
+    "direction": "symmetric",
+    "operation": "cut",
+    "targets": [
+     "Base"
+    ]
+   }
+  },
+  {
+   "command": "sketch.create",
+   "params": {
+    "plane": {
+     "origin": [
+      0,
+      0,
+      0
+     ],
+     "x_dir": [
+      0,
+      1,
+      0
+     ],
+     "y_dir": [
+      0,
+      0,
+      1
+     ]
+    },
+    "name": "LTE SMA jack hole cap sketch",
+    "project_edges": false,
+    "offset": "cav_x0 - wall / 2"
+   }
+  },
+  {
+   "command": "sketch.line",
+   "params": {
+    "points": [
+     [
+      10.166547626,
+      18.0
+     ],
+     [
+      14.833452374,
+      18.0
+     ],
+     [
+      14.833452374,
+      20.333452374
+     ],
+     [
+      13.566904748,
+      21.6
+     ],
+     [
+      11.433095252,
+      21.6
+     ],
+     [
+      10.166547626,
+      20.333452374
+     ]
+    ],
+    "closed": true,
+    "infer": true
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "l1"
+    ],
+    "value": "2 * sma_d / 2 * 0.70710678"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "l2"
+    ],
+    "value": "sma_d / 2 * 0.70710678"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "l4"
+    ],
+    "value": "2 * (sma_d / 2 * 1.41421356 - (sma_d / 2 + sma_cap))"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "l6"
+    ],
+    "value": "sma_d / 2 * 0.70710678"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "l3"
+    ],
+    "value": "((sma_d / 2 + sma_cap) - sma_d / 2 * 0.70710678) * 1.41421356"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "origin",
+     "l1"
+    ],
+    "value": "sma_lte_z"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "origin",
+     "l6"
+    ],
+    "value": "sma_lte_y - sma_d / 2 * 0.70710678"
+   }
+  },
+  {
+   "command": "sketch.dimension",
+   "params": {
+    "entities": [
+     "origin",
+     "l4"
+    ],
+    "value": "sma_lte_z + (sma_d / 2 + sma_cap)"
+   }
+  },
+  {
+   "command": "sketch.finish",
+   "params": {}
+  },
+  {
+   "command": "solid.extrude",
+   "params": {
+    "distance": "wall + 2",
+    "name": "LTE SMA jack hole cap",
     "direction": "symmetric",
     "operation": "cut",
     "targets": [
@@ -4937,7 +5185,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l5"
+     "l6"
     ],
     "value": "(-boss_x + boss_d / 2) - (-boss_x - boss_d / 2)"
    }
@@ -4946,7 +5194,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l6"
+     "l7"
     ],
     "value": "(-(cav_y + wall - 0.5)) - (-boss_y)"
    }
@@ -4956,7 +5204,7 @@
    "params": {
     "entities": [
      "origin",
-     "l8"
+     "l9"
     ],
     "value": "-(-boss_x - boss_d / 2)"
    }
@@ -4966,7 +5214,7 @@
    "params": {
     "entities": [
      "origin",
-     "l5"
+     "l6"
     ],
     "value": "-(-boss_y)"
    }
@@ -5030,7 +5278,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l9"
+     "l10"
     ],
     "value": "(-boss_x + boss_d / 2) - (-boss_x - boss_d / 2)"
    }
@@ -5039,7 +5287,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l10"
+     "l11"
     ],
     "value": "(boss_y) - (cav_y + wall - 0.5)"
    }
@@ -5049,7 +5297,7 @@
    "params": {
     "entities": [
      "origin",
-     "l12"
+     "l13"
     ],
     "value": "-(-boss_x - boss_d / 2)"
    }
@@ -5059,7 +5307,7 @@
    "params": {
     "entities": [
      "origin",
-     "l9"
+     "l10"
     ],
     "value": "cav_y + wall - 0.5"
    }
@@ -5123,7 +5371,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l13"
+     "l14"
     ],
     "value": "(boss_x + boss_d / 2) - (boss_x - boss_d / 2)"
    }
@@ -5132,7 +5380,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l14"
+     "l15"
     ],
     "value": "(-(cav_y + wall - 0.5)) - (-boss_y)"
    }
@@ -5142,7 +5390,7 @@
    "params": {
     "entities": [
      "origin",
-     "l16"
+     "l17"
     ],
     "value": "boss_x - boss_d / 2"
    }
@@ -5152,7 +5400,7 @@
    "params": {
     "entities": [
      "origin",
-     "l13"
+     "l14"
     ],
     "value": "-(-boss_y)"
    }
@@ -5216,7 +5464,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l17"
+     "l18"
     ],
     "value": "(boss_x + boss_d / 2) - (boss_x - boss_d / 2)"
    }
@@ -5225,7 +5473,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l18"
+     "l19"
     ],
     "value": "(boss_y) - (cav_y + wall - 0.5)"
    }
@@ -5235,7 +5483,7 @@
    "params": {
     "entities": [
      "origin",
-     "l20"
+     "l21"
     ],
     "value": "boss_x - boss_d / 2"
    }
@@ -5245,7 +5493,7 @@
    "params": {
     "entities": [
      "origin",
-     "l17"
+     "l18"
     ],
     "value": "cav_y + wall - 0.5"
    }
@@ -5342,7 +5590,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l5"
+     "l6"
     ],
     "value": "(cav_x1 - fit - lip_t) - (cav_x0 + fit + lip_t) - 2 * (0.5)"
    }
@@ -5351,7 +5599,7 @@
    "command": "sketch.dimension",
    "params": {
     "entities": [
-     "l6"
+     "l7"
     ],
     "value": "(cav_y - fit - lip_t) - (-(cav_y - fit - lip_t)) - 2 * (0.5)"
    }
@@ -5361,7 +5609,7 @@
    "params": {
     "entities": [
      "origin",
-     "l8"
+     "l9"
     ],
     "value": "-(cav_x0 + fit + lip_t)"
    }
@@ -5371,7 +5619,7 @@
    "params": {
     "entities": [
      "origin",
-     "l5"
+     "l6"
     ],
     "value": "-(-(cav_y - fit - lip_t))"
    }
@@ -8223,7 +8471,11 @@
      "SMA jack hole sketch",
      "SMA jack hole",
      "SMA jack hole cap sketch",
-     "SMA jack hole cap"
+     "SMA jack hole cap",
+     "LTE SMA jack hole sketch",
+     "LTE SMA jack hole",
+     "LTE SMA jack hole cap sketch",
+     "LTE SMA jack hole cap"
     ]
    }
   },
