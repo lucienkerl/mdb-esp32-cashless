@@ -597,4 +597,11 @@ Firmware host-side tests need no board and compile the real sources:
   round trip, erased/torn/bit-flipped images are rejected, identical content
   gives identical bytes (no needless flash rewrite).
 
+Board hardware test (flashed, not host-side): `mdb-slave-esp32s3/hwtest/lte-addon/` — standalone
+ESP-IDF app for the SIM7080G LTE add-on on the WROOM-1U's J2 (GPIO42 detect, 41 PWRKEY, 40 TX,
+39 RX). Runs detect → PWRKEY/AT → identity/VBAT → SIM → registration → signal → data (modem-internal
+CNACT, DNS, ping, TCP) and prints a German PASS/FAIL report, then an AT terminal on the USB console.
+Core IDF components only, so it builds offline (`espressif/idf:v5.5.1` image works in the cloud
+sandbox where the component registry is blocked). Same partition layout as production; NVS untouched.
+
 Edge function tests (Deno): `Docker/supabase/functions/mqtt-webhook/*.test.ts` (`mdb-log`, `suppress`, `slot-offset`, `tray-mapping`, `stock-urgency`, `product-stock`, `card-payload`) and `Docker/supabase/functions/_shared/*.test.ts` (`notification-i18n`, `notification-settings`, `notification-email`, `smtp`, `scale`, `mqtt-publish` — the last drives the publisher against an in-process stub broker), run with `deno test -A` from the respective directory
