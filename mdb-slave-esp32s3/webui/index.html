@@ -771,26 +771,36 @@
     );
   }
 
-  function viewClaimedConnecting() {
+  /* justClaimed: the claim was submitted from this page. Only then is it
+   * "Setup complete" with the open-to-protected WiFi warning; a claimed
+   * board that is just (re)connecting, e.g. after a reboot, shows neither. */
+  function viewClaimedConnecting(justClaimed) {
     return (
       '<div class="panel center">' +
-        '<div style="font-size:48px;margin-bottom:8px">✓</div>' +
-        '<h2>Setup complete</h2>' +
-        '<p class="muted" style="margin-top:6px;margin-bottom:18px">' +
-          'Registration successful. The device is now establishing its connection.' +
-        '</p>' +
+        (justClaimed
+          ? '<div style="font-size:48px;margin-bottom:8px">✓</div>' +
+            '<h2>Setup complete</h2>' +
+            '<p class="muted" style="margin-top:6px;margin-bottom:18px">' +
+              'Registration successful. The device is now establishing its connection.' +
+            '</p>'
+          : '<h2>Connecting</h2>' +
+            '<p class="muted" style="margin-top:6px;margin-bottom:18px">' +
+              'This device is registered and is establishing its connection.' +
+            '</p>') +
         '<div class="spinner"></div>' +
         '<p id="cc_substatus" class="muted" style="margin-top:14px">Establishing connection…</p>' +
         '<p id="cc_hint" class="muted" style="margin-top:6px;font-size:12px">' +
           'This usually takes 10-30 seconds.' +
         '</p>' +
-        '<div class="info-banner warn" style="margin-top:18px;text-align:left">' +
-          '<strong>Important:</strong> when the device finishes restarting, its ' +
-          'WiFi will switch from open to password-protected. Your phone will be ' +
-          'disconnected. To reconnect, open the management UI on a different ' +
-          'device, find this unit under <em>Devices</em>, tap the Wi-Fi icon, ' +
-          'and use the new SSID + password shown there.' +
-        '</div>' +
+        (justClaimed
+          ? '<div class="info-banner warn" style="margin-top:18px;text-align:left">' +
+              '<strong>Important:</strong> when the device finishes restarting, its ' +
+              'WiFi will switch from open to password-protected. Your phone will be ' +
+              'disconnected. To reconnect, open the management UI on a different ' +
+              'device, find this unit under <em>Devices</em>, tap the Wi-Fi icon, ' +
+              'and use the new SSID + password shown there.' +
+            '</div>'
+          : '') +
         /* Filled only when a modem board waits on WiFi for its APN (the
          * saved WiFi may be out of reach, so this view can stay up). */
         '<div id="uplink_switch" style="margin-top:14px;text-align:left"></div>' +
@@ -1152,7 +1162,7 @@
         view.innerHTML = viewSubmitting();
         break;
       case "claimed_connecting":
-        view.innerHTML = viewClaimedConnecting();
+        view.innerHTML = viewClaimedConnecting(claimSubmittedAt > 0);
         claimedConnectingStart = Date.now();
         break;
       case "claimed":

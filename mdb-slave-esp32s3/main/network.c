@@ -892,6 +892,11 @@ void network_init(void) {
 
     if (modem_present) {
         ESP_LOGI(TAG, "cellular branch — WiFi STA will NOT be initialised");
+        /* The STA keeps its saved config and, seen on the LTE add-on with
+         * an out-of-range saved SSID, the driver kept scanning for it
+         * ("Haven't to connect to a suitable AP now!" every 2 s). Stop
+         * that; SoftAP and the portal's WiFi scan are not affected. */
+        esp_wifi_disconnect();
 
         /* SoftAP is already up from the pre-probe stage; just kick off
          * cellular bring-up if APN is in NVS. */
