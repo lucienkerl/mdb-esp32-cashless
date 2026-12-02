@@ -2337,7 +2337,8 @@
     "address": "Adresse",
     "email": "E-mail",
     "phone": "Téléphone",
-    "website": "Site web"
+    "website": "Site web",
+    "language": "Langue"
   },
   "publicMap": {
     "title": "Distributeurs automatiques",

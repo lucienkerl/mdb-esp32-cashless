@@ -2337,7 +2337,8 @@
     "address": "Address",
     "email": "Email",
     "phone": "Phone",
-    "website": "Website"
+    "website": "Website",
+    "language": "Language"
   },
   "publicMap": {
     "title": "Vending Machines",
