@@ -2652,7 +2652,59 @@
     },
     "zoomIn": "Agrandir",
     "zoomOut": "Réduire",
-    "zoomFit": "Ajuster"
+    "zoomFit": "Ajuster",
+    "vinyl": {
+      "mode": {
+        "paper": "Papier",
+        "vinyl": "Autocollants / xTool"
+      },
+      "lead": "Autocollants à imprimer et découper (p. ex. xTool « Print then cut », Cricut, Silhouette). La ligne rouge est le contour de découpe, tout le reste est imprimé.",
+      "design": "Motif",
+      "theme": "Couleur",
+      "themes": {
+        "light": "Blanc (économise l’encre)",
+        "dark": "Foncé"
+      },
+      "copies": "Exemplaires par distributeur",
+      "copiesHint": "Tous les distributeurs sélectionnés vont sur une seule planche.",
+      "download": "Télécharger",
+      "formats": {
+        "svg": "SVG – impression + contour de découpe",
+        "png": "PNG 300 dpi – impression seule",
+        "dxf": "DXF – contour de découpe seul"
+      },
+      "xtoolHint": "xTool Studio : mode « Print then cut », importer le SVG, dégrouper une fois, contour rouge → découpe (laser), le reste → imprimante.",
+      "pvcWarning": "Ne jamais découper du vinyle PVC au laser (fumées toxiques) : utiliser du papier autocollant sans PVC ou un film PET/PP.",
+      "sheetSize": "Planche {w} × {h} mm, taille réelle dans le fichier",
+      "designs": {
+        "qr-portrait": "Scanner & voir (portrait)",
+        "qr-landscape": "Scanner & voir (paysage)",
+        "cashless": "Paiement sans espèces",
+        "cashless-qr": "Sans espèces + QR panne",
+        "pay-here-right": "Payer ici →",
+        "pay-here-left": "Payer ici ←",
+        "pay-here-down": "Payer ici ↓"
+      },
+      "text": {
+        "scanTitle1": "Scanner &",
+        "scanTitle2": "voir",
+        "scanTitleOneLine": "Scanner & voir",
+        "stock": "Stock en direct",
+        "problem": "Signaler une panne",
+        "cashless1": "Paiement",
+        "cashless2": "sans espèces",
+        "howTo1": "Approchez carte, téléphone ou montre",
+        "howTo2": "du lecteur.",
+        "problemTitle": "Une panne ?",
+        "problemLine1": "Scannez le code",
+        "problemLine2": "pour la signaler.",
+        "problemLine3": "Nous nous en occupons.",
+        "footer": "SANS CONTACT  ·  RAPIDE  ·  SÛR",
+        "payHere": "Payer ici",
+        "payHereMethods": "Carte · Téléphone · Montre",
+        "cashlessTag": "CASHLESS"
+      }
+    }
   },
   "analytics": {
     "title": "Analyses",

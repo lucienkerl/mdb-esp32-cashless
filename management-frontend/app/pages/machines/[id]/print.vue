@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { IconArrowLeft, IconPrinter, IconAlertTriangle, IconLoader2, IconRotate, IconDeviceFloppy, IconPlus, IconMinus, IconArrowAutofitWidth } from '@tabler/icons-vue'
+import { IconArrowLeft, IconPrinter, IconAlertTriangle, IconLoader2, IconRotate, IconDeviceFloppy, IconPlus, IconMinus, IconArrowAutofitWidth, IconScissors, IconDownload } from '@tabler/icons-vue'
 import { watchDebounced } from '@vueuse/core'
 import TiledSheet from '@/components/print/TiledSheet.vue'
 import MotifThumb from '@/components/print/MotifThumb.vue'
 import { useMachinePrint } from '@/composables/useMachinePrint'
+import { VINYL_FILE_FORMATS, useVinylStickers } from '@/composables/useVinylStickers'
+import { VINYL_DESIGNS } from '@/lib/vinyl/stickers'
 import { PRINT_MOTIFS, defaultLayout, motifById } from '@/lib/printMotifs'
 import type { MotifId } from '@/lib/printMotifs'
 import { FORMAT_MM, SLOT_SOURCES, distributeTiles, isTiledFormat, sheetCssVars, tilesPerSheet } from '@/lib/printSheet'
@@ -23,6 +25,12 @@ const customText = ref('')
 const sheetLocale = ref<string>(locale.value)
 const selectedIds = ref<string[]>([machineId])
 
+/**
+ * "paper" prints posters through the browser; "vinyl" builds stickers for a
+ * cutting plotter / xTool (print-then-cut) and offers them as files.
+ */
+const mode = ref<'paper' | 'vinyl'>(route.query.mode === 'vinyl' ? 'vinyl' : 'paper')
+
 const motif = computed(() => motifById(motifId.value) ?? PRINT_MOTIFS[0]!)
 const isTiled = computed(() => isTiledFormat(format.value))
 
@@ -39,6 +47,21 @@ const posterT: PosterT = (key, named) =>
     named ?? {},
     { locale: sheetLocale.value },
   )
+
+const vinyl = useVinylStickers({
+  machines: print.machines,
+  selectedIds,
+  publicOrigin: print.publicOrigin,
+  t: posterT,
+  sheetLocale,
+  fallbackMachineName: () => posterT('print.fallbackMachineName'),
+})
+
+watch(mode, async (m) => {
+  // Keep the mode in the URL so a reload or a shared link lands in it again.
+  if ((route.query.mode === 'vinyl') !== (m === 'vinyl')) await navigateTo({ query: { ...route.query, mode: m === 'vinyl' ? 'vinyl' : undefined } }, { replace: true })
+  if (m === 'vinyl') await Promise.all([vinyl.loadGlyphs(), ensureSheetLocale()])
+})
 
 /**
  * Locale files are lazy-loaded, so only the *active* language is in memory.
@@ -186,7 +209,7 @@ watch([selectedIds, layout, format, sheetLocale, () => print.company.value], reb
 watchDebounced(customText, rebuild, { debounce: 300 })
 
 onMounted(async () => {
-  await Promise.all([print.load(), ensureSheetLocale()])
+  await Promise.all([print.load(), ensureSheetLocale(), mode.value === 'vinyl' ? vinyl.loadGlyphs() : null])
   seedLayout()
   if (!selectedIds.value.includes(machineId)) selectedIds.value.unshift(machineId)
   await rebuild()
@@ -284,10 +307,17 @@ onUnmounted(() => {
 })
 
 /** Largest zoom at which the sheet still fits the stage, never past 100 %. */
+/** Width of what the stage shows: the paper sheet, or the vinyl sticker sheet. */
+const activeWidthMm = computed(() =>
+  mode.value === 'vinyl' ? (vinyl.sheet.value?.w ?? 100) : sheetMm.value.w,
+)
+
 const fitZoom = computed(() => {
   const available = stageWidth.value - 32
   if (available <= 0) return 0.5
-  return Math.min(1, Math.max(MIN_ZOOM, available / (sheetMm.value.w * PX_PER_MM)))
+  // Stickers are small: let them grow past 100 % so the details are readable.
+  const max = mode.value === 'vinyl' ? MAX_ZOOM : 1
+  return Math.min(max, Math.max(MIN_ZOOM, available / (activeWidthMm.value * PX_PER_MM)))
 })
 
 function zoomToFit() {
@@ -304,12 +334,16 @@ function zoomOut() {
 
 // A different paper size needs a different fit, and the stage only has a
 // width once it is mounted — hence both triggers.
-watch([sheetMm, stageWidth], zoomToFit)
+watch([sheetMm, stageWidth, mode, () => vinyl.sheet.value?.w], zoomToFit)
 
 const previewStyle = computed(() => ({
   width: `${Math.round(sheetMm.value.w * PX_PER_MM * zoom.value)}px`,
   height: `${Math.round(sheetMm.value.h * PX_PER_MM * zoom.value)}px`,
   '--preview-scale': String(zoom.value),
+}))
+
+const vinylPreviewStyle = computed(() => ({
+  width: `${Math.round((vinyl.sheet.value?.w ?? 0) * PX_PER_MM * zoom.value)}px`,
 }))
 
 const pageSizeCss = computed(() => {
@@ -361,6 +395,79 @@ async function doPrint() {
         <h1 class="text-lg font-semibold">{{ t('print.pageTitle') }}</h1>
         <p class="mt-1 text-sm text-muted-foreground">{{ t('print.pageLead') }}</p>
       </div>
+      <div class="grid grid-cols-2 gap-1 rounded-lg border border-input bg-muted/40 p-1">
+        <button
+          v-for="m in (['paper', 'vinyl'] as const)"
+          :key="m"
+          type="button"
+          class="inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium transition-colors"
+          :class="mode === m ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+          @click="mode = m"
+        >
+          <IconPrinter v-if="m === 'paper'" :size="15" />
+          <IconScissors v-else :size="15" />
+          {{ t(`print.vinyl.mode.${m}`) }}
+        </button>
+      </div>
+      <template v-if="mode === 'vinyl'">
+        <p class="text-xs leading-snug text-muted-foreground">{{ t('print.vinyl.lead') }}</p>
+
+        <section>
+          <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {{ t('print.vinyl.design') }}
+          </h2>
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              v-for="d in VINYL_DESIGNS"
+              :key="d.id"
+              type="button"
+              class="flex flex-col overflow-hidden rounded-lg border bg-card text-left transition-colors hover:bg-muted"
+              :class="d.id === vinyl.design.value ? 'border-primary ring-1 ring-primary' : 'border-input'"
+              @click="vinyl.design.value = d.id"
+            >
+              <!-- v-html: markup generated by lib/vinyl; user text (machine names) is drawn as glyph outlines, never inserted as markup -->
+              <div class="vinyl-thumb flex h-24 items-center justify-center border-b border-input bg-[#e5e7eb] p-2" v-html="vinyl.thumbs.value[d.id] ?? ''" />
+              <div class="px-2 py-1.5">
+                <div class="text-xs font-medium">{{ t(`print.vinyl.designs.${d.id}`) }}</div>
+                <div class="text-[11px] text-muted-foreground">{{ d.w }} × {{ d.h }} mm</div>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {{ t('print.vinyl.theme') }}
+          </h2>
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="th in (['light', 'dark'] as const)"
+              :key="th"
+              type="button"
+              class="rounded-full border px-3 py-1 text-xs transition-colors"
+              :class="th === vinyl.theme.value ? 'border-primary bg-primary/10 text-primary' : 'border-input bg-card hover:bg-muted'"
+              @click="vinyl.theme.value = th"
+            >
+              {{ t(`print.vinyl.themes.${th}`) }}
+            </button>
+          </div>
+        </section>
+
+        <section>
+          <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {{ t('print.vinyl.copies') }}
+          </h2>
+          <input
+            v-model.number="vinyl.copies.value"
+            type="number"
+            min="1"
+            max="50"
+            class="h-9 w-24 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+          <p class="mt-1 text-xs text-muted-foreground">{{ t('print.vinyl.copiesHint') }}</p>
+        </section>
+      </template>
+      <template v-if="mode === 'paper'">
 
       <section>
         <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -525,6 +632,7 @@ async function doPrint() {
         </label>
       </section>
 
+      </template>
       <section>
         <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {{ t('print.sheetLanguage') }}
@@ -536,6 +644,7 @@ async function doPrint() {
           <option v-for="l in localeOptions" :key="l.code" :value="l.code">{{ l.name }}</option>
         </select>
       </section>
+      <template v-if="mode === 'paper'">
 
       <section>
         <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -589,6 +698,7 @@ async function doPrint() {
         <p class="mt-1 text-xs text-muted-foreground">{{ t(`print.saveState.${scopeInUse}`) }}</p>
       </section>
 
+      </template>
       <section v-if="print.machines.value.length > 1">
         <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           {{ t('print.moreMachines') }}
@@ -610,6 +720,7 @@ async function doPrint() {
         </label>
       </section>
 
+      <template v-if="mode === 'paper'">
       <button
         type="button"
         class="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
@@ -620,6 +731,31 @@ async function doPrint() {
         {{ t('print.print', pages.length) }}
       </button>
       <p class="text-xs leading-snug text-muted-foreground">{{ t('print.browserHint') }}</p>
+      </template>
+      <template v-if="mode === 'vinyl'">
+        <section class="rounded-lg border border-input bg-card p-3">
+          <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            {{ t('print.vinyl.download') }}
+          </h2>
+          <div class="grid grid-cols-1 gap-1.5">
+            <button
+              v-for="f in VINYL_FILE_FORMATS"
+              :key="f"
+              type="button"
+              class="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm transition-colors disabled:opacity-50"
+              :class="f === 'svg' ? 'border-primary bg-primary text-primary-foreground hover:bg-primary/90' : 'border-input hover:bg-muted'"
+              :disabled="!vinyl.sheet.value || vinyl.downloading.value !== null"
+              @click="vinyl.download(f)"
+            >
+              <IconLoader2 v-if="vinyl.downloading.value === f" :size="16" class="spin" />
+              <IconDownload v-else :size="16" />
+              <span class="flex-1 text-left">{{ t(`print.vinyl.formats.${f}`) }}</span>
+            </button>
+          </div>
+          <p class="mt-2 text-xs leading-snug text-muted-foreground">{{ t('print.vinyl.xtoolHint') }}</p>
+          <p class="mt-1 text-xs leading-snug text-destructive">{{ t('print.vinyl.pvcWarning') }}</p>
+        </section>
+      </template>
     </aside>
 
     <main ref="stage" class="flex min-w-0 flex-1 flex-col gap-4">
@@ -635,7 +771,7 @@ async function doPrint() {
       </div>
 
       <div
-        v-if="missingFields.length"
+        v-if="mode === 'paper' && missingFields.length"
         class="no-print mx-auto flex w-full max-w-[560px] gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm leading-normal text-amber-700 dark:text-amber-400"
       >
         <IconAlertTriangle :size="18" class="mt-0.5 flex-none" />
@@ -678,13 +814,23 @@ async function doPrint() {
         </button>
       </div>
 
-      <div v-if="building && !sheets.length" class="no-print mx-auto p-12 text-muted-foreground">
+      <div v-if="mode === 'paper' && building && !sheets.length" class="no-print mx-auto p-12 text-muted-foreground">
         <IconLoader2 :size="20" class="spin" />
       </div>
 
       <!-- Horizontal scroll for zoom levels wider than the stage. `safe center`
            keeps an oversized sheet from having its left edge cut off. -->
-      <div class="sheets">
+      <div v-if="mode === 'vinyl'" class="sheets">
+        <div v-if="!vinyl.sheet.value" class="no-print mx-auto p-12 text-muted-foreground">
+          <IconLoader2 :size="20" class="spin" />
+        </div>
+        <!-- v-html: markup generated by lib/vinyl; user text (machine names) is drawn as glyph outlines, never inserted as markup -->
+        <div v-else class="vinyl-preview flex-none" :style="vinylPreviewStyle" v-html="vinyl.previewSvg.value" />
+        <p v-if="vinyl.sheet.value" class="no-print text-center text-xs text-muted-foreground">
+          {{ t('print.vinyl.sheetSize', { w: Math.round(vinyl.sheet.value.w), h: Math.round(vinyl.sheet.value.h) }) }}
+        </p>
+      </div>
+      <div v-else class="sheets">
         <div v-for="(page, i) in pages" :key="i" class="preview" :style="previewStyle">
           <div class="sheet" :style="sheetStyle">
             <TiledSheet
@@ -720,6 +866,10 @@ async function doPrint() {
   padding-bottom: 1rem;
 }
 .preview { position: relative; overflow: hidden; flex: none; }
+
+.vinyl-preview { background: #e5e7eb; box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
+.vinyl-preview :deep(svg) { display: block; width: 100%; height: auto; }
+.vinyl-thumb :deep(svg) { display: block; max-width: 100%; max-height: 100%; width: auto; height: 100%; }
 
 /* The sheet is paper: it stays white/dark by its motif, never by the app theme. */
 .sheet {

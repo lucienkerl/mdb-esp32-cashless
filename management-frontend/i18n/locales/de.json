@@ -2652,7 +2652,59 @@
     },
     "zoomIn": "Vergrößern",
     "zoomOut": "Verkleinern",
-    "zoomFit": "Einpassen"
+    "zoomFit": "Einpassen",
+    "vinyl": {
+      "mode": {
+        "paper": "Papier",
+        "vinyl": "Aufkleber / xTool"
+      },
+      "lead": "Aufkleber zum Drucken und Ausschneiden (z. B. xTool „Print then cut“, Cricut, Silhouette). Die rote Linie ist die Schnittkontur, alles andere wird gedruckt.",
+      "design": "Motiv",
+      "theme": "Farbe",
+      "themes": {
+        "light": "Weiß (spart Tinte)",
+        "dark": "Dunkel"
+      },
+      "copies": "Anzahl je Automat",
+      "copiesHint": "Alle ausgewählten Automaten kommen zusammen auf einen Bogen.",
+      "download": "Herunterladen",
+      "formats": {
+        "svg": "SVG – Druck + Schnittkontur",
+        "png": "PNG 300 dpi – nur Druck",
+        "dxf": "DXF – nur Schnittkontur"
+      },
+      "xtoolHint": "xTool Studio: Modus „Print then cut“, SVG importieren, Gruppierung einmal aufheben, rote Kontur → Schneiden (Laser), Rest → Drucker.",
+      "pvcWarning": "Kein PVC-Vinyl lasern (giftige Dämpfe): PVC-freies Stickerpapier oder PET/PP-Folie verwenden.",
+      "sheetSize": "Bogen {w} × {h} mm, Originalgröße in der Datei",
+      "designs": {
+        "qr-portrait": "Scannen & nachsehen (hoch)",
+        "qr-landscape": "Scannen & nachsehen (quer)",
+        "cashless": "Bargeldlos bezahlen",
+        "cashless-qr": "Bargeldlos + Störungs-QR",
+        "pay-here-right": "Hier bezahlen →",
+        "pay-here-left": "Hier bezahlen ←",
+        "pay-here-down": "Hier bezahlen ↓"
+      },
+      "text": {
+        "scanTitle1": "Scannen &",
+        "scanTitle2": "nachsehen",
+        "scanTitleOneLine": "Scannen & nachsehen",
+        "stock": "Bestand live ansehen",
+        "problem": "Störung melden",
+        "cashless1": "Bargeldlos",
+        "cashless2": "bezahlen",
+        "howTo1": "Karte, Handy oder Smartwatch",
+        "howTo2": "an das Lesegerät halten.",
+        "problemTitle": "Störung?",
+        "problemLine1": "Code scannen",
+        "problemLine2": "und kurz melden.",
+        "problemLine3": "Wir kümmern uns.",
+        "footer": "KONTAKTLOS  ·  SCHNELL  ·  SICHER",
+        "payHere": "Hier bezahlen",
+        "payHereMethods": "Karte · Handy · Smartwatch",
+        "cashlessTag": "CASHLESS"
+      }
+    }
   },
   "analytics": {
     "title": "Auswertung",
