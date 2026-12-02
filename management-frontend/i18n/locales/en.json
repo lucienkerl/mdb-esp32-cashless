@@ -2652,7 +2652,59 @@
     },
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "zoomFit": "Fit width"
+    "zoomFit": "Fit width",
+    "vinyl": {
+      "mode": {
+        "paper": "Paper",
+        "vinyl": "Stickers / xTool"
+      },
+      "lead": "Stickers to print and cut (e.g. xTool “Print then cut”, Cricut, Silhouette). The red line is the cut contour, everything else is printed.",
+      "design": "Design",
+      "theme": "Colour",
+      "themes": {
+        "light": "White (saves ink)",
+        "dark": "Dark"
+      },
+      "copies": "Copies per machine",
+      "copiesHint": "All selected machines go onto one sheet.",
+      "download": "Download",
+      "formats": {
+        "svg": "SVG – print + cut contour",
+        "png": "PNG 300 dpi – print only",
+        "dxf": "DXF – cut contour only"
+      },
+      "xtoolHint": "xTool Studio: mode “Print then cut”, import the SVG, ungroup once, red contour → cut (laser), the rest → printer.",
+      "pvcWarning": "Never laser PVC vinyl (toxic fumes): use PVC-free sticker paper or PET/PP film.",
+      "sheetSize": "Sheet {w} × {h} mm, actual size in the file",
+      "designs": {
+        "qr-portrait": "Scan & check (portrait)",
+        "qr-landscape": "Scan & check (landscape)",
+        "cashless": "Cashless payment",
+        "cashless-qr": "Cashless + problem QR",
+        "pay-here-right": "Pay here →",
+        "pay-here-left": "Pay here ←",
+        "pay-here-down": "Pay here ↓"
+      },
+      "text": {
+        "scanTitle1": "Scan &",
+        "scanTitle2": "check",
+        "scanTitleOneLine": "Scan & check",
+        "stock": "See live stock",
+        "problem": "Report a problem",
+        "cashless1": "Cashless",
+        "cashless2": "payment",
+        "howTo1": "Hold your card, phone or watch",
+        "howTo2": "against the card reader.",
+        "problemTitle": "Problem?",
+        "problemLine1": "Scan the code",
+        "problemLine2": "to report it.",
+        "problemLine3": "We'll take care of it.",
+        "footer": "CONTACTLESS  ·  FAST  ·  SECURE",
+        "payHere": "Pay here",
+        "payHereMethods": "Card · Phone · Smartwatch",
+        "cashlessTag": "CASHLESS"
+      }
+    }
   },
   "analytics": {
     "title": "Analytics",

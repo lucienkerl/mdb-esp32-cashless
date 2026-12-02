@@ -2652,7 +2652,59 @@
     },
     "zoomIn": "Inzoomen",
     "zoomOut": "Uitzoomen",
-    "zoomFit": "Passend"
+    "zoomFit": "Passend",
+    "vinyl": {
+      "mode": {
+        "paper": "Papier",
+        "vinyl": "Stickers / xTool"
+      },
+      "lead": "Stickers om te printen en te snijden (bijv. xTool „Print then cut”, Cricut, Silhouette). De rode lijn is de snijcontour, de rest wordt geprint.",
+      "design": "Ontwerp",
+      "theme": "Kleur",
+      "themes": {
+        "light": "Wit (bespaart inkt)",
+        "dark": "Donker"
+      },
+      "copies": "Aantal per automaat",
+      "copiesHint": "Alle geselecteerde automaten komen samen op één vel.",
+      "download": "Downloaden",
+      "formats": {
+        "svg": "SVG – print + snijcontour",
+        "png": "PNG 300 dpi – alleen print",
+        "dxf": "DXF – alleen snijcontour"
+      },
+      "xtoolHint": "xTool Studio: modus „Print then cut”, SVG importeren, groep één keer opheffen, rode contour → snijden (laser), de rest → printer.",
+      "pvcWarning": "Nooit pvc-vinyl lasersnijden (giftige dampen): gebruik pvc-vrij stickerpapier of PET/PP-folie.",
+      "sheetSize": "Vel {w} × {h} mm, werkelijke grootte in het bestand",
+      "designs": {
+        "qr-portrait": "Scannen & bekijken (staand)",
+        "qr-landscape": "Scannen & bekijken (liggend)",
+        "cashless": "Contactloos betalen",
+        "cashless-qr": "Contactloos + storings-QR",
+        "pay-here-right": "Hier betalen →",
+        "pay-here-left": "Hier betalen ←",
+        "pay-here-down": "Hier betalen ↓"
+      },
+      "text": {
+        "scanTitle1": "Scannen &",
+        "scanTitle2": "bekijken",
+        "scanTitleOneLine": "Scannen & bekijken",
+        "stock": "Voorraad live bekijken",
+        "problem": "Storing melden",
+        "cashless1": "Contactloos",
+        "cashless2": "betalen",
+        "howTo1": "Houd je pas, telefoon of horloge",
+        "howTo2": "tegen de kaartlezer.",
+        "problemTitle": "Storing?",
+        "problemLine1": "Scan de code",
+        "problemLine2": "en meld het.",
+        "problemLine3": "Wij lossen het op.",
+        "footer": "CONTACTLOOS  ·  SNEL  ·  VEILIG",
+        "payHere": "Hier betalen",
+        "payHereMethods": "Pas · Telefoon · Horloge",
+        "cashlessTag": "CASHLESS"
+      }
+    }
   },
   "analytics": {
     "title": "Analyse",
