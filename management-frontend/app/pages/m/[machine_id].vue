@@ -3,7 +3,7 @@ import { getProductImageUrl } from '@/composables/useProducts'
 
 definePageMeta({ layout: false })
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const route = useRoute()
 const machineId = route.params.machine_id as string
 
@@ -355,7 +355,7 @@ function stockBarColor(percent: number) {
 
 function formatPrice(price: number | null) {
   if (price === null || price === undefined) return '–'
-  return price.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' })
+  return price.toLocaleString(locale.value, { style: 'currency', currency: 'EUR' })
 }
 
 function mapsUrl(lat: number, lon: number) {
@@ -600,6 +600,7 @@ const isOnline = computed(() => data.value?.status === 'online')
 
       <!-- Footer -->
       <footer class="mt-12 border-t border-border pt-4 text-center text-xs text-muted-foreground">
+        <PublicLanguagePicker class="mb-3" />
         {{ t('publicStorefront.poweredBy') }} VMflow
       </footer>
     </div>

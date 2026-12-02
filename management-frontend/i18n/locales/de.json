@@ -2337,7 +2337,8 @@
     "address": "Anschrift",
     "email": "E-Mail",
     "phone": "Telefon",
-    "website": "Webseite"
+    "website": "Webseite",
+    "language": "Sprache"
   },
   "publicMap": {
     "title": "Automaten",

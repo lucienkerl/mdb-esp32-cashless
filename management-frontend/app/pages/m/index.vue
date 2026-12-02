@@ -273,6 +273,7 @@ onUnmounted(() => {
 
     <!-- Footer -->
     <footer class="mx-auto max-w-5xl px-4 py-6 text-center text-xs text-muted-foreground">
+      <PublicLanguagePicker class="mb-3" />
       {{ t('publicStorefront.poweredBy') }} VMflow
     </footer>
   </div>
