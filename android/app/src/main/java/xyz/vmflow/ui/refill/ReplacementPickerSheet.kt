@@ -88,11 +88,10 @@ import xyz.vmflow.ui.theme.StockRed
  *  - **A [LazyColumn]**, not a scrolling `Column`: this list is the whole
  *    active product catalogue, not a search-narrowed handful.
  *
- * Deliberately **not** ported: iOS's machine-layout grid and its
- * spiral-capacity callout (`ReplacementProductPicker.swift` L342-383). Both
- * are separate features (a tappable layout grid, a capacity judgement aid),
- * neither is part of this task, and the layout grid already exists on the
- * analysis screen in a different shape.
+ * Deliberately **not** ported: iOS's machine-layout grid
+ * (`ReplacementProductPicker.swift`), a tappable layout grid that already
+ * exists on the analysis screen in a different shape. iOS's capacity callout
+ * is condensed into the header line ("Slot 12 · holds 8 · Foyer").
  *
  * **No ViewModel reference**, like [ReviewStep], [PackingStep] and
  * [RefillStepContent]: immutable state in, one callback out.
@@ -383,7 +382,25 @@ private fun pickerModel(
 
     return PickerModel(
         slotLabel = suggestion?.let {
-            context.getString(R.string.refill_picker_for_slot, it.slotNumber, it.machineName)
+            // The slot's capacity (spiral depth) next to its number, so the
+            // driver can judge whether a candidate fits — iOS shows the same
+            // in its capacity callout ("Slot 12 · holds 8").
+            val capacity = uiState.machines
+                .find { m -> m.machine.id == it.machineId }
+                ?.trays
+                ?.find { t -> t.tray.id == trayId }
+                ?.tray
+                ?.capacity
+            if (capacity != null) {
+                context.getString(
+                    R.string.refill_picker_for_slot_capacity,
+                    it.slotNumber,
+                    capacity,
+                    it.machineName
+                )
+            } else {
+                context.getString(R.string.refill_picker_for_slot, it.slotNumber, it.machineName)
+            }
         },
         // With a single bucket the split carries no information — iOS
         // suppresses its mega-headers on exactly this condition.

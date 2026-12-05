@@ -624,6 +624,9 @@
     <!-- Refill wizard — replacement product picker (Phase 5b Task 6) -->
     <string name="refill_picker_title">Vervanging selecteren</string>
     <string name="refill_picker_for_slot">Vak %1$d · %2$s</string>
+    <string name="refill_picker_for_slot_capacity">Vak %1$d · bevat %2$d · %3$s</string>
+    <string name="refill_review_slot_capacity">bevat %1$d</string>
+    <string name="refill_review_slot_capacity_a11y">Vak %1$d, bevat %2$d</string>
     <string name="refill_picker_search_hint">Producten zoeken</string>
     <string name="refill_picker_search_clear">Zoekopdracht wissen</string>
     <string name="refill_picker_bucket_in_stock">Op voorraad</string>

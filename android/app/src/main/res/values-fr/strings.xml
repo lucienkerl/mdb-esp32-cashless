@@ -655,6 +655,9 @@
     <!-- Refill wizard — replacement product picker (Phase 5b Task 6) -->
     <string name="refill_picker_title">Sélectionner un remplacement</string>
     <string name="refill_picker_for_slot">Emplacement %1$d · %2$s</string>
+    <string name="refill_picker_for_slot_capacity">Emplacement %1$d · contient %2$d · %3$s</string>
+    <string name="refill_review_slot_capacity">contient %1$d</string>
+    <string name="refill_review_slot_capacity_a11y">Emplacement %1$d, contient %2$d</string>
     <string name="refill_picker_search_hint">Rechercher des produits</string>
     <string name="refill_picker_search_clear">Effacer la recherche</string>
     <string name="refill_picker_bucket_in_stock">En stock</string>

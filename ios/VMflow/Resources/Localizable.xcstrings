@@ -25883,6 +25883,28 @@
           }
         }
       }
+    },
+    "holds %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "fasst %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "contient %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bevat %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

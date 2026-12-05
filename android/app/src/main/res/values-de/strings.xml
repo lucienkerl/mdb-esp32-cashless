@@ -624,6 +624,9 @@
     <!-- Refill wizard — replacement product picker (Phase 5b Task 6) -->
     <string name="refill_picker_title">Ersatz auswählen</string>
     <string name="refill_picker_for_slot">Fach %1$d · %2$s</string>
+    <string name="refill_picker_for_slot_capacity">Fach %1$d · fasst %2$d · %3$s</string>
+    <string name="refill_review_slot_capacity">fasst %1$d</string>
+    <string name="refill_review_slot_capacity_a11y">Fach %1$d, fasst %2$d</string>
     <string name="refill_picker_search_hint">Produkte suchen</string>
     <string name="refill_picker_search_clear">Suche löschen</string>
     <string name="refill_picker_bucket_in_stock">Auf Lager</string>
