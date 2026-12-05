@@ -37,6 +37,12 @@ Supabase URL and anon key are injected via `BuildConfig` fields defined in `app/
 ./gradlew assembleRelease -PSUPABASE_URL=https://your-instance.supabase.co -PSUPABASE_ANON_KEY=your-key
 ```
 
+## Installing without the Play Store (APK)
+
+GitHub Actions → **Android APK** builds a signed release APK and publishes it as
+a GitHub Release (`android-apk-*`). Setup and the signing-key caveat when the
+Play Store is added later: [docs/android/apk-release.md](../docs/android/apk-release.md).
+
 ## Releasing to Google Play
 
 Releases go out through GitHub Actions → **Android Release**, which runs the
