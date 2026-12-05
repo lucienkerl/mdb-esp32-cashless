@@ -1,13 +1,13 @@
-# Runs Docker/update.sh on the test or production server(s), reached over
+# Runs Docker/update.sh on the test or the production server, reached over
 # Tailscale + SSH. The target is picked when the run is started.
 #
 # The repository is public, so this file, the list of runs and their logs can be
-# seen by anyone. Nothing in here names a server: hosts, users, paths and keys
-# live only in the secrets of the `test-servers` and `production` environments
-# (GitHub masks them in logs), and update.sh's own output stays in a log file on
-# the server unless `show_log` is ticked. Only people with write access can
-# start a workflow_dispatch run at all; the jobs additionally refuse anyone but
-# the repository owner. Setup and the list of secrets: docs/deploy-servers.md
+# seen by anyone. Nothing in here names a server: host, user, path and key live
+# only in the secrets of the `test` and `production` environments (GitHub masks
+# them in logs), and update.sh's own output stays in a log file on the server
+# unless `show_log` is ticked. Only people with write access can start a
+# workflow_dispatch run at all; the job additionally refuses anyone but the
+# repository owner. Setup and the list of secrets: docs/deploy-servers.md
 
 name: Deploy Servers
 run-name: Deploy ${{ inputs.target }}
@@ -18,8 +18,8 @@ on:
       target:
         description: Where to deploy
         type: choice
-        options: [test (both), test 1, test 2, production]
-        default: test (both)
+        options: [test, production]
+        default: test
       update_flags:
         description: Extra flag for update.sh
         type: choice
@@ -34,47 +34,22 @@ permissions:
   contents: read
 
 jobs:
-  plan:
-    name: Pick servers
-    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.pick.outputs.matrix }}
-    steps:
-      - id: pick
-        env:
-          TARGET: ${{ inputs.target }}
-        run: |
-          case "$TARGET" in
-            "test (both)") m='[{"environment":"test-servers","slot":"1"},{"environment":"test-servers","slot":"2"}]' ;;
-            "test 1")      m='[{"environment":"test-servers","slot":"1"}]' ;;
-            "test 2")      m='[{"environment":"test-servers","slot":"2"}]' ;;
-            "production")  m='[{"environment":"production","slot":"1"}]' ;;
-            *) echo "::error::Unknown target $TARGET"; exit 1 ;;
-          esac
-          echo "matrix=$m" >> "$GITHUB_OUTPUT"
-
   deploy:
-    name: ${{ matrix.environment }} ${{ matrix.slot }}
-    needs: plan
+    name: Deploy ${{ inputs.target }}
     if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Secrets come from this environment; give `production` a required
     # reviewer so a prod deploy needs one more click (see the doc).
-    environment: ${{ matrix.environment }}
+    environment: ${{ inputs.target == 'production' && 'production' || 'test' }}
     concurrency:
-      group: deploy-${{ matrix.environment }}-${{ matrix.slot }}
+      group: deploy-${{ inputs.target }}
       cancel-in-progress: false
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
 
     env:
-      SSH_HOST: ${{ matrix.slot == '1' && secrets.SSH_HOST_1 || secrets.SSH_HOST_2 }}
-      SSH_USER: ${{ matrix.slot == '1' && secrets.SSH_USER_1 || secrets.SSH_USER_2 }}
-      DEPLOY_DIR: ${{ matrix.slot == '1' && secrets.DEPLOY_DIR_1 || secrets.DEPLOY_DIR_2 }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
       UPDATE_FLAGS: ${{ inputs.update_flags == 'none' && '' || inputs.update_flags }}
 
     steps:
@@ -87,7 +62,7 @@ jobs:
           [ -n "$SSH_KEY" ] || missing="$missing SSH_PRIVATE_KEY"
           [ -n "$KNOWN_HOSTS" ] || missing="$missing SSH_KNOWN_HOSTS"
           if [ -n "$missing" ]; then
-            echo "::error::Missing secrets for server ${{ matrix.slot }}:$missing (environment ${{ matrix.environment }})"
+            echo "::error::Missing secrets:$missing (environment ${{ inputs.target }})"
             exit 1
           fi
         env:
@@ -100,7 +75,7 @@ jobs:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
-          hostname: gh-deploy-${{ github.run_id }}-${{ matrix.environment }}-${{ matrix.slot }}
+          hostname: gh-deploy-${{ inputs.target }}-${{ github.run_id }}
           ping: ${{ env.SSH_HOST }}
 
       - name: Set up SSH
@@ -148,7 +123,7 @@ jobs:
       - name: Summary
         if: always()
         run: |
-          echo "${{ matrix.environment }} ${{ matrix.slot }}: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deploy ${{ inputs.target }}: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove SSH key
         if: always()

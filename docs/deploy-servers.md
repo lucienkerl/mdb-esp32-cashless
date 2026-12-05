@@ -1,8 +1,8 @@
-# Deploying the test and production servers from GitHub Actions
+# Deploying the test and production server from GitHub Actions
 
 The **Deploy Servers** workflow (`.github/workflows/deploy-servers.yml`)
-joins the tailnet as an ephemeral node, SSHes into the server(s) you pick when
-starting it (`test (both)`, `test 1`, `test 2` or `production`) and runs
+joins the tailnet as an ephemeral node, SSHes into the server you pick when
+starting it (`test` or `production`) and runs
 `Docker/update.sh` there — the same thing you would do by hand:
 
 ```bash
@@ -36,13 +36,13 @@ clone.
 
 ### 1. Tailscale
 
-1. In the tailnet policy file, let a `tag:ci` exist and reach the test servers
+1. In the tailnet policy file, let a `tag:ci` exist and reach both servers
    on port 22, for example:
 
    ```jsonc
    "tagOwners": { "tag:ci": ["autogroup:admin"] },
    // grants / acls:
-   { "src": ["tag:ci"], "dst": ["<test server 1>", "<test server 2>", "<prod server>"], "ip": ["tcp:22"] }
+   { "src": ["tag:ci"], "dst": ["<test server>", "<prod server>"], "ip": ["tcp:22"] }
    ```
 
 2. Admin console → Settings → OAuth clients → *Generate OAuth client* with the
@@ -64,7 +64,7 @@ connection goes through Tailscale and port 22 does not have to be public. The
 known-hosts line comes from your machine while on the tailnet:
 
 ```bash
-ssh-keyscan -t ed25519 <tailnet host 1> <tailnet host 2>
+ssh-keyscan -t ed25519 <tailnet host>   # once per server
 ```
 
 ### 3. GitHub environments and secrets
@@ -72,14 +72,14 @@ ssh-keyscan -t ed25519 <tailnet host 1> <tailnet host 2>
 Repository → Settings → Environments → create **two** environments, so test and
 production never share a key:
 
-- `test-servers`: *Deployment branches and tags* → **Selected branches** → `main`.
+- `test`: *Deployment branches and tags* → **Selected branches** → `main`.
   No reviewer needed (the owner check already applies).
 - `production`: same branch rule, plus **Required reviewers** → yourself (leave
   *Prevent self-review* off). A production run then waits for one more click
   ("Review deployments") before it touches the server.
 
-Add these **environment secrets** to each. `production` only needs the `_1`
-ones (one server); give it its own deploy key, and its own Tailscale OAuth
+Add these **environment secrets** to each (same names, different values). Give
+`production` its own deploy key, and its own Tailscale OAuth
 client if you want to revoke CI access to prod separately.
 
 | Secret | Value |
@@ -87,17 +87,17 @@ client if you want to revoke CI access to prod separately.
 | `TS_OAUTH_CLIENT_ID` | Tailscale OAuth client id |
 | `TS_OAUTH_SECRET` | Tailscale OAuth client secret |
 | `SSH_PRIVATE_KEY` | the whole private key file (`deploy_key`) |
-| `SSH_KNOWN_HOSTS` | the `ssh-keyscan` output for the environment's server(s) |
-| `SSH_HOST_1` / `SSH_HOST_2` | tailnet name or 100.x IP of each server |
-| `SSH_USER_1` / `SSH_USER_2` | SSH user on each server |
-| `DEPLOY_DIR_1` / `DEPLOY_DIR_2` | path of the repository clone (the folder that contains `Docker/`) |
+| `SSH_KNOWN_HOSTS` | the `ssh-keyscan` output for that server |
+| `SSH_HOST` | tailnet name or 100.x IP of the server |
+| `SSH_USER` | SSH user on the server |
+| `DEPLOY_DIR` | path of the repository clone (the folder that contains `Docker/`) |
 
 ## Running it
 
-Inputs: `target` (`test (both)`, `test 1`, `test 2`, `production`), `update_flags` (one of `update.sh`'s
+Inputs: `target` (`test`, `production`), `update_flags` (one of `update.sh`'s
 flags) and `show_log` (prints the full output into the public log — leave it off
-unless you are debugging). With `test (both)` the two test servers deploy in
-parallel; one failing does not stop the other.
+unless you are debugging). Two runs for the same target queue instead of
+overlapping.
 
 `update.sh` runs without a terminal, so its interactive questions (e.g. a new
 `SITE_URL`) are skipped with a warning; answer them once by hand on the server.
