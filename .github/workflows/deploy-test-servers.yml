@@ -1,0 +1,132 @@
+# Runs Docker/update.sh on the test servers, reached over Tailscale + SSH.
+#
+# The repository is public, so this file, the list of runs and their logs can be
+# seen by anyone. Nothing in here names a server: hosts, users, paths and keys
+# live only in the secrets of the `test-servers` environment (GitHub masks them
+# in logs), and update.sh's own output stays in a log file on the server unless
+# `show_log` is ticked. Only people with write access can start a
+# workflow_dispatch run at all; the job additionally refuses anyone but the
+# repository owner. Setup and the list of secrets: docs/deploy-test-servers.md
+
+name: Deploy Test Servers
+run-name: Deploy test servers (${{ inputs.server }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      server:
+        description: Which test server(s)
+        type: choice
+        options: [both, '1', '2']
+        default: both
+      update_flags:
+        description: Extra flag for update.sh
+        type: choice
+        options: [none, --no-frontend, --rebuild-all, --pull-all]
+        default: none
+      show_log:
+        description: Print update.sh output in this (public) log
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-test-servers
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Test server ${{ matrix.server }}
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: test-servers
+    strategy:
+      fail-fast: false
+      matrix:
+        server: ${{ fromJSON(inputs.server == 'both' && '["1","2"]' || format('["{0}"]', inputs.server)) }}
+
+    env:
+      SSH_HOST: ${{ matrix.server == '1' && secrets.SSH_HOST_1 || secrets.SSH_HOST_2 }}
+      SSH_USER: ${{ matrix.server == '1' && secrets.SSH_USER_1 || secrets.SSH_USER_2 }}
+      DEPLOY_DIR: ${{ matrix.server == '1' && secrets.DEPLOY_DIR_1 || secrets.DEPLOY_DIR_2 }}
+      UPDATE_FLAGS: ${{ inputs.update_flags == 'none' && '' || inputs.update_flags }}
+
+    steps:
+      - name: Check secrets
+        run: |
+          missing=""
+          for v in SSH_HOST SSH_USER DEPLOY_DIR; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          [ -n "$SSH_KEY" ] || missing="$missing SSH_PRIVATE_KEY"
+          [ -n "$KNOWN_HOSTS" ] || missing="$missing SSH_KNOWN_HOSTS"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secrets for test server ${{ matrix.server }}:$missing (environment test-servers)"
+            exit 1
+          fi
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+      - name: Join tailnet
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          hostname: gh-deploy-${{ github.run_id }}-${{ matrix.server }}
+          ping: ${{ env.SSH_HOST }}
+
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+      - name: Run update.sh
+        run: |
+          # The remote side writes the full output to a log file in the deploy
+          # user's home and prints only the commit range, unless show_log is set.
+          remote_script=$(cat <<'EOF'
+          set -u
+          cd "$1/Docker" || { echo "Deploy dir not found"; exit 2; }
+          log="$HOME/vmflow-deploy-$(date +%Y%m%d-%H%M%S).log"
+          shift
+          bash update.sh "$@" > "$log" 2>&1
+          rc=$?
+          echo "update.sh exit code: $rc"
+          echo "Full log on the server: ~/$(basename "$log")"
+          grep -aE 'Updated: |Already up to date' "$log" | sed 's/\x1b\[[0-9;]*m//g' || true
+          if [ "${SHOW_LOG:-false}" = "true" ] || [ "$rc" -ne 0 ]; then
+            if [ "${SHOW_LOG:-false}" = "true" ]; then
+              echo "::group::update.sh output"; sed 's/\x1b\[[0-9;]*m//g' "$log"; echo "::endgroup::"
+            else
+              echo "update.sh failed. Re-run with show_log, or read the log file on the server."
+            fi
+          fi
+          exit $rc
+          EOF
+          )
+          ssh -i ~/.ssh/deploy_key \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes -o LogLevel=ERROR \
+              -o ServerAliveInterval=30 -o ConnectTimeout=20 \
+              "$SSH_USER@$SSH_HOST" \
+              "SHOW_LOG=${{ inputs.show_log }} bash -s -- $(printf '%q' "$DEPLOY_DIR") $UPDATE_FLAGS" \
+              <<< "$remote_script"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Test server ${{ matrix.server }}: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
