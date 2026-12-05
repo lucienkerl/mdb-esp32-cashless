@@ -57,19 +57,23 @@ jobs:
     steps:
       - name: Check secrets
         run: |
+          # Empty, or still the CHANGE_ME placeholder that
+          # scripts/setup-deploy-environments.sh puts in.
+          check="SSH_HOST SSH_USER DEPLOY_DIR SSH_PRIVATE_KEY SSH_KNOWN_HOSTS"
+          [ "${{ inputs.target }}" = test ] && check="$check TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET"
           missing=""
-          for v in SSH_HOST SSH_USER DEPLOY_DIR; do
-            [ -n "${!v}" ] || missing="$missing $v"
+          for v in $check; do
+            case "${!v}" in ""|CHANGE_ME) missing="$missing $v" ;; esac
           done
-          [ -n "$SSH_KEY" ] || missing="$missing SSH_PRIVATE_KEY"
-          [ -n "$KNOWN_HOSTS" ] || missing="$missing SSH_KNOWN_HOSTS"
           if [ -n "$missing" ]; then
-            echo "::error::Missing secrets:$missing (environment ${{ inputs.target }})"
+            echo "::error::Secrets not filled in:$missing (environment ${{ inputs.target }})"
             exit 1
           fi
         env:
-          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
 
       # The test server is only reachable inside the tailnet; production is
       # public and is reached directly.

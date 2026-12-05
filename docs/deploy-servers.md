@@ -77,6 +77,11 @@ ssh-keyscan -t ed25519 [-p <port>] <host>   # once per server
 
 ### 3. GitHub environments and secrets
 
+Shortcut: `bash scripts/setup-deploy-environments.sh` (GitHub CLI, logged in as
+the owner) creates both environments as described below, with every secret set
+to the placeholder `CHANGE_ME`; then only replace the values. A run refuses to
+start while a secret it needs is still `CHANGE_ME`.
+
 Repository → Settings → Environments → create **two** environments, so test and
 production never share a key:
 
