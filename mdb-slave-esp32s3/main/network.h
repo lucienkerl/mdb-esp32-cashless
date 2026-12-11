@@ -133,6 +133,14 @@ esp_err_t network_stop_softap(void);
 esp_err_t network_cellular_configure(const char *apn, const char *pin, modem_lte_mode_t mode);
 
 /*
+ * True when this boot found a modem but no APN in NVS and therefore runs
+ * on WiFi (saved credentials) until one is entered. In that state
+ * network_cellular_configure() saves the APN and reboots onto cellular
+ * instead of bringing the modem up live.
+ */
+bool network_wifi_awaiting_apn(void);
+
+/*
  * Persist WiFi credentials and trigger esp_wifi_connect. Returns
  * immediately. Status observable via network_get_status().
  */

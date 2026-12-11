@@ -225,6 +225,13 @@ signal bars + operator + IP, and disables submit buttons during in-flight
 or registering states. The old combined `/api/v1/settings/set` endpoint
 was removed in P3.
 
+**No APN yet → WiFi**: when the probe finds a modem but NVS has no APN and the STA has saved
+credentials (e.g. a WiFi board that just got the LTE add-on), `network_init()` takes the WiFi
+branch for this boot (`s_wifi_awaiting_apn`, not persisted) instead of waiting offline on the
+portal. `/system/info` reports `variant:"wifi"` and `uplink_switch.awaiting_apn:true`; the portal
+then shows an APN form, and `network_cellular_configure()` saves it and reboots onto cellular.
+Without WiFi credentials the cellular branch asks for the APN as before. 
+
 **Uplink switch — WiFi instead of cellular (Option A)**: a modem-equipped board can be switched
 to run on WiFi instead of cellular, and back, via the captive portal — never both at once, and
 never live: `network_init()` only branches once at boot, so switching always reboots. Three new
@@ -609,5 +616,12 @@ Firmware host-side tests need no board and compile the real sources:
 - `mdb-slave-esp32s3/test/cred_backup/run.sh` — `main/cred_backup_format.h`:
   round trip, erased/torn/bit-flipped images are rejected, identical content
   gives identical bytes (no needless flash rewrite).
+
+Board hardware test (flashed, not host-side): `mdb-slave-esp32s3/hwtest/lte-addon/` — standalone
+ESP-IDF app for the SIM7080G LTE add-on on the WROOM-1U's J2 (GPIO42 detect, 41 PWRKEY, 40 TX,
+39 RX). Runs detect → PWRKEY/AT → identity/VBAT → SIM → registration → signal → data (modem-internal
+CNACT, DNS, ping, TCP) and prints a German PASS/FAIL report, then an AT terminal on the USB console.
+Core IDF components only, so it builds offline (`espressif/idf:v5.5.1` image works in the cloud
+sandbox where the component registry is blocked). Same partition layout as production; NVS untouched.
 
 Edge function tests (Deno): `Docker/supabase/functions/mqtt-webhook/*.test.ts` (`mdb-log`, `suppress`, `slot-offset`, `tray-mapping`, `stock-urgency`, `product-stock`, `card-payload`) and `Docker/supabase/functions/_shared/*.test.ts` (`notification-i18n`, `notification-settings`, `notification-email`, `smtp`, `scale`, `mqtt-publish` — the last drives the publisher against an in-process stub broker), run with `deno test -A` from the respective directory
