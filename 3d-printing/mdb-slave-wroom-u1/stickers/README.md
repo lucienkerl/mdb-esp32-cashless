@@ -13,9 +13,9 @@ the machine page) are not here: the web app makes them per machine, under
 ## Files
 
 All SVGs are in **millimetres** (import at original size). All text is converted to outlines,
-so no fonts are needed. Previews are in [`preview/`](preview).
+so no fonts are needed.
 
-| File | What it is |
+| Sticker | What it is |
 |---|---|
 | [`lid-wroom-1u_sticker_154x42.svg`](svg/lid-wroom-1u_sticker_154x42.svg) | Lid sticker: terminal pinout next to every screwdriver hole, relay NO/COM/NC, status LED, MDB/WiFi/LTE/USB-C at the walls, write-in fields *device*, *installed* and *notes*. The holes (terminals, LED, vents) are cut out. |
 | [`lid-wroom-1u_sticker-white_154x42.svg`](svg/lid-wroom-1u_sticker-white_154x42.svg) | The same for white sticker paper with no background fill (only text, logo and lines are printed, saves ink). |
@@ -26,18 +26,23 @@ so no fonts are needed. Previews are in [`preview/`](preview).
 | [`antenna-wifi_15x7.svg`](svg/antenna-wifi_15x7.svg), [`antenna-lte_15x7.svg`](svg/antenna-lte_15x7.svg) | Go under the two identical SMA jacks so the antennas don't get swapped. |
 | [`cable-flags_10pcs.svg`](svg/cable-flags_10pcs.svg) | Cable flags: wrap around the cable and stick the two halves together (dark middle = wrap zone, cables up to about 2.5 mm). |
 
-Positions come from `clips/build_case.py`, the pinout from the KiCad board
+Previews are in [`preview/`](preview). Positions come from `clips/build_case.py`, the pinout from the KiCad board
 (`kicad/mdb_slave_esp32s3-wroom-1u`). If either changes, rebuild (below).
 
-## Layers
+## Two versions of every sticker (except the engraving file)
 
-| Layer | Colour | Module in xTool Studio / XCS |
+| Folder | For | What is inside |
 |---|---|---|
-| `Print` | colour | **Printer** (inkjet) |
-| `Cut (laser)` | red hairline `#FF0000` | **455nm-10W** (laser cut) |
+| [`xtool/`](xtool) (`*_xtool.svg`) | **xTool Studio / XCS** | Exactly **two objects**: the print as one embedded bitmap (600 dpi) and every cut line as one red vector path (`#FF0000`), at the same position. |
+| [`svg/`](svg) | Inkscape, Illustrator, Cricut, Silhouette, editing | Pure vector, two layers: `Print` (colour) and `Cut (laser)` (red 0.1 mm hairline). |
 
-The M2 has **no blade**: stickers are cut out with the laser after printing. On the dark
-designs the print runs 1.5 mm past the cut line (bleed).
+Why the xTool version: xTool Studio assigns the processing per object, and it treats a
+**bitmap as print (Printer) and a vector as laser**. In the pure vector file the print is made
+of hundreds of vector paths too (every letter is an outline), so after import they look like cut
+paths and have to be sorted by hand. In the `_xtool.svg` the print is one picture, so the two
+are told apart at a glance. On the dark designs the print runs 1.5 mm past the cut line (bleed).
+
+The M2 has **no blade**: stickers are cut out with the laser after printing.
 
 ## Print then cut on the xTool M2
 
@@ -45,9 +50,12 @@ designs the print runs 1.5 mm past the cut line (bleed).
 2. Load the material and tape it down, close the lid. On the right choose **Print then cut** as
    the processing mode, pick the material under **Mode**, **Apply**.
 3. **Refresh background** (camera image), then measure the distance.
-4. Import the SVG and move it onto the material in the camera image. Ungroup **once**: print and
-   red contour are then two separate objects.
-5. Select the red contour → module **455nm-10W** (cut). Everything else → module **Printer**.
+4. Import the `xtool/…_xtool.svg` and move it onto the material in the camera image. If it
+   arrives as a group, ungroup it once: you then have the **picture** (print) and the **red
+   path** (cut).
+5. Click the picture → module **Printer**. Click the red path → module **455nm-10W** (cut).
+   Don't use "Convert to Print then Cut" here: that traces its own contour, the file already
+   brings the exact one (including the holes in the lid).
 6. **Process** → **Start (1/2)** prints.
 7. Remove the inkjet module, fit the laser module, swap the cable → **Start (2/2)** cuts.
 
@@ -74,4 +82,4 @@ python3 src/build.py
 ```
 
 Needs the [Inter](https://rsms.me/inter/) font as OTF (set `INTER_FONT_DIR` if it is not in
-`/usr/share/fonts/opentype/inter/`). Writes `svg/` and `preview/`.
+`/usr/share/fonts/opentype/inter/`). Writes `svg/`, `xtool/` and `preview/`.
