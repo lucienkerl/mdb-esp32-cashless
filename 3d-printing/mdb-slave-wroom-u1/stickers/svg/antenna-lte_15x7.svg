@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="21.00mm" height="13.00mm" viewBox="0 0 21.000 13.000">
+<title>Antenna LTE</title>
+<g id="Print" inkscape:groupmode="layer" inkscape:label="Print"><path fill="#0F172A"  d="M4.600 1.500H16.400A3.1 3.1 0 0 1 19.500 4.600V8.400A3.1 3.1 0 0 1 16.400 11.500H4.600A3.1 3.1 0 0 1 1.500 8.400V4.600A3.1 3.1 0 0 1 4.600 1.500Z"/><path d="M6.200 8.600V5.800M4.900 4.600L6.200 6.000L7.500 4.600" fill="none" stroke="#A3E635" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/><path transform="translate(8.600 7.700)" fill="#FFFFFF" d="M0.217 0H1.744V-0.408H0.709V-2.4H0.217ZM2.086 -1.992H2.821V0H3.313V-1.992H4.046V-2.4H2.086ZM4.485 0H6.094V-0.408H4.976V-1.012H6.007V-1.413H4.976V-1.992H6.09V-2.4H4.485Z"/></g>
+<g id="Cut" inkscape:groupmode="layer" inkscape:label="Cut (laser)" fill="none" stroke="#FF0000" stroke-width="0.1"><path d="M4.600 3.000H16.400A1.6 1.6 0 0 1 18.000 4.600V8.400A1.6 1.6 0 0 1 16.400 10.000H4.600A1.6 1.6 0 0 1 3.000 8.400V4.600A1.6 1.6 0 0 1 4.600 3.000Z"/></g>
+</svg>
