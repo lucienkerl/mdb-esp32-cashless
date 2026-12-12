@@ -1,0 +1,139 @@
+# Runs Docker/update.sh on the test or the production server over SSH. The
+# target is picked when the run is started; the test server is reached through
+# Tailscale, the production server (public) directly.
+#
+# The repository is public, so this file, the list of runs and their logs can be
+# seen by anyone. Nothing in here names a server: host, user, path and key live
+# only in the secrets of the `test` and `production` environments (GitHub masks
+# them in logs), and update.sh's own output stays in a log file on the server
+# unless `show_log` is ticked. Only people with write access can start a
+# workflow_dispatch run at all; the job additionally refuses anyone but the
+# repository owner. Setup and the list of secrets: docs/deploy-servers.md
+
+name: Deploy Servers
+run-name: Deploy ${{ inputs.target }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [test, production]
+        default: test
+      update_flags:
+        description: Extra flag for update.sh
+        type: choice
+        options: [none, --no-frontend, --rebuild-all, --pull-all]
+        default: none
+      show_log:
+        description: Print update.sh output in this (public) log
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.target }}
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Secrets come from this environment; give `production` a required
+    # reviewer so a prod deploy needs one more click (see the doc).
+    environment: ${{ inputs.target == 'production' && 'production' || 'test' }}
+    concurrency:
+      group: deploy-${{ inputs.target }}
+      cancel-in-progress: false
+
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_USER: ${{ secrets.SSH_USER }}
+      DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+      SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+      UPDATE_FLAGS: ${{ inputs.update_flags == 'none' && '' || inputs.update_flags }}
+
+    steps:
+      - name: Check secrets
+        run: |
+          # Empty, or still the CHANGE_ME placeholder that
+          # scripts/setup-deploy-environments.sh puts in.
+          check="SSH_HOST SSH_USER DEPLOY_DIR SSH_PRIVATE_KEY SSH_KNOWN_HOSTS"
+          [ "${{ inputs.target }}" = test ] && check="$check TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET"
+          missing=""
+          for v in $check; do
+            case "${!v}" in ""|CHANGE_ME) missing="$missing $v" ;; esac
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Secrets not filled in:$missing (environment ${{ inputs.target }})"
+            exit 1
+          fi
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+
+      # The test server is only reachable inside the tailnet; production is
+      # public and is reached directly.
+      - name: Join tailnet
+        if: inputs.target == 'test'
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          hostname: gh-deploy-${{ inputs.target }}-${{ github.run_id }}
+          ping: ${{ env.SSH_HOST }}
+
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+
+      - name: Run update.sh
+        run: |
+          # The remote side writes the full output to a log file in the deploy
+          # user's home and prints only the commit range, unless show_log is set.
+          remote_script=$(cat <<'EOF'
+          set -u
+          cd "$1/Docker" || { echo "Deploy dir not found"; exit 2; }
+          log="$HOME/vmflow-deploy-$(date +%Y%m%d-%H%M%S).log"
+          shift
+          bash update.sh "$@" > "$log" 2>&1
+          rc=$?
+          echo "update.sh exit code: $rc"
+          echo "Full log on the server: ~/$(basename "$log")"
+          grep -aE 'Updated: |Already up to date' "$log" | sed 's/\x1b\[[0-9;]*m//g' || true
+          if [ "${SHOW_LOG:-false}" = "true" ] || [ "$rc" -ne 0 ]; then
+            if [ "${SHOW_LOG:-false}" = "true" ]; then
+              echo "::group::update.sh output"; sed 's/\x1b\[[0-9;]*m//g' "$log"; echo "::endgroup::"
+            else
+              echo "update.sh failed. Re-run with show_log, or read the log file on the server."
+            fi
+          fi
+          exit $rc
+          EOF
+          )
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" \
+              -o BatchMode=yes -o StrictHostKeyChecking=yes -o LogLevel=ERROR \
+              -o ServerAliveInterval=30 -o ConnectTimeout=20 \
+              "$SSH_USER@$SSH_HOST" \
+              "SHOW_LOG=${{ inputs.show_log }} bash -s -- $(printf '%q' "$DEPLOY_DIR") $UPDATE_FLAGS" \
+              <<< "$remote_script"
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "Deploy ${{ inputs.target }}: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
