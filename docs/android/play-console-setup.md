@@ -105,6 +105,11 @@ Play Console → **All apps** → **Create app**:
 
 ## 4. Turn on Play App Signing and register the upload key
 
+> **Already shipping APKs?** (`docs/android/apk-release.md`) Then do not let
+> Google create the app signing key: upload this keystore's key as the app
+> signing key instead (*Use a different key*), or store installs and sideloaded
+> APKs will not be able to update each other.
+
 Play Console → your app → **Test and release → Setup → App integrity → App
 signing**. Choose *Let Google create and manage my app signing key*, then
 register the certificate of the keystore from step 2 as the upload
