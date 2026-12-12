@@ -217,6 +217,11 @@ plus three POST endpoints: `/api/v1/cellular/configure` `{apn, pin, lte_mode}`,
 `/api/v1/wifi/configure` `{ssid, password}` (rejected on cellular boards),
 and `/api/v1/claim` `{prov_code, srv_url}` (writes NVS + spawns
 `provision_claim_task` from `provision.h`).
+`POST /api/v1/cellular/mode` `{lte_mode}` changes only the LTE mode of a board that already
+has an APN (APN/PIN kept, `network_cellular_set_mode`) and reboots; the portal shows that
+selector (`lteModePanel`) whenever an APN is saved (`/system/info` `uplink.cellular.mode_cfg` =
+saved mode, 0 = none): while registering, on the registration view and after the claim,
+because the APN form is gone by then and "Auto" may have landed on NB-IoT.
 The captive portal HTML (`webui/index.html`, embedded via `EMBED_FILES`)
 is a vanilla-JS SPA: polls `/system/info` every 2 s, renders one of 7
 wizard-state views (booting, offline, cellular_config, cellular_registering,
