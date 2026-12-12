@@ -1087,6 +1087,37 @@ esp_err_t network_cellular_configure(const char *apn, const char *pin, modem_lte
     return ESP_OK;
 }
 
+static void lte_mode_restart_task(void *arg) {
+    vTaskDelay(pdMS_TO_TICKS(500));
+    tracked_restart("lte_mode_set");
+}
+
+/* Change only the LTE mode (Cat-M / NB-IoT / both) of a board that already
+ * has an APN, keeping APN and PIN, and reboot so modem_init applies it
+ * (AT+CMNB) on a clean bring-up. The captive portal offers this once the
+ * modem is attached: e.g. "Auto" landed on NB-IoT, whose round-trips are
+ * too slow for the claim's TLS handshake, and the operator wants LTE-M. */
+esp_err_t network_cellular_set_mode(modem_lte_mode_t mode) {
+    if (mode < MODEM_LTE_MODE_CATM || mode > MODEM_LTE_MODE_BOTH) return ESP_ERR_INVALID_ARG;
+    char apn[64] = {0};
+    char pin[16] = {0};
+    modem_lte_mode_t old = MODEM_LTE_MODE_BOTH;
+    esp_err_t err = modem_nvs_load(apn, sizeof(apn), pin, sizeof(pin), &old);
+    if (err != ESP_OK) return ESP_ERR_INVALID_STATE;   /* no APN yet: use configure */
+    err = modem_nvs_save(apn, pin, mode);
+    if (err != ESP_OK) return err;
+    ESP_LOGW(TAG, "LTE mode %d -> %d saved, rebooting", (int)old, (int)mode);
+    xTaskCreate(lte_mode_restart_task, "lte_mode_rst", 3072, NULL, 5, NULL);
+    return ESP_OK;
+}
+
+int network_cellular_configured_mode(void) {
+    char apn[64] = {0};
+    modem_lte_mode_t mode = MODEM_LTE_MODE_BOTH;
+    if (modem_nvs_load(apn, sizeof(apn), NULL, 0, &mode) != ESP_OK) return 0;
+    return (int)mode;
+}
+
 /* === Uplink preference (Option A: WiFi instead of cellular) ===========
  *
  * Three NVS keys in the "vmflow" namespace, all plain u8 (0/1):

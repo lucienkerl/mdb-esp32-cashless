@@ -446,8 +446,30 @@
           '<span style="font-weight:400">NB-IoT round-trips are too slow ' +
           'for TLS handshakes to Cloudflare-fronted endpoints — the ' +
           'claim will likely fail. Try moving to a location with LTE-M ' +
-          'coverage, or set LTE mode to <b>LTE-M (Cat-M1)</b> instead ' +
-          'of Auto and reboot.</span>' +
+          'coverage, or switch the LTE mode below to <b>LTE-M (Cat-M1)</b>.</span>' +
+        '</div>';
+    }
+    /* LTE mode switch: once the modem is attached the APN form is gone,
+     * so this is the only place to change Auto/LTE-M/NB-IoT. Saves the
+     * mode (APN and PIN stay) and reboots. */
+    var modePanel = "";
+    var cell = lastInfo && lastInfo.uplink && lastInfo.uplink.cellular;
+    if (cell) {
+      var cfg = cell.mode_cfg || 3;
+      var opt = function (v, label) {
+        return '<option value="' + v + '"' + (cfg === v ? ' selected' : '') + '>' + label + '</option>';
+      };
+      modePanel =
+        '<div class="panel" id="form_mode" style="text-align:left;padding:14px;margin-top:14px">' +
+          '<strong>LTE mode</strong>' +
+          '<p class="muted" style="font-size:12px;margin:4px 0 10px">' +
+            'Connected via ' + escapeHtml(cell.mode || "LTE") + '. Changing the mode keeps the APN and reboots the device.' +
+          '</p>' +
+          '<select id="i_mode_claim">' +
+            opt(3, "Auto (LTE-M + NB-IoT)") + opt(1, "LTE-M (Cat-M1)") + opt(2, "NB-IoT") +
+          '</select>' +
+          '<div class="err-banner"></div>' +
+          '<button type="button" id="mode_submit" style="margin-top:10px">Apply &amp; reboot</button>' +
         '</div>';
     }
     return (
@@ -470,8 +492,32 @@
           '<span class="spinner sm"></span><span id="claim_progress_text">Request sent…</span>' +
         '</div>' +
         '<div id="uplink_switch" style="margin-top:14px;text-align:left"></div>' +
-      '</div>'
+      '</div>' +
+      modePanel
     );
+  }
+
+  function submitLteMode() {
+    var btn = el("mode_submit");
+    var mode = parseInt(el("i_mode_claim").value, 10) || 3;
+    setError("#form_mode", "");
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    postJson("/api/v1/cellular/mode", { lte_mode: mode }).then(function (j) {
+      if (j && j.ok) {
+        el("form_mode").innerHTML =
+          '<div class="info-banner"><span class="spinner sm"></span> Rebooting with the new LTE mode… ' +
+          'Rejoin the VMflow WiFi if this page does not come back by itself.</div>';
+      } else {
+        setError("#form_mode", (j && j.error) || "Failed to save the LTE mode.");
+        btn.disabled = false;
+        btn.textContent = "Apply & reboot";
+      }
+    }).catch(function () {
+      setError("#form_mode", "Network error.");
+      btn.disabled = false;
+      btn.textContent = "Apply & reboot";
+    });
   }
 
   function viewClaimed() {
@@ -1157,6 +1203,7 @@
       case "claim":
         view.innerHTML = viewClaim();
         el("claim_form").onsubmit = submitClaim;
+        if (el("mode_submit")) el("mode_submit").onclick = submitLteMode;
         break;
       case "submitting":
         view.innerHTML = viewSubmitting();

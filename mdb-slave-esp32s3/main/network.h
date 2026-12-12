@@ -133,6 +133,16 @@ esp_err_t network_stop_softap(void);
 esp_err_t network_cellular_configure(const char *apn, const char *pin, modem_lte_mode_t mode);
 
 /*
+ * Change only the LTE mode of a board that already has an APN (APN and PIN
+ * are kept) and reboot so it takes effect. ESP_ERR_INVALID_STATE when no
+ * APN is saved yet.
+ */
+esp_err_t network_cellular_set_mode(modem_lte_mode_t mode);
+
+/* Saved LTE mode (1=Cat-M, 2=NB-IoT, 3=both), 0 when no APN is saved. */
+int network_cellular_configured_mode(void);
+
+/*
  * True when this boot found a modem but no APN in NVS and therefore runs
  * on WiFi (saved credentials) until one is entered. In that state
  * network_cellular_configure() saves the APN and reboots onto cellular
