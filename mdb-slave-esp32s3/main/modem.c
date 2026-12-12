@@ -227,6 +227,17 @@ void modem_set_pins(int rx, int tx, int pwrkey) {
     s_pin_tx  = (gpio_num_t)tx;
     s_pin_pwr = (gpio_num_t)pwrkey;
     ESP_LOGI(TAG, "modem pins: RX=%d TX=%d PWRKEY=%d", rx, tx, pwrkey);
+
+    /* The LTE add-on's PWRKEY is GPIO41, a JTAG pad (MTDI) that comes out of
+     * reset in its JTAG function, not as a GPIO. gpio_set_direction() and
+     * gpio_set_level() in pwrkey_pulse() do not switch the pad's IO-MUX
+     * function, so without this the pulse never left the ESP: the modem
+     * answered only when something else (the hardware test firmware) had
+     * already powered it on. gpio_reset_pin() selects the GPIO function. */
+    gpio_reset_pin(s_pin_pwr);
+    gpio_pullup_dis(s_pin_pwr);   /* reset_pin enables it; idle is LOW */
+    gpio_set_direction(s_pin_pwr, GPIO_MODE_OUTPUT);
+    gpio_set_level(s_pin_pwr, MODEM_PWRKEY_INVERTED ? 0 : 1);
 }
 
 bool modem_probe(void) {
