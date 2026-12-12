@@ -397,7 +397,8 @@
         '<div class="spinner"></div>' +
         '<h2 style="margin-top:14px">Establishing mobile connection…</h2>' +
         '<p class="muted" style="margin-top:6px">The modem is attaching to the cellular network and obtaining an IP address. This can take up to 60 seconds.</p>' +
-      '</div>'
+      '</div>' +
+      lteModePanel()
     );
   }
 
@@ -431,6 +432,37 @@
     );
   }
 
+  /* LTE mode switch: the APN form is gone once an APN is saved, so this is
+   * the place to change Auto/LTE-M/NB-IoT afterwards (registration, while
+   * registering, after the claim). Saves the mode (APN and PIN stay) and
+   * reboots. Shown only when an APN is saved (mode_cfg > 0). */
+  function lteModePanel() {
+    var cell = lastInfo && lastInfo.uplink && lastInfo.uplink.cellular;
+    if (!cell || !cell.mode_cfg) return "";
+    var cfg = cell.mode_cfg;
+    var opt = function (v, label) {
+      return '<option value="' + v + '"' + (cfg === v ? ' selected' : '') + '>' + label + '</option>';
+    };
+    var now = (cell.registered && cell.mode && cell.mode !== "Auto")
+      ? 'Connected via ' + escapeHtml(cell.mode) + '. ' : '';
+    return (
+      '<div class="panel" id="form_mode" style="text-align:left;padding:14px;margin-top:14px">' +
+        '<strong>LTE mode</strong>' +
+        '<p class="muted" style="font-size:12px;margin:4px 0 10px">' +
+          now + 'Changing the mode keeps the APN and reboots the device.' +
+        '</p>' +
+        '<select id="i_mode_claim">' +
+          opt(3, "Auto (LTE-M + NB-IoT)") + opt(1, "LTE-M (Cat-M1)") + opt(2, "NB-IoT") +
+        '</select>' +
+        '<div class="err-banner"></div>' +
+        '<button type="button" id="mode_submit" style="margin-top:10px">Apply &amp; reboot</button>' +
+      '</div>'
+    );
+  }
+  function bindLteMode() {
+    if (el("mode_submit")) el("mode_submit").onclick = submitLteMode;
+  }
+
   function viewClaim() {
     /* NB-IoT warning. NB-IoT round-trips are 1.5–10 s; a TLS handshake
      * to a Cloudflare-fronted endpoint typically needs 3 round-trips
@@ -449,29 +481,7 @@
           'coverage, or switch the LTE mode below to <b>LTE-M (Cat-M1)</b>.</span>' +
         '</div>';
     }
-    /* LTE mode switch: once the modem is attached the APN form is gone,
-     * so this is the only place to change Auto/LTE-M/NB-IoT. Saves the
-     * mode (APN and PIN stay) and reboots. */
-    var modePanel = "";
-    var cell = lastInfo && lastInfo.uplink && lastInfo.uplink.cellular;
-    if (cell) {
-      var cfg = cell.mode_cfg || 3;
-      var opt = function (v, label) {
-        return '<option value="' + v + '"' + (cfg === v ? ' selected' : '') + '>' + label + '</option>';
-      };
-      modePanel =
-        '<div class="panel" id="form_mode" style="text-align:left;padding:14px;margin-top:14px">' +
-          '<strong>LTE mode</strong>' +
-          '<p class="muted" style="font-size:12px;margin:4px 0 10px">' +
-            'Connected via ' + escapeHtml(cell.mode || "LTE") + '. Changing the mode keeps the APN and reboots the device.' +
-          '</p>' +
-          '<select id="i_mode_claim">' +
-            opt(3, "Auto (LTE-M + NB-IoT)") + opt(1, "LTE-M (Cat-M1)") + opt(2, "NB-IoT") +
-          '</select>' +
-          '<div class="err-banner"></div>' +
-          '<button type="button" id="mode_submit" style="margin-top:10px">Apply &amp; reboot</button>' +
-        '</div>';
-    }
+    var modePanel = lteModePanel();
     return (
       '<div class="panel" id="form_claim">' +
         '<h2>Register device</h2>' +
@@ -540,7 +550,8 @@
           'Reset this device' +
         '</button>' +
         '<div class="info-banner" id="reset_progress" style="display:none;margin-top:10px"></div>' +
-      '</div>'
+      '</div>' +
+      lteModePanel()
     );
   }
 
@@ -1193,6 +1204,7 @@
         break;
       case "cellular_registering":
         view.innerHTML = viewCellularRegistering();
+        bindLteMode();
         break;
       case "wifi_and_claim":
         view.innerHTML = viewWifiAndClaim();
@@ -1203,7 +1215,7 @@
       case "claim":
         view.innerHTML = viewClaim();
         el("claim_form").onsubmit = submitClaim;
-        if (el("mode_submit")) el("mode_submit").onclick = submitLteMode;
+        bindLteMode();
         break;
       case "submitting":
         view.innerHTML = viewSubmitting();
@@ -1214,6 +1226,7 @@
         break;
       case "claimed":
         view.innerHTML = viewClaimed();
+        bindLteMode();
         break;
     }
   }
