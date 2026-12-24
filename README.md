@@ -290,7 +290,7 @@ The custom PCB connects directly to the vending machine's MDB bus via the standa
 
 - **MCU:** ESP32-S3-WROOM-1U-N16R2 (dual-core, WiFi + BLE 5, 16 MB flash, 2 MB PSRAM) with **external u.FL antenna** — reliable WiFi inside metal cabinets
 - **MDB interface:** UART 9600 baud, 9-bit mode, optocoupler isolated
-- **Power:** drawn from the vending-machine bus — adjustable buck converter, 3.8–32 V input, PTC-protected
+- **Power:** drawn from the vending-machine bus — adjustable buck converter, 3.8–32 V input, PTC-protected. ⚠️ **Rev 1.4.1 is for 24 V machines only** (below 28 V measured on the MDB bus), do not connect it to a 34 V supply; the next revision will raise this limit
 - **Outputs:** two optocoupler-isolated **15 A SPDT relays** (COM/NO/NC screw terminals)
 - **Inputs & sensors:** three digital inputs, two 1-Wire buses, I2C (JST XH), NTC thermistor input
 - **Feedback:** RGB status LED and buzzer
