@@ -977,6 +977,8 @@ components:
         product_id:
           type: string
           format: uuid
+          nullable: true
+          description: Null when no product is assigned to the slot
         capacity:
           type: integer
         current_stock:
