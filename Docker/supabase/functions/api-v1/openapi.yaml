@@ -25,7 +25,7 @@ info:
 
     **Ordering:** `?order=created_at.desc`
     **Pagination:** `?limit=20&offset=40`
-    **Column selection:** `?select=id,name,price`
+    **Column selection:** `?select=id,name`
 
     ## Rate Limiting
     Default: 100 requests per minute per API key. When exceeded, the API returns
@@ -46,11 +46,14 @@ paths:
     get:
       summary: List machines
       tags: [Machines]
+      description: |
+        Columns: id, created_at, name, company, embedded, location_lat, location_lon, country_code, cash_book_id, public_listing, address_street, address_house_number, address_postal_code, address_city, formatted_address, nayax_machine_id, contact_phone, whatsapp_phone, support_hours, contact_email, item_number_offset, item_number_offset_since, linked_selections, temp_sensors.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of machines
@@ -99,12 +102,16 @@ paths:
     get:
       summary: List sales (read-only)
       tags: [Sales]
-      description: Sales records are read-only. They are created automatically when a vending machine reports a sale via MQTT.
+      description: |
+        Sales records are read-only. They are created automatically when a vending machine reports a sale via MQTT.
+
+        Columns: id, created_at, owner_id, embedded_id, item_price, item_number, channel, lat, lng, machine_id, tax_rate_snapshot, tax_amount, price_net, product_id, sale_seq, time_uncertain.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of sales
@@ -119,11 +126,14 @@ paths:
     get:
       summary: List products
       tags: [Products]
+      description: |
+        Columns: id, created_at, name, sellprice, description, company, category, image_path, discontinued, tax_class_id, preferred_supplier_id, order_unit_size.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of products
@@ -150,6 +160,14 @@ paths:
     get:
       summary: List product categories
       tags: [Products]
+      description: |
+        Columns: id, created_at, name, company, tax_class_id, min_age.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of categories
@@ -168,9 +186,14 @@ paths:
         Returns registered embedded devices. Sensitive fields (passkey, MQTT credentials)
         are hidden. Devices are read-only via the API — they are provisioned via the
         management dashboard.
+
+        Columns: id, company, subdomain, mac_address, status, status_at, mdb_diagnostics, created_at, last_restart_reason, last_restart_at, online_since.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of devices
@@ -185,9 +208,14 @@ paths:
     get:
       summary: List machine trays/slots
       tags: [Trays]
+      description: |
+        Columns: id, created_at, machine_id, item_number, product_id, capacity, current_stock, min_stock, fill_when_below, product_assigned_at, internal_item_number, internal_item_number_since.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of trays
@@ -214,6 +242,14 @@ paths:
     get:
       summary: List warehouses
       tags: [Warehouse]
+      description: |
+        Columns: id, created_at, company_id, name, address, notes.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of warehouses
@@ -228,6 +264,14 @@ paths:
     get:
       summary: List stock batches (FIFO)
       tags: [Warehouse]
+      description: |
+        Columns: id, created_at, warehouse_id, product_id, batch_number, expiration_date, quantity, company_id, supplier_id.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of stock batches
@@ -242,11 +286,16 @@ paths:
     get:
       summary: List paxcounter data (read-only)
       tags: [Analytics]
-      description: Visitor traffic counts from ESP32 paxcounter sensors.
+      description: |
+        Visitor traffic counts from ESP32 paxcounter sensors.
+
+        Columns: id, created_at, owner_id, embedded_id, count, machine_id.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of paxcounter entries
@@ -261,10 +310,14 @@ paths:
     get:
       summary: List activity log (read-only)
       tags: [Analytics]
+      description: |
+        Columns: id, created_at, company_id, user_id, entity_type, entity_id, action, metadata.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of activity log entries
@@ -273,11 +326,14 @@ paths:
     get:
       summary: List suppliers
       tags: [Purchase Prices]
+      description: |
+        Columns: id, created_at, company_id, name, email, phone, address, customer_number, lead_time_days, order_interval_days, min_order_value.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of suppliers
@@ -296,14 +352,17 @@ paths:
       tags: [Purchase Prices]
       description: |
         Recorded supplier purchase prices per product (net + gross). Filter to one
-        product with `?product_id=eq.<uuid>`. Read-only here — use the
+        product with `?product_id=eq.<uuid>` or `?and=(product_id.eq.<uuid>)`. Read-only here — use the
         `add-purchase-price` / `update-purchase-price` actions to write, so net/gross
         and the supplier are resolved correctly.
+
+        Columns: id, created_at, company_id, product_id, supplier_id, price_net, price_gross, price_basis, tax_rate, observed_on, note.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of purchase prices
@@ -332,10 +391,14 @@ paths:
     get:
       summary: List product barcodes
       tags: [Products]
+      description: |
+        Columns: id, created_at, product_id, barcode, format, company_id.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
         - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of barcodes
@@ -350,6 +413,14 @@ paths:
     get:
       summary: List per-warehouse minimum stock levels
       tags: [Warehouse]
+      description: |
+        Columns: id, product_id, warehouse_id, min_quantity, company_id.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of min-stock rows
@@ -364,10 +435,14 @@ paths:
     get:
       summary: List warehouse stock movements (read-only)
       tags: [Warehouse]
+      description: |
+        Columns: id, created_at, company_id, warehouse_id, product_id, batch_id, user_id, transaction_type, quantity_change, quantity_before, quantity_after, batch_number, expiration_date, reference_id, notes, metadata, supplier_id.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of warehouse transactions
@@ -382,6 +457,14 @@ paths:
     get:
       summary: List warehouse product positions (layout)
       tags: [Warehouse]
+      description: |
+        Columns: id, created_at, updated_at, company_id, warehouse_id, product_id, sort_order, location_label, group_id.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of positions
@@ -396,6 +479,14 @@ paths:
     get:
       summary: List tax classes
       tags: [Tax]
+      description: |
+        Columns: id, created_at, company_id, name, description, sort_order.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of tax classes
@@ -410,6 +501,14 @@ paths:
     get:
       summary: List tax rates
       tags: [Tax]
+      description: |
+        Columns: id, created_at, company_id, tax_class_id, country_code, rate, name, valid_from, valid_to, is_inclusive.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of tax rates
@@ -424,11 +523,16 @@ paths:
     get:
       summary: List firmware versions (read-only)
       tags: [Devices]
-      description: Use a firmware `id` from here as `firmware_id` for the trigger-ota action.
+      description: |
+        Use a firmware `id` from here as `firmware_id` for the trigger-ota action.
+
+        Columns: id, created_at, company_id, version_label, file_path, file_size, notes, uploaded_by, source_type, source_tag, is_public, bootloader_path, partition_table_path.
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'
         - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200':
           description: Array of firmware versions
@@ -443,7 +547,14 @@ paths:
     get:
       summary: List matched deals (Marktguru offers cached per company)
       tags: [Deals]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }, { $ref: '#/components/parameters/select' }]
+      description: |
+        Columns: id, created_at, company_id, product_id, retailer, deal_title, deal_price, regular_price, discount_pct, valid_from, valid_until, source_url, image_url, matched_by, confidence, fetched_at, offer_id, image_url_large, external_url, matched_tokens, leaflet_pages, requires_app, keyword_id, matched_term.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of deals, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -451,7 +562,14 @@ paths:
     get:
       summary: List deal keyword groups
       tags: [Deals]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      description: |
+        Columns: id, company_id, label, terms, created_at, updated_at.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of keyword groups, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -459,7 +577,14 @@ paths:
     get:
       summary: List keyword-group ↔ product links
       tags: [Deals]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      description: |
+        Columns: keyword_id, product_id, created_at.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of links, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -467,7 +592,14 @@ paths:
     get:
       summary: List cash books (per machine)
       tags: [Cashbook]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      description: |
+        Columns: id, created_at, company_id, name, initial_balance, activated_at, created_by, is_active, bank_deposit_threshold, track_per_machine.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of cash books, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -475,7 +607,14 @@ paths:
     get:
       summary: List cash book entries
       tags: [Cashbook]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, created_at, cash_book_id, company_id, entry_number, type, amount, balance_after, description, machine_id, counted_amount, expected_amount, corrects_entry_id, is_reversed, created_by, hash, category, receipt_reference.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of entries, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -483,7 +622,14 @@ paths:
     get:
       summary: List payments
       tags: [Cashbook]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, created_at, stripe_payment_intent_id, company_id, machine_id, embedded_id, product_name, slot, amount_cents, currency, status, credit_delivered, credit_delivered_at.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of payments, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -491,7 +637,14 @@ paths:
     get:
       summary: List suppressed (deduplicated) sales (read-only)
       tags: [Sales]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, embedded_id, item_number, item_price, channel, sale_seq, device_created_at, received_at, matched_sale_id, reason, product_id.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of suppressed sales, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -499,7 +652,14 @@ paths:
     get:
       summary: List stock-decrement audit log (read-only)
       tags: [Analytics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, created_at, embedded_id, machine_id, item_number, item_price, reason, sale_created_at.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of log entries, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -507,7 +667,14 @@ paths:
     get:
       summary: List MDB state-change diagnostics (read-only)
       tags: [Diagnostics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, created_at, embedded_id, state, prev_state, addr, polls, chk_err, last_cmd, raw, vmc_level.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of MDB log entries, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -515,7 +682,14 @@ paths:
     get:
       summary: List DEX telemetry snapshots (read-only)
       tags: [Diagnostics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, embedded_id, captured_at, raw, slot_counters, total_vends, total_value.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of DEX snapshots, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -523,7 +697,14 @@ paths:
     get:
       summary: List device restart events (read-only)
       tags: [Diagnostics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, created_at, embedded_id, reason, uptime_sec, firmware_version, hw_reason, raw.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of restart events, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -531,7 +712,14 @@ paths:
     get:
       summary: List OTA update events (read-only)
       tags: [Diagnostics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: id, created_at, embedded_id, firmware_version_id, triggered_by, status.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of OTA update events, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -539,7 +727,14 @@ paths:
     get:
       summary: List per-machine product offering history
       tags: [Analytics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      description: |
+        Columns: machine_id, product_id, offered_since.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of offerings, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -547,7 +742,14 @@ paths:
     get:
       summary: List machine feedback
       tags: [Analytics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      description: |
+        Columns: id, created_at, machine_id, company_id, type, message, email, status.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of feedback, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -555,7 +757,14 @@ paths:
     get:
       summary: List product wishes
       tags: [Analytics]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      description: |
+        Columns: id, created_at, machine_id, company_id, wish_text, email, status.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of product wishes, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -563,7 +772,14 @@ paths:
     get:
       summary: List restock subscriptions
       tags: [Warehouse]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }]
+      description: |
+        Columns: id, created_at, machine_id, product_id, email, notified_at, company_id.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of subscriptions, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -571,7 +787,14 @@ paths:
     get:
       summary: List refill-tour tray applications
       tags: [Warehouse]
-      parameters: [{ $ref: '#/components/parameters/limit' }, { $ref: '#/components/parameters/offset' }, { $ref: '#/components/parameters/order' }]
+      description: |
+        Columns: tour_id, tray_id, fill_amount, old_stock, new_stock, applied_at, applied_by, company_id.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of refill applications, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -579,6 +802,14 @@ paths:
     get:
       summary: List warehouse position groups
       tags: [Warehouse]
+      description: |
+        Columns: id, created_at, company_id, warehouse_id, parent_id, name, sort_order.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of position groups, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -586,6 +817,14 @@ paths:
     get:
       summary: List system reference tax rates (global EU reference data)
       tags: [Tax]
+      description: |
+        Columns: id, country_code, tax_class_name, rate, name, valid_from, valid_to.
+      parameters:
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+        - $ref: '#/components/parameters/order'
+        - $ref: '#/components/parameters/select'
+        - $ref: '#/components/parameters/filter'
       responses:
         '200': { description: Array of reference rates, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Row' } } } } }
 
@@ -725,6 +964,9 @@ paths:
     post:
       summary: Update a purchase price
       tags: [Purchase Prices]
+      description: |
+        Replaces the whole entry: send every value, not only the changed ones. Leaving
+        out `note` clears it, and leaving out `tax_rate_override` uses the product's tax rate.
       requestBody:
         required: true
         content:
@@ -799,13 +1041,23 @@ components:
       in: query
       schema:
         type: string
-      description: 'Sort order, e.g. `created_at.desc`'
+      description: 'Sort order by any column of the resource, e.g. `created_at.desc`'
     select:
       name: select
       in: query
       schema:
         type: string
-      description: 'Comma-separated column list, e.g. `id,name,price`'
+      description: 'Comma-separated column list, e.g. `id,name`'
+    filter:
+      name: and
+      in: query
+      schema:
+        type: string
+      description: |
+        Filter rows: `(column.operator.value,...)`, all conditions must match. Operators as in the
+        query syntax above: eq, neq, gt, gte, lt, lte, like, ilike, in, is.
+        Examples: `(machine_id.eq.<uuid>)`, `(created_at.gte.2026-01-01,created_at.lt.2026-02-01)`,
+        `(product_id.is.null)`, `(or(status.eq.new,status.eq.open))`.
 
   responses:
     Unauthorized:
@@ -861,8 +1113,21 @@ components:
           format: uuid
         name:
           type: string
-        location:
+          nullable: true
+        embedded:
           type: string
+          format: uuid
+          nullable: true
+          description: ID of the device installed in the machine
+        location_lat:
+          type: number
+          nullable: true
+        location_lon:
+          type: number
+          nullable: true
+        formatted_address:
+          type: string
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -873,8 +1138,13 @@ components:
       properties:
         name:
           type: string
-        location:
+        location_lat:
+          type: number
+        location_lon:
+          type: number
+        country_code:
           type: string
+          description: Two-letter country code, e.g. DE
 
     Sale:
       type: object
@@ -885,16 +1155,21 @@ components:
         embedded_id:
           type: string
           format: uuid
+          nullable: true
         item_price:
           type: number
+          nullable: true
           description: Price in EUR (not cents)
         item_number:
           type: integer
+          nullable: true
         channel:
           type: string
+          nullable: true
         product_id:
           type: string
           format: uuid
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -910,10 +1185,21 @@ components:
           format: uuid
         name:
           type: string
-        price:
+          nullable: true
+        sellprice:
           type: number
+          nullable: true
+          description: Selling price in EUR
+        description:
+          type: string
+          nullable: true
+        category:
+          type: string
+          format: uuid
+          nullable: true
         image_path:
           type: string
+          nullable: true
         discontinued:
           type: boolean
 
@@ -923,8 +1209,11 @@ components:
       properties:
         name:
           type: string
-        price:
+        sellprice:
           type: number
+          description: Selling price in EUR
+        description:
+          type: string
         category:
           type: string
           format: uuid
@@ -940,6 +1229,7 @@ components:
           format: uuid
         name:
           type: string
+          nullable: true
 
     Device:
       type: object
@@ -954,14 +1244,18 @@ components:
           type: integer
         mac_address:
           type: string
+          nullable: true
         status:
           type: string
+          nullable: true
         status_at:
           type: string
           format: date-time
+          nullable: true
         online_since:
           type: string
           format: date-time
+          nullable: true
 
     Tray:
       type: object
@@ -1025,9 +1319,13 @@ components:
           format: uuid
         quantity:
           type: integer
-        expires_at:
+        batch_number:
           type: string
-          format: date-time
+          nullable: true
+        expiration_date:
+          type: string
+          format: date
+          nullable: true
 
     PaxCounter:
       type: object
@@ -1038,6 +1336,7 @@ components:
         embedded_id:
           type: string
           format: uuid
+          nullable: true
         count:
           type: integer
         created_at:
@@ -1074,6 +1373,9 @@ components:
         supplier_id:
           type: string
           format: uuid
+        supplier_name:
+          type: string
+          description: Only returned by the add/update actions
         price_net:
           type: number
           description: Net unit price (EUR)
@@ -1092,6 +1394,7 @@ components:
           format: date
         note:
           type: string
+          nullable: true
         created_at:
           type: string
           format: date-time
@@ -1122,8 +1425,8 @@ components:
         product_id: { type: string, format: uuid }
         transaction_type: { type: string }
         quantity_change: { type: integer }
-        quantity_after: { type: integer }
-        notes: { type: string }
+        quantity_after: { type: integer, nullable: true }
+        notes: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
 
     WarehousePosition:
@@ -1133,7 +1436,7 @@ components:
         warehouse_id: { type: string, format: uuid }
         product_id: { type: string, format: uuid }
         sort_order: { type: integer }
-        location_label: { type: string }
+        location_label: { type: string, nullable: true }
 
     TaxClass:
       type: object
@@ -1141,7 +1444,7 @@ components:
         id: { type: string, format: uuid }
         company_id: { type: string, format: uuid }
         name: { type: string }
-        description: { type: string }
+        description: { type: string, nullable: true }
 
     TaxRate:
       type: object
@@ -1152,7 +1455,7 @@ components:
         rate: { type: number, description: 'Decimal rate, e.g. 0.19' }
         name: { type: string }
         valid_from: { type: string, format: date }
-        valid_to: { type: string, format: date }
+        valid_to: { type: string, format: date, nullable: true }
         is_inclusive: { type: boolean }
 
     FirmwareVersion:
@@ -1161,7 +1464,7 @@ components:
         id: { type: string, format: uuid }
         version_label: { type: string }
         file_path: { type: string }
-        file_size: { type: integer }
-        source_type: { type: string }
+        file_size: { type: integer, nullable: true }
+        source_type: { type: string, nullable: true }
         is_public: { type: boolean }
         created_at: { type: string, format: date-time }
