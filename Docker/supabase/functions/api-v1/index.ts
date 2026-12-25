@@ -419,7 +419,7 @@ async function proxyRpc(
 // ── Documentation endpoints ─────────────────────────────────────────────────
 
 function serveSwaggerUI(): Response {
-  const publicUrl = Deno.env.get('PUBLIC_SUPABASE_URL') || Deno.env.get('SUPABASE_URL') || ''
+  const publicUrl = Deno.env.get('PUBLIC_SUPABASE_URL') || Deno.env.get('SUPABASE_PUBLIC_URL') || Deno.env.get('SUPABASE_URL') || ''
   const specUrl = `${publicUrl}/api/v1/openapi.yaml`
 
   // NOTE: v1 loads Swagger UI from CDN (unpkg.com). On-premise installations
@@ -452,17 +452,19 @@ function serveSwaggerUI(): Response {
   })
 }
 
-function serveOpenApiSpec(): Response {
-  // Read the spec file from the function directory
+async function serveOpenApiSpec(): Promise<Response> {
+  // Read the spec file from the function directory. The edge runtime blocks the
+  // synchronous file API, and main/index.ts has to list the file as static.
   try {
-    const spec = Deno.readTextFileSync(new URL('./openapi.yaml', import.meta.url).pathname)
+    const spec = await Deno.readTextFile(new URL('./openapi.yaml', import.meta.url))
     return new Response(spec, {
       headers: {
         'Content-Type': 'text/yaml; charset=utf-8',
         'Access-Control-Allow-Origin': '*',
       },
     })
-  } catch (_) {
+  } catch (err) {
+    console.error('Reading openapi.yaml failed:', err)
     return errorResponse('not_found', 'OpenAPI spec not found', 404)
   }
 }
