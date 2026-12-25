@@ -2,7 +2,10 @@
 
 This repository contains open hardware projects for MDB-based cashless devices built around the ESP32 platform.
 
-## PCBWay Project Store
+## Assembled board
+👉 MDB ESP32-S3-WROOM-1U, assembled, flashed and tested (ships within the EU): https://store.gsto.be
+
+## Build it yourself: PCBWay
 You can view and order the PCBs directly from PCBWay using the links below:
 
 👉 MDB ESP32-S3-WROOM-1U board: https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html

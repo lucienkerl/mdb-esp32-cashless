@@ -283,14 +283,14 @@ The custom PCB connects directly to the vending machine's MDB bus via the standa
 <p align="center">
   <b>MDB ESP32-S3-WROOM-1U</b> — 4-layer board with external antenna, two 15 A relays, digital inputs, 1-Wire, I2C and NTC sensing
   <br/>
-  <a href="https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html"><b>Order on PCBWay</b></a> · <a href="kicad/mdb_slave_esp32s3-wroom-1u/">KiCad sources</a> · <a href="kicad/mdb_slave_esp32s3-wroom-1u/bom/ibom.html">Interactive BOM</a> · <a href="kicad/mdb_slave_esp32s3-wroom-1u/gerber_to_order/">Gerbers (JLCPCB / PCBWay)</a>
+  <a href="https://store.gsto.be"><b>Buy an assembled board</b></a> · <a href="kicad/mdb_slave_esp32s3-wroom-1u/">KiCad sources</a> · <a href="kicad/mdb_slave_esp32s3-wroom-1u/bom/ibom.html">Interactive BOM</a> · <a href="kicad/mdb_slave_esp32s3-wroom-1u/gerber_to_order/">Gerbers (JLCPCB / PCBWay)</a>
 </p>
 
 **Key specs**
 
 - **MCU:** ESP32-S3-WROOM-1U-N16R2 (dual-core, WiFi + BLE 5, 16 MB flash, 2 MB PSRAM) with **external u.FL antenna** — reliable WiFi inside metal cabinets
 - **MDB interface:** UART 9600 baud, 9-bit mode, optocoupler isolated
-- **Power:** drawn from the vending-machine bus — adjustable buck converter, 3.8–32 V input, PTC-protected
+- **Power:** drawn from the vending-machine bus — adjustable buck converter, 3.8–32 V input, PTC-protected. ⚠️ **Rev 1.4.1 is for 24 V machines only** (below 28 V measured on the MDB bus), do not connect it to a 34 V supply; the next revision will raise this limit
 - **Outputs:** two optocoupler-isolated **15 A SPDT relays** (COM/NO/NC screw terminals)
 - **Inputs & sensors:** three digital inputs, two 1-Wire buses, I2C (JST XH), NTC thermistor input
 - **Feedback:** RGB status LED and buzzer
@@ -361,7 +361,7 @@ Printable STL/STEP files in [`3d-printing/`](3d-printing/) — print details in 
 </tr>
 </table>
 
-> 🛒 **Order the PCB:** [**MDB ESP32-S3-WROOM-1U on PCBWay**](https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html) (or upload the [gerbers](kicad/mdb_slave_esp32s3-wroom-1u/gerber_to_order/) to JLCPCB / PCBWay) · other boards — [PCBWay shared project](https://www.pcbway.com/project/shareproject/mdb_esp32_cashless_bc6bf8d8.html) · [PCBWay project store](https://www.pcbway.com/project/member/?bmbno=1B3B95CB-4E28-4D)
+> 🛒 **Get the board:** [**MDB ESP32-S3-WROOM-1U at store.gsto.be**](https://store.gsto.be), assembled, flashed and tested (ships within the EU) · **build it yourself:** [PCBWay shared project](https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html) (or upload the [gerbers](kicad/mdb_slave_esp32s3-wroom-1u/gerber_to_order/) to JLCPCB / PCBWay) · other boards — [PCBWay shared project](https://www.pcbway.com/project/shareproject/mdb_esp32_cashless_bc6bf8d8.html) · [PCBWay project store](https://www.pcbway.com/project/member/?bmbno=1B3B95CB-4E28-4D)
 
 ---
 

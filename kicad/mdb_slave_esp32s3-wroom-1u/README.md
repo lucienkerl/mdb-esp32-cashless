@@ -2,14 +2,21 @@
 
 Custom PCB adding cashless payment and telemetry to vending machines via the **MDB (Multi-Drop Bus)** protocol. Built around an **ESP32-S3-WROOM-1U** module with external antenna. Designed in KiCad 10.
 
-Target platform: any vending machine equipped with an MDB bus. Backend (Supabase + MQTT + Nuxt, Dockerized) is out of scope for this repo.
+> ⚠️ **Rev 1.4.1 is for 24 V machines only.** Do not connect it to a 34 V MDB supply: the board is
+> powered directly from the MDB bus, and its buck converter is rated for 32 V maximum. Before
+> connecting, measure the voltage between MDB pins 1 and 2: it must stay below 28 V. The next
+> revision will raise this limit.
+
+Target platform: vending machines equipped with an MDB bus and a 24 V supply (rev 1.4.1). Backend (Supabase + MQTT + Nuxt, Dockerized) is out of scope for this repo.
 
 Base reference: [lucienkerl/mdb-esp32-cashless](https://github.com/lucienkerl/mdb-esp32-cashless).
 
 ![MDB ESP32-S3-WROOM-1U board — top (3D render)](mdb_slave_esp32s3-wroom-1u.png)
 ![MDB ESP32-S3-WROOM-1U board — bottom (3D render)](mdb_slave_esp32s3-wroom-1u_back.png)
 
-**Order the PCB:** [PCBWay shared project](https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html)
+**Get the board:** [store.gsto.be](https://store.gsto.be), assembled, flashed and tested (ships within the EU)
+
+**Build it yourself:** [PCBWay shared project](https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html)
 
 ## Status
 
@@ -19,8 +26,10 @@ Base reference: [lucienkerl/mdb-esp32-cashless](https://github.com/lucienkerl/md
   references renumbered and re-synced in rev1.4, including the previously-orphaned 1-Wire
   pull-up R4)
 - Revision: **1.4.1** (R26/R28 changed from 10KΩ to 1KΩ)
+- Supply voltage: **24 V machines only** (below 28 V measured on the MDB bus) — the next revision
+  will raise this limit
 - Gerbers in `gerber_to_order/` (JLCPCB, PCBWay) reflect the current board
-- Orderable as a [PCBWay shared project](https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html)
+- Available assembled at [store.gsto.be](https://store.gsto.be), or as a [PCBWay shared project](https://www.pcbway.com/project/shareproject/MDB_Slave_ESP32_S3_WROOM_1U_4_layer_cashless_telemetry_board_for_vending_mac_cb2e3ef8.html)
 
 ## Overview
 
@@ -40,7 +49,7 @@ ESP32-S3-WROOM-1U-N16R2, with EN/BOOT reset circuit (buttons B1/B2, pull-ups R1/
 
 **Power**
 - F2: PTC resettable fuse on the incoming MDB-side supply
-- U8: AP63201WU-7 buck converter, input 3.8V–32V, output 3.3V — **adjustable-output part** (rev1.4, replaces the fixed-output AP63203QWU-7), set by an external feedback divider: R23 (196kΩ, top) / R24 (62kΩ, bottom), with C19 (100pF) as feed-forward capacitor across R23
+- U8: AP63201WU-7 buck converter, input 3.8V–32V (this is what limits rev 1.4.1 to 24 V machines), output 3.3V — **adjustable-output part** (rev1.4, replaces the fixed-output AP63203QWU-7), set by an external feedback divider: R23 (196kΩ, top) / R24 (62kΩ, bottom), with C19 (100pF) as feed-forward capacitor across R23
 - C6 (10µF input), C7 (100nF bootstrap), C8/C9 (2×22µF output), L1 (3.3µH inductor)
 - Switching loop (U8–L1–output) kept as compact as possible — primary EMI concern
 
