@@ -1,6 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import * as jose from 'https://deno.land/x/jose@v4.14.4/index.ts'
 import { validateApiKey } from '../_shared/api-key-auth.ts'
+import { withCompany } from './company-default.ts'
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -295,9 +296,12 @@ async function proxyCrud(
     headers['Accept'] = 'application/vnd.pgrst.object+json'
   }
 
-  const body = req.method !== 'GET' && req.method !== 'HEAD'
+  let body = req.method !== 'GET' && req.method !== 'HEAD'
     ? await req.text()
     : undefined
+  if (req.method === 'POST' && body) {
+    body = withCompany(table, body, keyInfo.company_id)
+  }
 
   try {
     const response = await fetch(postgrestUrl, {

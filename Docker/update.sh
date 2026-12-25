@@ -633,14 +633,21 @@ success "Forwarder image built"
 # ── MCP bridge (OpenClaw OpenAPI→MCP) ────────────────────────────────────────
 # Only rebuild when its sources changed (or --rebuild-all). On the first rollout
 # the new Docker/mcp-bridge/ files appear in the diff, so it builds here; the
-# reconcile `up -d` below then starts it. Without this rebuild, later server.py
+# restart below then starts it. Without this rebuild, later server.py
 # changes would silently never reach the running container.
+# The bridge also reads the mounted OpenAPI spec once at startup, so a spec change
+# needs a restart (no rebuild) — compose does not notice changed file contents.
+RESTART_MCP_BRIDGE=false
 if [ "$REBUILD_ALL" = true ] || { [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/mcp-bridge/"; }; then
     info "Rebuilding mcp-bridge..."
     docker compose build mcp-bridge
     success "mcp-bridge image built"
+    RESTART_MCP_BRIDGE=true
 else
     info "mcp-bridge sources unchanged — skipping rebuild"
+fi
+if [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/supabase/functions/api-v1/openapi.yaml"; then
+    RESTART_MCP_BRIDGE=true
 fi
 
 # ── Pull all images from registry (opt-in) ──────────────────────────────────
@@ -663,6 +670,10 @@ RESTART_SERVICES="functions forwarder"
 
 if [ "$SKIP_FRONTEND" = false ]; then
     RESTART_SERVICES="$RESTART_SERVICES frontend"
+fi
+
+if [ "$RESTART_MCP_BRIDGE" = true ]; then
+    RESTART_SERVICES="$RESTART_SERVICES mcp-bridge"
 fi
 
 # Only restart broker if its config changed (or --rebuild-all)
