@@ -48,23 +48,39 @@ export function useWhatsAppPresence(conversationId: Ref<string | null>) {
     beat()
   }
 
-  watch(conversationId, (id, before) => {
+  // The chat we last told the server about. Leaving goes by this, not by the
+  // route: when the app navigates to another page, Nuxt hands the old page its
+  // route from mount time, so the id reads null (or stale) before unmount and
+  // a pending watcher never runs — the chat stayed "open" for the others.
+  let current: string | null = null
+  const enter = (id: string | null) => {
+    if (current && current !== id) report(current, 'left')
+    current = id
+  }
+
+  watch(conversationId, (id) => {
     clearTimeout(idle)
     state = 'viewing'
-    if (before) report(before, 'left')
+    enter(id)
     if (id) beat()
   })
 
   const visibility = () => {
-    if (document.visibilityState === 'visible') beat()
-    else if (conversationId.value) report(conversationId.value, 'left')
+    if (document.visibilityState === 'visible') {
+      current = conversationId.value
+      beat()
+    } else if (current) report(current, 'left')
   }
-  const leave = () => { if (conversationId.value) report(conversationId.value, 'left') }
+  const leave = () => {
+    if (current) report(current, 'left')
+    current = null
+  }
 
   let channel: any = null
   let beats: ReturnType<typeof setInterval> | undefined
   let clock: ReturnType<typeof setInterval> | undefined
   onMounted(() => {
+    current = conversationId.value
     beat()
     beats = setInterval(beat, PRESENCE_BEAT_MS)
     clock = setInterval(() => { now.value = Date.now() }, 2_000)
