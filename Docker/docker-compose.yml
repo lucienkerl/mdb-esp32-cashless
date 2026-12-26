@@ -6,6 +6,14 @@
 
 name: vmflow
 
+# Docker keeps container logs without a limit by default; Kong alone grew to
+# 400 MB. Every service needs `logging: *logging`.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
 
   # ==========================================================================
@@ -13,6 +21,7 @@ services:
   # ==========================================================================
 
   frontend:
+    logging: *logging
     image: ghcr.io/lucienkerl/mdb-esp32-cashless/frontend:latest
     build:
       context: ../management-frontend
@@ -42,6 +51,7 @@ services:
   # ==========================================================================
 
   broker:
+    logging: *logging
     image: eclipse-mosquitto:2.1.2-alpine
     restart: unless-stopped
     ports:
@@ -63,6 +73,7 @@ services:
       retries: 3
 
   forwarder:
+    logging: *logging
     build:
       context: ./mqtt/forwarder
     restart: unless-stopped
@@ -88,6 +99,7 @@ services:
   # ==========================================================================
 
   studio:
+    logging: *logging
     image: supabase/studio:2025.06.30-sha-6f5982d
     restart: unless-stopped
     # Docker-supplied init (tini) as PID 1. Node-based healthchecks below
@@ -133,6 +145,7 @@ services:
   # ==========================================================================
 
   kong:
+    logging: *logging
     image: kong:2.8.1
     restart: unless-stopped
     ports:
@@ -158,6 +171,7 @@ services:
   # ==========================================================================
 
   mcp-bridge:
+    logging: *logging
     build:
       context: ./mcp-bridge
     restart: unless-stopped
@@ -194,6 +208,7 @@ services:
   # ==========================================================================
 
   whatsapp-worker:
+    logging: *logging
     build:
       context: ./whatsapp-worker
     restart: unless-stopped
@@ -232,6 +247,7 @@ services:
   # ==========================================================================
 
   auth:
+    logging: *logging
     image: supabase/gotrue:v2.177.0
     restart: unless-stopped
     healthcheck:
@@ -291,6 +307,7 @@ services:
   # ==========================================================================
 
   rest:
+    logging: *logging
     image: postgrest/postgrest:v12.2.12
     restart: unless-stopped
     depends_on:
@@ -311,6 +328,7 @@ services:
   # ==========================================================================
 
   realtime:
+    logging: *logging
     container_name: realtime-dev.supabase-realtime
     image: supabase/realtime:v2.34.47
     restart: unless-stopped
@@ -362,6 +380,7 @@ services:
   # ==========================================================================
 
   storage:
+    logging: *logging
     image: supabase/storage-api:v1.25.7
     restart: unless-stopped
     volumes:
@@ -408,6 +427,7 @@ services:
   # ==========================================================================
 
   imgproxy:
+    logging: *logging
     image: darthsim/imgproxy:v3.8.0
     restart: unless-stopped
     volumes:
@@ -428,6 +448,7 @@ services:
   # ==========================================================================
 
   meta:
+    logging: *logging
     image: supabase/postgres-meta:v0.91.0
     restart: unless-stopped
     # tini reaps the Node child processes spawned by the image's HEALTHCHECK
@@ -464,6 +485,7 @@ services:
   # ==========================================================================
 
   functions:
+    logging: *logging
     image: supabase/edge-runtime:v1.67.4
     restart: unless-stopped
     volumes:
@@ -513,6 +535,7 @@ services:
   # ==========================================================================
 
   db:
+    logging: *logging
     image: supabase/postgres:15.8.1.060
     ports:
       - "[::1]:5432:5432"

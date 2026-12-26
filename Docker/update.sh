@@ -34,6 +34,7 @@ while [ $# -gt 0 ]; do
             echo "                   (Supabase, kong, mosquitto, …; forwarder is built"
             echo "                   locally so it's skipped). Use after bumping image"
             echo "                   tags in docker-compose.yml, or to refresh same-tag images."
+            echo "  MIN_FREE_MB=N    (environment) Free disk space required to start; 0 = no check."
             exit 0 ;;
         *)
             echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
@@ -62,6 +63,48 @@ step()    { echo; echo -e "${BOLD}═══ $1 ═══${NC}"; echo; }
 
 [ -f .env ] || error ".env not found. Run setup.sh first."
 docker compose ps --services >/dev/null 2>&1 || error "Docker stack is not running. Start it with: docker compose up -d"
+
+# ─────────────────────────────────────────────────────────────
+# Free disk space
+# ─────────────────────────────────────────────────────────────
+# A disk that fills up during the build also crashes Postgres (seen on the test
+# server on 2026-12-26), so stop before anything is changed.
+
+# Free MB on the fuller of the two file systems involved: Docker's data
+# directory and this folder (database, uploads).
+free_mb() {
+    local root mb min="" dir
+    root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
+    for dir in "$root" "$SCRIPT_DIR"; do
+        [ -n "$dir" ] && [ -d "$dir" ] || continue
+        mb="$(df -Pm "$dir" | awk 'NR==2 {print $4}')"
+        if [ -z "$min" ] || [ "$mb" -lt "$min" ]; then min="$mb"; fi
+    done
+    echo "$min"
+}
+
+# Images an update replaced: untagged, used by no container, and ours. The
+# filters leave untagged images of other projects on this host alone.
+prune_old_images() {
+    docker image prune -f --filter label=com.docker.compose.project=vmflow >/dev/null || true
+    docker image prune -f --filter label=org.opencontainers.image.title=mdb-esp32-cashless >/dev/null || true
+}
+
+TARGET_BRANCH="${BRANCH:-$(git symbolic-ref --quiet --short HEAD || true)}"
+if [ "$TARGET_BRANCH" != "main" ] && [ "$SKIP_FRONTEND" = false ]; then
+    NEEDED_MB="${MIN_FREE_MB:-3000}"   # builds the web app on this server
+else
+    NEEDED_MB="${MIN_FREE_MB:-1500}"
+fi
+FREE_MB="$(free_mb)"
+if [ "$FREE_MB" -lt "$NEEDED_MB" ]; then
+    warn "Only ${FREE_MB} MB free, ${NEEDED_MB} MB needed — removing old images and unused build cache..."
+    prune_old_images
+    docker builder prune -f >/dev/null || true
+    FREE_MB="$(free_mb)"
+    [ "$FREE_MB" -ge "$NEEDED_MB" ] || error "Still only ${FREE_MB} MB free. The update was not started. Enlarge the disk or free space, then run the update again (see: docker system df)."
+fi
+success "${FREE_MB} MB of disk space free"
 
 # ─────────────────────────────────────────────────────────────
 # Clear stray volumes/db/*.sql directories before `git pull`
@@ -766,15 +809,18 @@ fi
 # force-recreated 14 days later — load climbed to 26 on 4 cores from
 # 3500 unreaped healthcheck zombies.
 info "Reconciling other services with compose config..."
+CONTAINERS_BEFORE="$(docker compose ps -q | sort)"
 docker compose up -d --remove-orphans
+CONTAINERS_AFTER="$(docker compose ps -q | sort)"
 success "Compose state reconciled"
 
 # Kong loads its declarative config (services/routes) only at container start.
 # If kong.yml changed in this update (e.g. a new route such as the /mcp bridge),
 # restart kong AFTER the reconcile above has created any new upstream service it
 # points at — otherwise kong caches a failed DNS lookup and 502s the new route.
-if [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/volumes/api/kong.yml"; then
-    info "Kong config changed — restarting kong to load new routes..."
+# The same goes for a service the reconcile recreated: it has a new address.
+if [ "$CONTAINERS_BEFORE" != "$CONTAINERS_AFTER" ] || { [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/volumes/api/kong.yml"; }; then
+    info "Kong config or services changed — restarting kong..."
     docker compose restart kong
     success "Kong reloaded"
 fi
@@ -801,6 +847,12 @@ if docker compose ps functions | grep -q "Up\|running"; then
 else
     warn "Edge functions may not be healthy — check: docker compose logs functions"
 fi
+
+# Only now, with the new containers running, are the old images unused. The build
+# cache of the last week stays, it makes the next build faster.
+prune_old_images
+docker builder prune -f --filter until=168h >/dev/null || true
+success "Old images removed, $(free_mb) MB of disk space free"
 
 echo
 docker compose ps

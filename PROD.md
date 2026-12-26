@@ -415,6 +415,9 @@ The script handles the full update process:
 2. **Applies new migrations** — uses a `_migrations` tracking table to skip already-applied SQL files, so only new migrations run
 3. **Rebuilds services** — rebuilds the frontend Docker image (multi-stage Nuxt build) and the MQTT forwarder, then restarts edge functions
 4. **Health check** — verifies services came back up
+5. **Clean-up** — removes the images this update replaced and build cache older than a week
+
+Before it changes anything, the script checks the free disk space (1.5 GB, or 3 GB when it builds the web app of a branch). If there is too little, it first removes old images and unused build cache, and stops if that is not enough. `MIN_FREE_MB=0 bash update.sh` skips the check. Container logs are limited to 3 × 10 MB per service in `docker-compose.yml`.
 
 ### What gets updated
 
