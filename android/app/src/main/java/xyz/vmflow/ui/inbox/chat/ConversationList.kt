@@ -1,0 +1,287 @@
+package xyz.vmflow.ui.inbox.chat
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import xyz.vmflow.R
+import xyz.vmflow.data.ConversationFilter
+import xyz.vmflow.data.PresenceState
+import xyz.vmflow.data.WhatsAppLogic
+import xyz.vmflow.models.WhatsAppConversation
+import xyz.vmflow.ui.inbox.EmptyHint
+import xyz.vmflow.ui.theme.StockOrange
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ConversationList(
+    viewModel: ConversationsViewModel,
+    selectedId: String?,
+    topBar: @Composable () -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    val state by viewModel.uiState.collectAsState()
+    val drafts by viewModel.drafts.collectAsState()
+    val unsent by viewModel.unsent.collectAsState()
+    val visible = state.visible
+    val machineNames = state.machineNames
+
+    // The pane scaffold focuses the first thing that can take it, and that
+    // would be the text field, with the keyboard popping up.
+    Scaffold(topBar = topBar, modifier = Modifier.focusTarget()) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            OutlinedTextField(
+                value = state.query,
+                onValueChange = viewModel::setQuery,
+                placeholder = { Text(stringResource(R.string.chat_search)) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (state.query.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setQuery("") }) {
+                            Icon(Icons.Default.Close, stringResource(R.string.warehouse_stock_search_clear))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ConversationFilter.entries.forEach { filter ->
+                    val label = stringResource(filterLabel(filter))
+                    val unread = WhatsAppLogic.unreadChats(state.conversations)
+                    FilterChip(
+                        selected = state.filter == filter,
+                        onClick = { viewModel.setFilter(filter) },
+                        label = {
+                            Text(if (filter == ConversationFilter.UNREAD && unread > 0) "$label · $unread" else label)
+                        },
+                    )
+                }
+            }
+            PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+                    if (visible.isEmpty()) {
+                        item {
+                            Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                                when {
+                                    state.loading -> CircularProgressIndicator()
+                                    state.failed -> EmptyHint(
+                                        Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.chat_error_load),
+                                    )
+                                    state.query.isNotBlank() || state.filter != ConversationFilter.OPEN -> EmptyHint(
+                                        Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.chat_list_no_match),
+                                    )
+                                    else -> EmptyHint(
+                                        Icons.AutoMirrored.Outlined.Chat,
+                                        stringResource(R.string.chat_list_empty),
+                                        stringResource(R.string.chat_list_empty_hint),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    items(visible, key = { it.id }) { c ->
+                        ConversationRow(
+                            conversation = c,
+                            machine = c.machineId?.let(machineNames::get),
+                            draft = drafts[c.id],
+                            unsent = c.id in unsent,
+                            selected = c.id == selectedId,
+                            onClick = { onOpen(c.id) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@StringRes
+private fun filterLabel(filter: ConversationFilter): Int = when (filter) {
+    ConversationFilter.OPEN -> R.string.chat_filter_open
+    ConversationFilter.UNREAD -> R.string.chat_filter_unread
+    ConversationFilter.DONE -> R.string.chat_filter_done
+    ConversationFilter.ALL -> R.string.chat_filter_all
+}
+
+@Composable
+private fun ConversationRow(
+    conversation: WhatsAppConversation,
+    machine: String?,
+    draft: String?,
+    unsent: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val unread = conversation.unreadCount > 0
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(WhatsAppLogic.conversationName(conversation), 48)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    WhatsAppLogic.conversationName(conversation),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    listTime(conversation.lastMessageAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (unread) MaterialTheme.colorScheme.primary else muted,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val draftLabel = stringResource(R.string.chat_draft)
+                val unsentLabel = stringResource(R.string.chat_failed)
+                val us = stringResource(R.string.chat_us)
+                val preview = previewText(conversation)
+                val draftColor = MaterialTheme.colorScheme.error
+                Text(
+                    buildAnnotatedString {
+                        if (unsent) {
+                            withStyle(SpanStyle(color = draftColor)) { append(unsentLabel) }
+                        } else if (!draft.isNullOrBlank()) {
+                            withStyle(SpanStyle(color = draftColor)) { append("$draftLabel ") }
+                            append(draft.trim())
+                        } else {
+                            if (conversation.lastMessageDirection == "out") append("$us: ")
+                            append(preview)
+                        }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (unread) MaterialTheme.colorScheme.onSurface else muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (unread) {
+                    Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${conversation.unreadCount}") }
+                }
+            }
+            presenceOf(conversation.id)?.let {
+                Text(
+                    presenceText(it),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (it.state == PresenceState.TYPING) StockOrange else MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            val done = stringResource(R.string.chat_done).takeIf { conversation.status == "done" }
+            val note = listOfNotNull(machine?.ifEmpty { null }, done).joinToString(" · ")
+            if (note.isNotEmpty()) {
+                Text(note, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Avatar(name: String, size: Int) {
+    Box(
+        modifier = Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#",
+            style = if (size > 40) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+    }
+}
+
+@Composable
+private fun previewText(c: WhatsAppConversation): String {
+    val label = c.lastMessageType?.takeIf { it != "text" }?.let { typeLabel(it) }
+    return listOfNotNull(label, c.lastMessagePreview?.replace('\n', ' ')?.ifBlank { null }).joinToString(": ")
+}
+
+/** "📷 Photo", in the wording of the push notification. */
+@Composable
+internal fun typeLabel(type: String): String = when (type) {
+    "image" -> "📷 " + stringResource(R.string.chat_type_image)
+    "video" -> "🎥 " + stringResource(R.string.chat_type_video)
+    "audio" -> "🎵 " + stringResource(R.string.chat_type_audio)
+    "voice" -> "🎤 " + stringResource(R.string.chat_type_voice)
+    "document" -> "📄 " + stringResource(R.string.chat_type_document)
+    "sticker" -> "💟 " + stringResource(R.string.chat_type_sticker)
+    "location" -> "📍 " + stringResource(R.string.chat_type_location)
+    "contacts" -> "👤 " + stringResource(R.string.chat_type_contact)
+    else -> "💬 " + stringResource(R.string.chat_type_unsupported)
+}
+
+/** Time of day for today, the date before that. */
+private fun listTime(iso: String?): String {
+    val at = WhatsAppLogic.epochMs(iso) ?: return ""
+    val midnight = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+    val format = if (at >= midnight) DateFormat.getTimeInstance(DateFormat.SHORT) else DateFormat.getDateInstance(DateFormat.SHORT)
+    return format.format(Date(at))
+}

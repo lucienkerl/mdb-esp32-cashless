@@ -7,6 +7,7 @@ import {
   IconPackage,
   IconSend,
   IconTag,
+  IconBrandWhatsapp,
   IconWifi,
   IconWifiOff,
 } from '@tabler/icons-vue'
@@ -26,6 +27,7 @@ const typeIcons = {
   wifi: IconWifi,
   inbox: IconInbox,
   tag: IconTag,
+  whatsapp: IconBrandWhatsapp,
 } as const
 
 const channelIcons: Record<NotificationChannel, typeof IconBell> = {

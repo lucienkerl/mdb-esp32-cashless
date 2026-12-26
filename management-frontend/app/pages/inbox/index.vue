@@ -17,6 +17,12 @@ const { t, locale } = useI18n()
 const supabase = useSupabaseClient()
 const { role } = useOrganization()
 
+// ─── WhatsApp ──────────────────────────────────────────────────────────────
+// Only for companies that use it; everybody else sees the page as before.
+const route = useRoute()
+const { visible: whatsappVisible, unread: whatsappUnread } = useWhatsAppInbox()
+const tab = computed(() => (whatsappVisible.value && route.query.tab !== 'tickets' ? 'whatsapp' : 'tickets'))
+
 // ─── Types ─────────────────────────────────────────────────────────────────
 type FeedbackType = 'problem' | 'feedback' | 'wish'
 type Status = 'new' | 'reviewed' | 'dismissed'
@@ -190,6 +196,18 @@ function statusLabel(status: Status): string {
 
 <template>
   <div class="flex flex-1 flex-col gap-6 p-4 md:p-6">
+    <nav v-if="whatsappVisible" class="flex gap-1 self-start rounded-lg bg-muted p-1" :aria-label="t('inbox.title')">
+      <NuxtLink
+        v-for="x in (['whatsapp', 'tickets'] as const)" :key="x" :to="{ query: x === 'tickets' ? { tab: x } : {} }"
+        class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium" :aria-current="tab === x ? 'page' : undefined"
+        :class="tab === x ? 'bg-background shadow-sm' : 'text-muted-foreground'"
+      >
+        {{ x === 'whatsapp' ? 'WhatsApp' : t('whatsapp.ticketsTab') }}
+        <span v-if="(x === 'whatsapp' ? whatsappUnread : openCount) > 0" class="rounded-full bg-emerald-600 px-1.5 text-xs tabular-nums text-white">{{ x === 'whatsapp' ? whatsappUnread : openCount }}</span>
+      </NuxtLink>
+    </nav>
+    <InboxWhatsAppView v-if="tab === 'whatsapp'" />
+    <template v-else>
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
@@ -362,5 +380,6 @@ function statusLabel(status: Status): string {
         </div>
       </li>
     </ul>
+    </template>
   </div>
 </template>

@@ -115,11 +115,32 @@ self.addEventListener('push', function (event) {
     icon: payload.image || payload.icon,
     image: payload.image,
     data: payload.data || {},
-    tag: payload.data && payload.data.type ? String(payload.data.type) : undefined,
+    // One entry per event type, except where the sender asks for its own tag:
+    // every chat message has to show up, not just the latest one.
+    tag: payload.tag || (payload.data && payload.data.type ? String(payload.data.type) : undefined),
   }
 
-  event.waitUntil(self.registration.showNotification(title, options))
+  event.waitUntil(isChatOpen(options.data).then(function (open) {
+    if (!open) return self.registration.showNotification(title, options)
+    // Somebody is reading this very chat. Browsers insist on a notification for
+    // every push (Safari drops the subscription otherwise): show it without a
+    // sound and take it away again.
+    options.silent = true
+    options.tag = 'open-chat'
+    return self.registration.showNotification(title, options)
+      .then(function () { return self.registration.getNotifications({ tag: 'open-chat' }) })
+      .then(function (list) { list.forEach(function (n) { n.close() }) })
+  }))
 })
+
+function isChatOpen(data) {
+  if (data.type !== 'whatsapp' || !data.conversation_id) return Promise.resolve(false)
+  return self.clients.matchAll({ type: 'window' }).then(function (list) {
+    return list.some(function (c) {
+      return c.focused && new URL(c.url).searchParams.get('conversation') === data.conversation_id
+    })
+  })
+}
 
 // ─── Notification click handler ──────────────────────────────────────────────
 
@@ -135,6 +156,9 @@ self.addEventListener('notificationclick', function (event) {
     targetUrl = '/machines/' + data.machine_id
   } else if (data.type === 'inbox') {
     targetUrl = '/inbox'
+  } else if (data.type === 'whatsapp') {
+    targetUrl = '/inbox'
+    if (/^[0-9a-f-]{36}$/i.test(data.conversation_id || '')) targetUrl += '?conversation=' + data.conversation_id
   }
 
   event.waitUntil(

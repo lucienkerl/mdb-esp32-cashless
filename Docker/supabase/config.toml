@@ -103,7 +103,7 @@ port = 54324
 [storage]
 enabled = true
 # The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "50MiB"
+file_size_limit = "100MiB"
 
 [storage.buckets.product-images]
 public = true
@@ -115,6 +115,11 @@ public = true
 file_size_limit = "2MiB"
 # No SVG: an uploadable SVG in a public bucket is an XSS vector.
 allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
+
+# Customer media: private, members read it through signed URLs.
+[storage.buckets.whatsapp-media]
+public = false
+file_size_limit = "100MiB"
 
 [storage.buckets.firmware]
 public = true
@@ -394,6 +399,7 @@ SMTP_USER = "env(SMTP_USER)"
 SMTP_PASS = "env(SMTP_PASS)"
 SMTP_ADMIN_EMAIL = "env(SMTP_ADMIN_EMAIL)"
 SMTP_SENDER_NAME = "env(SMTP_SENDER_NAME)"
+WHATSAPP_ENABLED = "env(WHATSAPP_ENABLED)"
 
 [analytics]
 enabled = true
@@ -567,6 +573,24 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/submit-machine-feedback/deno.json"
 entrypoint = "./functions/submit-machine-feedback/index.ts"
+
+[functions.whatsapp-webhook]
+enabled = true
+verify_jwt = false
+import_map = "./functions/whatsapp-webhook/deno.json"
+entrypoint = "./functions/whatsapp-webhook/index.ts"
+
+[functions.whatsapp-send]
+enabled = true
+verify_jwt = false
+import_map = "./functions/whatsapp-send/deno.json"
+entrypoint = "./functions/whatsapp-send/index.ts"
+
+[functions.whatsapp-channel]
+enabled = true
+verify_jwt = false
+import_map = "./functions/whatsapp-channel/deno.json"
+entrypoint = "./functions/whatsapp-channel/index.ts"
 
 [functions.create-payment-intent]
 enabled = true

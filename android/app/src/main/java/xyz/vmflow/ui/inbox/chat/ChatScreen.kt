@@ -1,0 +1,771 @@
+package xyz.vmflow.ui.inbox.chat
+
+import android.content.ClipData
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import xyz.vmflow.R
+import xyz.vmflow.data.AuthRepository
+import xyz.vmflow.data.OutgoingMessage
+import xyz.vmflow.data.PresenceLabel
+import xyz.vmflow.data.PresenceState
+import xyz.vmflow.data.WhatsAppLogic
+import xyz.vmflow.data.WhatsAppPresence
+import xyz.vmflow.data.WhatsAppSender
+import xyz.vmflow.data.WindowNotice
+import xyz.vmflow.models.WhatsAppConversation
+import xyz.vmflow.models.WhatsAppMessage
+import xyz.vmflow.push.NotificationCenter
+import xyz.vmflow.ui.common.dayLabel
+import xyz.vmflow.ui.inbox.EmptyHint
+import xyz.vmflow.ui.theme.StockOrange
+
+private val EMOJIS = listOf("👍", "❤️", "😂", "😮", "🙏", "✅")
+
+private class ChatRow(val message: WhatsAppMessage, val info: BubbleInfo, val day: kotlinx.datetime.LocalDate?)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChatScreen(
+    viewModel: ChatViewModel,
+    machines: List<MachineName>,
+    /** Null until known; until then the text field stays usable. */
+    enabledChannels: Set<String>?,
+    /** Null on wide screens, where the list stays beside the chat. */
+    onNavigateBack: (() -> Unit)?,
+    onNavigateToMachine: (String) -> Unit,
+) {
+    val state by viewModel.uiState.collectAsState()
+    val unsent by viewModel.unsent.collectAsState()
+    val recording by viewModel.recorder.state.collectAsState()
+    val conversation = state.conversation
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifecycleState by lifecycle.currentStateAsState()
+
+    LaunchedEffect(viewModel, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.live() } }
+    LaunchedEffect(lifecycleState, state.messages.lastOrNull()?.id, conversation?.unreadCount) {
+        if (lifecycleState == Lifecycle.State.RESUMED) viewModel.markRead()
+    }
+    LifecycleResumeEffect(conversation?.id) {
+        NotificationCenter.visibleConversation = conversation?.id
+        onPauseOrDispose { NotificationCenter.visibleConversation = null }
+    }
+    // Sound and microphone never go on behind the user's back.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        VoicePlayer.pause()
+        viewModel.recorder.finish()
+    }
+    DisposableEffect(viewModel) {
+        onDispose {
+            VoicePlayer.stop()
+            viewModel.recorder.finish()
+        }
+    }
+
+    // The answer window closes while the chat is open.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(conversation?.lastInboundAt, lifecycleState) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(30_000)
+        }
+    }
+    val left = WhatsAppLogic.windowLeftMs(conversation?.lastInboundAt, now)
+    val notice = WhatsAppLogic.windowNotice(left)
+    val channelOn = conversation == null || enabledChannels == null || conversation.channelId in enabledChannels
+    val canWrite = channelOn && notice != WindowNotice.CLOSED
+
+    var menu by remember { mutableStateOf<WhatsAppMessage?>(null) }
+    var unsentMenu by remember { mutableStateOf<Unsent?>(null) }
+    var viewing by remember { mutableStateOf<WhatsAppMessage?>(null) }
+    var confirmResend by remember { mutableStateOf<WhatsAppMessage?>(null) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var pickingMachine by rememberSaveable { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
+    // Message whose file is being fetched, so a second tap does nothing.
+    var busy by remember { mutableStateOf<String?>(null) }
+
+    val snackbar = remember { SnackbarHostState() }
+    val noticeText = state.notice?.let { stringResource(it) }
+    LaunchedEffect(state.notice) {
+        if (noticeText != null) {
+            snackbar.showSnackbar(noticeText)
+            viewModel.notice(null)
+        }
+    }
+    BackHandler(enabled = recording != RecordingState.Idle) { leaving = true }
+
+    fun withFile(message: WhatsAppMessage, use: suspend (java.io.File) -> Unit) {
+        if (busy != null) return
+        busy = message.id
+        scope.launch {
+            try {
+                use(downloadForSharing(message))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                viewModel.notice(R.string.chat_media_failed)
+            } finally {
+                busy = null
+            }
+        }
+    }
+    fun share(message: WhatsAppMessage) = withFile(message) { shareFile(context, it, message) }
+
+    val name = conversation?.let(WhatsAppLogic::conversationName).orEmpty()
+    val rows = chatRows(state, unsent, name)
+    val list = rememberLazyListState()
+    val atBottom by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 200 } }
+    var missed by remember { mutableStateOf(false) }
+    var newest by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(rows.firstOrNull()?.info?.key) {
+        val first = rows.firstOrNull() ?: return@LaunchedEffect
+        // The new row pushed the old bottom up by one, so "was at the bottom" is index 0 or 1.
+        val follow = newest == null || first.info.unsent != null || list.firstVisibleItemIndex <= 1
+        newest = first.info.key
+        if (follow) list.scrollToItem(0) else missed = true
+    }
+    LaunchedEffect(atBottom) { if (atBottom) missed = false }
+    LaunchedEffect(atBottom, lifecycleState, state.messages) {
+        if (atBottom && lifecycleState == Lifecycle.State.RESUMED) viewModel.newestShown()
+    }
+    val nearTop by remember {
+        derivedStateOf {
+            val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            last >= list.layoutInfo.totalItemsCount - 8
+        }
+    }
+    LaunchedEffect(nearTop, state.messages.size, state.hasOlder) {
+        if (nearTop && state.hasOlder) viewModel.loadOlder()
+    }
+
+    // A colleague was faster. Asked at once; whoever taps next to it is asked again with "send again".
+    var postponed by remember { mutableStateOf<OutgoingMessage?>(null) }
+    val held = unsent.values.firstOrNull { !it.sending && it.message.error == WhatsAppSender.NEWER_REPLY }?.message
+
+    val actions = remember(viewModel, rows, unsent, state.messages) {
+        BubbleActions(
+            onMenu = { menu = it },
+            onView = { viewing = it },
+            onOpenDocument = { message ->
+                if (!WhatsAppLogic.mayOpen(message.mimeType, message.fileName)) {
+                    share(message)
+                } else {
+                    withFile(message) { file -> if (!openFile(context, file, message)) shareFile(context, file, message) }
+                }
+            },
+            onRetryMedia = viewModel::retryMedia,
+            onSendAgain = { message ->
+                val clientId = message.clientId
+                when {
+                    message.id.startsWith("local:") && clientId != null ->
+                        if (unsent[clientId]?.message?.error == WhatsAppSender.NEWER_REPLY) postponed = null
+                        else viewModel.resend(clientId)
+                    message.status == "unknown" -> confirmResend = message
+                    else -> viewModel.retry(message)
+                }
+            },
+            onUnsentOptions = { unsentMenu = it },
+            onJump = { key ->
+                val index = rows.indexOfFirst { it.info.key == key }
+                if (index >= 0) scope.launch { list.animateScrollToItem(index) }
+            },
+        )
+    }
+
+    Scaffold(
+        // See ConversationList: no keyboard until the user taps the text field.
+        modifier = Modifier.focusTarget(),
+        topBar = {
+            ChatTopBar(
+                conversation = conversation,
+                name = name,
+                machine = machines.find { it.id == conversation?.machineId },
+                onNavigateBack = onNavigateBack?.let { back ->
+                    { if (recording != RecordingState.Idle) leaving = true else back() }
+                },
+                onRename = { renaming = true },
+                onPickMachine = { pickingMachine = true },
+                onOpenMachine = onNavigateToMachine,
+                onDone = viewModel::setDone,
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (conversation != null && !state.gone) {
+                Column(Modifier.imePadding()) {
+                    when {
+                        !channelOn -> LockNote(stringResource(R.string.chat_error_channel_disabled))
+                        notice == WindowNotice.CLOSED -> LockNote(stringResource(R.string.chat_window_closed))
+                        else -> {
+                            PresenceHint(conversation.id)
+                            if (notice == WindowNotice.CLOSING) {
+                                val minutes = ((left + 59_999) / 60_000).toInt()
+                                Text(
+                                    stringResource(
+                                        R.string.chat_window_closing,
+                                        stringResource(R.string.chat_time_left, minutes / 60, minutes % 60),
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().background(StockOrange.copy(alpha = 0.15f)).padding(6.dp),
+                                )
+                            }
+                            Composer(
+                                viewModel, state,
+                                replyName = state.replyTo?.let {
+                                    if (it.isOutgoing) state.names[it.sentBy] ?: stringResource(R.string.chat_us) else name
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                state.gone -> EmptyHint(Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.chat_error_conversation_gone))
+                state.loading && rows.isEmpty() -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                state.failed && rows.isEmpty() -> Column(
+                    Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(stringResource(R.string.chat_error_load))
+                    TextButton(onClick = { scope.launch { viewModel.load() } }) { Text(stringResource(R.string.chat_load_again)) }
+                }
+                else -> LazyColumn(
+                    state = list,
+                    reverseLayout = true,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.Bottom,
+                ) {
+                    itemsIndexed(rows, key = { _, row -> row.info.key }) { _, row ->
+                        Column {
+                            row.day?.let { DaySeparator(it) }
+                            MessageBubble(row.message, row.info, canWrite, busy == row.message.id, actions)
+                        }
+                    }
+                    if (state.loadingOlder) {
+                        item(key = "older") {
+                            Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                    }
+                }
+            }
+            if (!atBottom && rows.isNotEmpty()) {
+                val down: () -> Unit = { scope.launch { list.animateScrollToItem(0) } }
+                val position = Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                if (missed) {
+                    ExtendedFloatingActionButton(
+                        text = { Text(stringResource(R.string.chat_new_messages)) },
+                        icon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
+                        onClick = down,
+                        modifier = position,
+                    )
+                } else {
+                    SmallFloatingActionButton(onClick = down, modifier = position) {
+                        Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.chat_to_newest))
+                    }
+                }
+            }
+        }
+    }
+
+    // ── Dialogs and sheets ──────────────────────────────────────────────────
+
+    viewing?.let { message ->
+        MediaViewer(
+            message = message,
+            local = message.clientId?.let(unsent::get)?.file,
+            sharing = busy == message.id,
+            onShare = { share(message) },
+            onClose = { viewing = null },
+        )
+    }
+    menu?.let { message ->
+        val close = { menu = null }
+        MessageMenu(
+            message = message,
+            canAnswer = canWrite && message.wamid != null,
+            onDismiss = close,
+            onReact = { viewModel.react(message, it); close() },
+            onReply = { viewModel.reply(message); close() },
+            onCopy = {
+                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", message.body.orEmpty()))) }
+                close()
+            },
+            onShare = { share(message); close() },
+        )
+    }
+    unsentMenu?.let { entry ->
+        ModalBottomSheet(onDismissRequest = { unsentMenu = null }) {
+            if (entry.message.type == "text") {
+                SheetItem(Icons.Default.Edit, stringResource(R.string.chat_edit_again)) {
+                    viewModel.editAgain(entry.message)
+                    unsentMenu = null
+                }
+            }
+            SheetItem(Icons.Default.Delete, stringResource(R.string.action_delete), MaterialTheme.colorScheme.error) {
+                viewModel.discard(entry.message.clientId)
+                unsentMenu = null
+            }
+        }
+    }
+    if (held != null && held != postponed) {
+        NewerReplyDialog(
+            held = held,
+            name = held.newerReply?.sentBy?.let(state.names::get) ?: stringResource(R.string.chat_colleague),
+            onSend = { viewModel.sendAnyway(held.newerReply?.id) },
+            onHold = {
+                postponed = held
+                viewModel.holdBack(held.newerReply?.id)
+            },
+            onDismiss = { postponed = held },
+        )
+    }
+    confirmResend?.let { message ->
+        Confirm(
+            text = stringResource(R.string.chat_confirm_resend),
+            action = stringResource(R.string.chat_send_again),
+            onConfirm = { viewModel.retry(message) },
+            onDismiss = { confirmResend = null },
+        )
+    }
+    state.heldRetry?.let { retry ->
+        val name = retry.reply?.sentBy?.let(state.names::get) ?: stringResource(R.string.chat_colleague)
+        Confirm(
+            text = retry.reply?.let { stringResource(R.string.chat_newer_reply, name, describe(it).take(300)) }
+                ?: stringResource(R.string.chat_newer_reply_title, name),
+            action = stringResource(R.string.chat_send_anyway),
+            onConfirm = { viewModel.retryAnyway(retry) },
+            onDismiss = viewModel::dropRetry,
+        )
+    }
+    if (leaving) {
+        Confirm(
+            text = stringResource(R.string.chat_record_cancel_confirm),
+            action = stringResource(R.string.chat_record_cancel),
+            onConfirm = {
+                viewModel.recorder.discard()
+                onNavigateBack?.invoke()
+            },
+            onDismiss = { leaving = false },
+        )
+    }
+    if (renaming && conversation != null) {
+        RenameDialog(conversation, onSave = viewModel::rename, onDismiss = { renaming = false })
+    }
+    if (pickingMachine && conversation != null) {
+        MachinePicker(
+            machines = machines,
+            selected = conversation.machineId,
+            onPick = {
+                viewModel.assignMachine(it)
+                pickingMachine = false
+            },
+            onDismiss = { pickingMachine = false },
+        )
+    }
+}
+
+/** Newest first, as the list grows from the bottom. */
+@Composable
+private fun chatRows(state: ChatUiState, unsent: Map<String, Unsent>, name: String): List<ChatRow> {
+    val us = stringResource(R.string.chat_us)
+    return remember(state.messages, state.names, unsent, name, us) {
+        val zone = TimeZone.currentSystemDefault()
+        val me = AuthRepository.currentUserId
+        val all = WhatsAppLogic.mergeMessages(unsent.values.map { it.message.asMessage() }, state.messages)
+        val byWamid = all.filter { it.wamid != null }.associateBy { it.wamid }
+        fun day(m: WhatsAppMessage) = WhatsAppLogic.epochMs(m.waTimestamp)
+            ?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date }
+        fun author(m: WhatsAppMessage) =
+            if (!m.isOutgoing) name else m.sentBy?.let(state.names::get) ?: us
+        all.mapIndexed { i, m ->
+            val before = all.getOrNull(i - 1)
+            val target = m.replyToWamid?.let(byWamid::get)
+            ChatRow(
+                message = m,
+                info = BubbleInfo(
+                    // Survives the switch from the local copy to the server's row.
+                    key = m.clientId ?: m.id,
+                    quote = m.replyToWamid?.let { Quote(target?.let(::author), target, target?.let { t -> t.clientId ?: t.id }) },
+                    sender = m.sentBy?.takeIf { m.isOutgoing && it != me && it != before?.sentBy }?.let(state.names::get),
+                    unsent = m.clientId?.takeIf { m.id.startsWith("local:") }?.let(unsent::get),
+                ),
+                day = day(m).takeIf { before == null || day(before) != it },
+            )
+        }.asReversed()
+    }
+}
+
+@Composable
+private fun DaySeparator(day: kotlinx.datetime.LocalDate) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Text(
+            dayLabel(day, TimeZone.currentSystemDefault()),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** Whom to name for a chat, null while nobody else is there. Ages by itself. */
+@Composable
+internal fun presenceOf(conversationId: String): PresenceLabel? {
+    val colleagues by WhatsAppPresence.colleagues.collectAsState()
+    val now by produceState(System.currentTimeMillis(), colleagues) {
+        value = System.currentTimeMillis()
+        while (colleagues.isNotEmpty()) {
+            delay(1_000)
+            value = System.currentTimeMillis()
+        }
+    }
+    return WhatsAppLogic.presenceLabel(
+        WhatsAppLogic.activeColleagues(colleagues, conversationId, AuthRepository.currentUserId, now),
+    )
+}
+
+@Composable
+internal fun presenceText(label: PresenceLabel): String = pluralStringResource(
+    if (label.state == PresenceState.TYPING) R.plurals.chat_presence_typing else R.plurals.chat_presence_viewing,
+    label.names.size,
+    label.names.joinToString(", "),
+)
+
+@Composable
+private fun PresenceHint(conversationId: String) {
+    val label = presenceOf(conversationId) ?: return
+    val typing = label.state == PresenceState.TYPING
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .background(if (typing) StockOrange.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceContainer)
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(if (typing) Icons.Default.Edit else Icons.Default.Visibility, contentDescription = null, Modifier.size(16.dp))
+        Text(presenceText(label), style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** Asks before the customer gets a second answer. */
+@Composable
+private fun NewerReplyDialog(held: OutgoingMessage, name: String, onSend: () -> Unit, onHold: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.chat_newer_reply_title, name)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                held.newerReply?.let { QuoteBox(name, describe(it), Modifier.fillMaxWidth(), maxLines = 12) }
+                Text(stringResource(R.string.chat_newer_reply_question))
+                QuoteBox(stringResource(R.string.chat_newer_reply_yours), describe(held.asMessage()), Modifier.fillMaxWidth(), maxLines = 6)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onHold) {
+                Text(stringResource(if (held.type == "text") R.string.chat_edit_again else R.string.chat_newer_reply_keep))
+            }
+        },
+        dismissButton = { TextButton(onClick = onSend) { Text(stringResource(R.string.chat_send_anyway)) } },
+    )
+}
+
+@Composable
+private fun LockNote(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatTopBar(
+    conversation: WhatsAppConversation?,
+    name: String,
+    machine: MachineName?,
+    onNavigateBack: (() -> Unit)?,
+    onRename: () -> Unit,
+    onPickMachine: () -> Unit,
+    onOpenMachine: (String) -> Unit,
+    onDone: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    TopAppBar(
+        navigationIcon = {
+            if (onNavigateBack != null) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                }
+            }
+        },
+        title = {
+            if (conversation != null) {
+                Column(Modifier.clickable { machine?.let { onOpenMachine(it.id) } ?: onPickMachine() }) {
+                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        machine?.name ?: stringResource(R.string.chat_no_machine),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        },
+        actions = {
+            if (conversation == null) return@TopAppBar
+            val done = conversation.status == "done"
+            IconButton(onClick = { onDone(!done) }) {
+                Icon(
+                    if (done) Icons.Default.Replay else Icons.Default.Check,
+                    stringResource(if (done) R.string.inbox_reopen else R.string.chat_mark_done),
+                )
+            }
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Default.MoreVert, stringResource(R.string.chat_options))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    @Composable
+                    fun item(text: String, onClick: () -> Unit) = DropdownMenuItem(
+                        text = { Text(text) },
+                        onClick = {
+                            menu = false
+                            onClick()
+                        },
+                    )
+                    item(stringResource(R.string.chat_rename), onRename)
+                    item(stringResource(R.string.chat_assign_machine), onPickMachine)
+                    if (machine != null) item(stringResource(R.string.chat_open_machine)) { onOpenMachine(machine.id) }
+                    conversation.waId?.let { phone ->
+                        item(stringResource(R.string.chat_call, "+$phone")) { dial(context, "+$phone") }
+                    }
+                }
+            }
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MessageMenu(
+    message: WhatsAppMessage,
+    canAnswer: Boolean,
+    onDismiss: () -> Unit,
+    onReact: (String) -> Unit,
+    onReply: () -> Unit,
+    onCopy: () -> Unit,
+    onShare: () -> Unit,
+) {
+    val hasText = !message.body.isNullOrEmpty()
+    if (!canAnswer && !hasText && message.mediaPath == null) {
+        LaunchedEffect(Unit) { onDismiss() }
+        return
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        if (canAnswer) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                EMOJIS.forEach { emoji ->
+                    val chosen = message.reactionOut == emoji
+                    val label = stringResource(R.string.chat_react, emoji)
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                            .clickable { onReact(if (chosen) "" else emoji) }
+                            .semantics { contentDescription = label },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(emoji, style = MaterialTheme.typography.headlineSmall) }
+                }
+            }
+            SheetItem(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.chat_reply), onClick = onReply)
+        }
+        if (hasText) SheetItem(Icons.Default.ContentCopy, stringResource(R.string.chat_copy), onClick = onCopy)
+        if (message.mediaPath != null) SheetItem(Icons.Default.Share, stringResource(R.string.chat_share), onClick = onShare)
+    }
+}
+
+@Composable
+private fun SheetItem(icon: ImageVector, text: String, color: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(text) },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent, headlineColor = color, leadingIconColor = color),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun Confirm(text: String, action: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(text) },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm()
+                onDismiss()
+            }) { Text(action) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun RenameDialog(conversation: WhatsAppConversation, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf(conversation.customName.orEmpty()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.chat_rename)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(200) },
+                singleLine = true,
+                placeholder = { Text(WhatsAppLogic.conversationName(conversation.copy(customName = null))) },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onSave(name)
+                onDismiss()
+            }) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun MachinePicker(machines: List<MachineName>, selected: String?, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.chat_assign_machine)) },
+        text = {
+            val none = stringResource(R.string.chat_no_machine)
+            LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                items(listOf(null to none) + machines.map { it.id to it.name }) { (id, label) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onPick(id) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = id == selected, onClick = { onPick(id) })
+                        Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}

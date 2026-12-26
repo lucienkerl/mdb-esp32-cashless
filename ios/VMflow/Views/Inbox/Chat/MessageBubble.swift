@@ -1,0 +1,403 @@
+import QuickLook
+import SwiftUI
+
+/// What a reply refers to; `message` nil = not loaded or gone.
+struct MessageQuote: View {
+    let message: WAMessage?
+    let customerName: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            RoundedRectangle(cornerRadius: 1.5).fill(Color.accentColor).frame(width: 3)
+            VStack(alignment: .leading, spacing: 1) {
+                if let message {
+                    Group {
+                        if message.direction == .outbound { Text("Your team") } else { Text(verbatim: customerName) }
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                }
+                HStack(spacing: 4) {
+                    if let message, message.type != .text { Image(systemName: message.type.icon) }
+                    if let text = message?.body ?? message?.fileName, !text.isEmpty {
+                        Text(verbatim: text)
+                    } else {
+                        Text(message?.type.label ?? "Message")
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// One message with its content, status and actions.
+struct MessageBubble: View {
+    let message: WAMessage
+    let pending: WAPending?
+    /// The colleague who wrote it; nil = the customer or oneself.
+    let sender: String?
+    let quote: MessageQuote?
+    /// The customer can be written to right now.
+    let windowOpen: Bool
+    let file: () async throws -> URL
+    let onQuote: () -> Void
+    let onReply: () -> Void
+    let onReact: (String) -> Void
+    let onOpen: () -> Void
+    let onReloadMedia: () -> Void
+    let onRetry: () -> Void
+    let onDiscard: () -> Void
+    let onError: (String) -> Void
+
+    @State private var sharedFile: SharedFile?
+    @State private var previewFile: URL?
+    @State private var isFetching = false
+
+    private static let emojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+
+    private struct SharedFile: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
+    private var isOwn: Bool { message.direction == .outbound }
+    private var hasFile: Bool {
+        pending?.fileURL != nil || (WhatsApp.playablePath(message) != nil && (isOwn || message.mediaStatus == .ready))
+    }
+    private var canAnswer: Bool { windowOpen && message.wamid != nil }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if isOwn { Spacer(minLength: 48) }
+            VStack(alignment: isOwn ? .trailing : .leading, spacing: 2) {
+                if let sender {
+                    Text(verbatim: sender).font(.caption2).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 8)
+                }
+                bubble
+                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
+                    .contextMenu { actions }
+                reactions
+                problem
+            }
+            .frame(maxWidth: 520, alignment: isOwn ? .trailing : .leading)
+            if !isOwn { Spacer(minLength: 48) }
+        }
+        .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
+        .sheet(item: $sharedFile) { ShareSheet(url: $0.url) }
+        .quickLookPreview($previewFile)
+    }
+
+    private var bubble: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
+                if let quote {
+                    Button(action: onQuote) {
+                        quote
+                            .padding(6)
+                            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
+                content
+            }
+            footer
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(
+            isOwn ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground),
+            in: RoundedRectangle(cornerRadius: 16)
+        )
+    }
+
+    // MARK: - Content
+
+    @ViewBuilder
+    private var content: some View {
+        switch message.type {
+        case .text:
+            if let body = message.body { ChatText(text: body) }
+        case .image, .video:
+            media { picture }
+            caption
+        case .sticker:
+            media { ChatImage(id: message.id, file: file).scaledToFit().frame(width: 130, height: 130) }
+        case .voice, .audio:
+            media {
+                VoicePlayerView(id: message.id, durationMs: message.durationMs, isVoice: message.type == .voice, file: file)
+            }
+            caption
+        case .document:
+            media { document }
+            caption
+        case .location:
+            if let location = WhatsApp.messageLocation(message.payload) {
+                LocationCard(location: location)
+            } else {
+                unsupported
+            }
+        case .contacts:
+            let contacts = WhatsApp.messageContacts(message.payload)
+            if contacts.isEmpty { unsupported } else { ContactCards(contacts: contacts) }
+        case .unsupported:
+            if message.body == nil { unsupported } else { caption }
+        }
+    }
+
+    @ViewBuilder
+    private var caption: some View {
+        if let body = message.body, !body.isEmpty { ChatText(text: body) }
+    }
+
+    private var unsupported: some View {
+        Label("This message cannot be shown here.", systemImage: "questionmark.bubble")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+    }
+
+    /// The file, or why it is not there (yet).
+    @ViewBuilder
+    private func media(@ViewBuilder _ ready: () -> some View) -> some View {
+        if hasFile {
+            ready()
+        } else if message.mediaStatus == .pending {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text(message.type.label)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 6)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Label { Text(message.type.label) } icon: { Image(systemName: message.type.icon) }
+                    .foregroundStyle(.secondary)
+                if message.mediaStatus == .failed, !isOwn {
+                    Button(action: onReloadMedia) { Label("Load again", systemImage: "arrow.clockwise") }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                } else {
+                    Text("File not available").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .font(.subheadline)
+        }
+    }
+
+    private var picture: some View {
+        Button(action: onOpen) {
+            ChatImage(id: message.id, thumbPath: message.thumbPath, file: file)
+                .scaledToFill()
+                .frame(width: 240, height: 240)
+                .overlay {
+                    if message.type == .video {
+                        Image(systemName: "play.fill")
+                            .font(.title2)
+                            .foregroundStyle(.white)
+                            .frame(width: 52, height: 52)
+                            .background(.black.opacity(0.45), in: Circle())
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if message.type == .video, let ms = message.durationMs {
+                        Text(verbatim: WhatsApp.formatDuration(ms))
+                            .font(.caption2.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .padding(6)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(message.type.label))
+    }
+
+    private var document: some View {
+        Button { Task { await openDocument() } } label: {
+            HStack(spacing: 10) {
+                ZStack {
+                    if isFetching { ProgressView() } else { Image(systemName: "doc.fill").foregroundStyle(Color.accentColor) }
+                }
+                .font(.title3)
+                .frame(width: 30)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let name = message.fileName, !name.isEmpty {
+                        Text(verbatim: name).lineLimit(2).truncationMode(.middle)
+                    } else {
+                        Text(message.type.label)
+                    }
+                    if message.fileSize != nil {
+                        Text(verbatim: WhatsApp.formatBytes(message.fileSize, decimal: Locale.current.decimalSeparator ?? "."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .font(.subheadline)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isFetching)
+    }
+
+    private func openDocument() async {
+        guard let url = await namedFile() else { return }
+        if WhatsApp.canPreview(fileName: url.lastPathComponent) { previewFile = url } else { sharedFile = SharedFile(url: url) }
+    }
+
+    private func namedFile() async -> URL? {
+        isFetching = true
+        defer { isFetching = false }
+        do {
+            return try WhatsAppFiles.named(await file(), message.fileName ?? (message.type.rawValue))
+        } catch {
+            onError((error as? WAError ?? WAError(code: "file_not_found")).localizedDescription)
+            return nil
+        }
+    }
+
+    // MARK: - Footer
+
+    private var footer: some View {
+        HStack(spacing: 4) {
+            Text(verbatim: ChatDates.time(message.waTimestamp))
+            switch WhatsApp.deliveryState(message.status) {
+            case .none: EmptyView()
+            case .waiting: Image(systemName: "clock").accessibilityLabel(Text("Sending"))
+            case .sent: Image(systemName: "checkmark").accessibilityLabel(Text("Sent"))
+            case .delivered: DoubleCheck().accessibilityLabel(Text("Delivered"))
+            case .read: DoubleCheck().foregroundStyle(Color.accentColor).accessibilityLabel(Text("Read"))
+            case .failed: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red).accessibilityLabel(Text("Not sent"))
+            case .unknown: Image(systemName: "questionmark.circle.fill").foregroundStyle(.orange).accessibilityLabel(Text("Unclear whether it was sent"))
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private var reactions: some View {
+        let shown = [message.reactionIn, message.reactionOut].compactMap { $0 }.filter { !$0.isEmpty }
+        if !shown.isEmpty {
+            Text(verbatim: shown.joined(separator: " "))
+                .font(.callout)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 2)
+                .background(Color(.systemBackground), in: Capsule())
+                .overlay(Capsule().stroke(Color(.separator), lineWidth: 0.5))
+                .offset(y: -8)
+                .padding(.bottom, -6)
+                .padding(.horizontal, 8)
+        }
+    }
+
+    @ViewBuilder
+    private var problem: some View {
+        let state = WhatsApp.deliveryState(message.status)
+        if state == .failed || state == .unknown {
+            VStack(alignment: .trailing, spacing: 4) {
+                if state == .unknown {
+                    Text("Unclear whether it was sent").foregroundStyle(.orange)
+                } else {
+                    Text("Not sent").foregroundStyle(.red)
+                }
+                if let detail {
+                    Text(verbatim: detail).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                }
+                // Held back: the card above the composer asks.
+                if !(pending?.needsDecision ?? false) { HStack(spacing: 8) {
+                    if pending != nil {
+                        Button("Delete", role: .destructive, action: onDiscard)
+                    }
+                    if pending != nil || WhatsApp.canRetry(message, windowOpen: windowOpen) {
+                        Button("Send again", action: onRetry)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small) }
+            }
+            .font(.caption)
+            .padding(.vertical, 2)
+        }
+    }
+
+    private var detail: String? {
+        if case .failed(let code)? = pending?.state { return WAError(code: code).errorDescription }
+        return WAError.known(message.errorText) ?? message.errorText
+    }
+
+    // MARK: - Actions
+
+    @ViewBuilder
+    private var actions: some View {
+        if canAnswer {
+            Menu {
+                ForEach(Self.emojis, id: \.self) { emoji in
+                    Button { onReact(emoji) } label: { Text(verbatim: emoji) }
+                }
+            } label: { Label("React", systemImage: "face.smiling") }
+            if let own = message.reactionOut, !own.isEmpty {
+                Button { onReact(own) } label: { Label("Remove reaction", systemImage: "face.dashed") }
+            }
+            Button(action: onReply) { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+        }
+        if let body = message.body, !body.isEmpty {
+            Button { UIPasteboard.general.string = body } label: { Label("Copy", systemImage: "doc.on.doc") }
+        }
+        if hasFile {
+            Button { Task { if let url = await namedFile() { sharedFile = SharedFile(url: url) } } } label: {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+        }
+    }
+}
+
+private struct DoubleCheck: View {
+    var body: some View {
+        HStack(spacing: -5) {
+            Image(systemName: "checkmark")
+            Image(systemName: "checkmark")
+        }
+        .accessibilityElement(children: .ignore)
+    }
+}
+
+/// Untrusted text: shown as it is, only http(s) links can be tapped.
+struct ChatText: View {
+    let text: String
+
+    var body: some View {
+        Text(attributed).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var attributed: AttributedString {
+        WhatsApp.linkParts(text).reduce(into: AttributedString()) { result, part in
+            var piece = AttributedString(part.text)
+            if let url = part.href.flatMap({ URL(string: $0) }) {
+                piece.link = url
+                piece.underlineStyle = .single
+            }
+            result += piece
+        }
+    }
+}
+
+struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

@@ -33,10 +33,14 @@ struct SidebarNavigationView: View {
             }
         }
         // Deep-link routing from notifications
-        .onChange(of: notificationService.pendingDeepLink) { _, link in
+        // `initial`: after a cold start the tap is there before this view.
+        .onChange(of: notificationService.pendingDeepLink, initial: true) { _, link in
             guard let link else { return }
             switch link {
             case .inbox:
+                selectedItem = .inbox
+            case .conversation(let id):
+                WhatsAppService.shared.requestedConversationId = id
                 selectedItem = .inbox
             }
             notificationService.pendingDeepLink = nil

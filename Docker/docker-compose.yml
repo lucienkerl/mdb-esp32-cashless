@@ -189,6 +189,45 @@ services:
       start_period: 20s
 
   # ==========================================================================
+  # WhatsApp media worker: fetches, converts (ffmpeg) and sends photos, videos
+  # and voice messages. Shared by all companies; see docs/integrations/whatsapp.md
+  # ==========================================================================
+
+  whatsapp-worker:
+    build:
+      context: ./whatsapp-worker
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-true}
+      WHATSAPP_WORKER_CONCURRENCY: ${WHATSAPP_WORKER_CONCURRENCY:-2}
+      WHATSAPP_JOBS_PER_COMPANY: ${WHATSAPP_JOBS_PER_COMPANY:-1}
+      WHATSAPP_MAX_STORAGE_MB_PER_COMPANY: ${WHATSAPP_MAX_STORAGE_MB_PER_COMPANY:-0}
+    volumes:
+      # Same Graph API client as the edge functions.
+      - ./supabase/functions/_shared/whatsapp:/supabase/functions/_shared/whatsapp:ro
+    # It decodes files from strangers: no privileges, nothing writable but /tmp.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1500m
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /deno-dir:size=64m,mode=1777
+    depends_on:
+      kong:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "[ -n \"$$(find /tmp/alive -mmin -2 2>/dev/null)\" ]"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # ==========================================================================
   # Supabase Auth (GoTrue)
   # ==========================================================================
 
@@ -353,7 +392,9 @@ services:
       POSTGREST_URL: http://rest:3000
       PGRST_JWT_SECRET: ${JWT_SECRET}
       DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
-      FILE_SIZE_LIMIT: 52428800
+      # 100 MiB: the largest document WhatsApp delivers. Buckets have their own,
+      # lower limits. A reverse proxy in front must allow this size as well.
+      FILE_SIZE_LIMIT: 104857600
       STORAGE_BACKEND: file
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage
       TENANT_ID: stub
@@ -463,6 +504,8 @@ services:
       SMTP_PASS: ${SMTP_PASS}
       SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
       SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
+      # "false" switches WhatsApp off for every company on this server.
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-true}
     command: ["start", "--main-service", "/home/deno/functions/main"]
 
   # ==========================================================================

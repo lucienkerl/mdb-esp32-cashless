@@ -64,6 +64,14 @@ android {
         // Anon keys are public by design — they ship inside every client.
         buildConfigField "String", "SUPABASE_URL", "\"${project.findProperty('SUPABASE_URL') ?: 'https://supabase.kerl-handel.de'}\""
         buildConfigField "String", "SUPABASE_ANON_KEY", "\"${project.findProperty('SUPABASE_ANON_KEY') ?: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzcyMzc3NzY3LCJleHAiOjIwODc3Mzc3Njd9.5Mu3-BgmHhekSP6vm0W20iwwT3mOjcYQPjO9b-oqgwA'}\""
+
+        // Push. Empty by default: the app then builds and runs without it.
+        // The values identify the Firebase project and are not secret; the
+        // server needs the service account of the same project.
+        ['FIREBASE_PROJECT_ID', 'FIREBASE_APPLICATION_ID', 'FIREBASE_API_KEY', 'FIREBASE_SENDER_ID'].each { key ->
+            def value = project.findProperty(key) ?: System.getenv(key) ?: ''
+            buildConfigField "String", key, "\"${value}\""
+        }
     }
 
     signingConfigs {
@@ -160,6 +168,11 @@ dependencies {
     implementation libs.ktor.client.android
     implementation libs.ktor.client.core
     implementation libs.ktor.utils
+
+    // Push + chat media
+    implementation libs.firebase.messaging
+    implementation libs.androidx.media3.exoplayer
+    implementation libs.androidx.media3.ui
 
     // Coil (image loading)
     implementation libs.coil.compose

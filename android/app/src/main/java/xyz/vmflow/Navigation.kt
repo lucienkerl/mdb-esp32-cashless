@@ -15,11 +15,13 @@ import xyz.vmflow.ui.auth.LoginScreen
 import xyz.vmflow.ui.auth.RegisterScreen
 import xyz.vmflow.ui.dashboard.DashboardScreen
 import xyz.vmflow.ui.deals.DealsScreen
+import xyz.vmflow.ui.inbox.InboxScreen
 import xyz.vmflow.ui.machines.MachineDetailScreen
 import xyz.vmflow.ui.machines.MachinesPane
 import xyz.vmflow.ui.navigation.TopLevelDestination
 import xyz.vmflow.ui.products.ProductsScreen
 import xyz.vmflow.ui.refill.RefillWizardScreen
+import xyz.vmflow.ui.settings.NotificationSettingsScreen
 import xyz.vmflow.ui.warehouse.WarehouseScreen
 
 object Routes {
@@ -32,6 +34,8 @@ object Routes {
     const val WAREHOUSE = "warehouse"
     const val PRODUCTS = "products"
     const val DEALS = "deals"
+    const val INBOX = "inbox"
+    const val NOTIFICATIONS = "notifications"
 
     fun machineDetail(machineId: String) = "machines/$machineId"
 }
@@ -114,6 +118,12 @@ fun VMflowNavHost(
                 onNavigateToDeals = {
                     navController.navigate(Routes.DEALS) { launchSingleTop = true }
                 },
+                onNavigateToInbox = {
+                    navController.navigate(Routes.INBOX) { launchSingleTop = true }
+                },
+                onNavigateToNotifications = {
+                    navController.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true }
+                },
                 onLogout = {
                     navController.navigate(Routes.LOGIN) {
                         popUpTo(0) { inclusive = true }
@@ -165,6 +175,17 @@ fun VMflowNavHost(
 
         composable(Routes.DEALS) {
             DealsScreen(onNavigateBack = { navController.popBackStack() })
+        }
+
+        composable(Routes.INBOX) {
+            InboxScreen(
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToMachine = { id -> navController.navigate(Routes.machineDetail(id)) },
+            )
+        }
+
+        composable(Routes.NOTIFICATIONS) {
+            NotificationSettingsScreen(onNavigateBack = { navController.popBackStack() })
         }
     }
 }

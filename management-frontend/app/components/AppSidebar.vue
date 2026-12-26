@@ -38,6 +38,8 @@ import { onMounted } from 'vue'
 
 const { t } = useI18n()
 const { organization, role } = useOrganization()
+const { unread: whatsappUnread, start: startWhatsApp } = useWhatsAppInbox()
+if (import.meta.client) startWhatsApp()
 const { isPlatformAdmin, checkIsPlatformAdmin } = usePlatformAdmin()
 onMounted(() => { checkIsPlatformAdmin().catch(() => {}) })
 const config = useRuntimeConfig()
@@ -109,6 +111,7 @@ const navGroups = computed(() => {
           title: t('nav.inbox'),
           url: "/inbox",
           icon: IconInbox,
+          badge: whatsappUnread.value,
         },
       ],
     },

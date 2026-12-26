@@ -23,7 +23,9 @@ import os.log
 ///      already swallow decode/network errors.
 ///   5. `GET /storage/v1/object/public/product-images/*` → the bundled PNG
 ///      matching the requested filename, else `product-placeholder.png`.
-///   6. Anything else → 404 + `os_log` the full method+path — the moment-to-
+///   6. `whatsapp-media` signing and downloads, and the `whatsapp_*` tables —
+///      only with `-UITestWhatsApp`, so the App Store screenshots stay as they are.
+///   7. Anything else → 404 + `os_log` the full method+path — the moment-to-
 ///      moment debugging surface while building out fixtures:
 ///      `xcrun simctl spawn booted log stream --predicate 'category == "fixtures"'`.
 final class FixtureURLProtocol: URLProtocol {
@@ -57,6 +59,9 @@ final class FixtureURLProtocol: URLProtocol {
         let method = (request.httpMethod ?? "GET").uppercased()
         let path = url.path
         let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        if let response = FixtureRouter.whatsAppCall(path: path, body: bodyJSON()) {
+            return emit(response, url: url)
+        }
         let wantsSingleObject = request.value(forHTTPHeaderField: "Accept") == "application/vnd.pgrst.object+json"
 
         if let response = FixtureRouter.respond(
@@ -78,6 +83,14 @@ final class FixtureURLProtocol: URLProtocol {
 
     override func stopLoading() {
         // Fixtures resolve synchronously in startLoading(); nothing to cancel.
+    }
+
+    /// `URLSession` hands the body over as a stream.
+    private func bodyJSON() -> [String: Any] {
+        guard let stream = request.httpBodyStream else { return [:] }
+        stream.open()
+        defer { stream.close() }
+        return (try? JSONSerialization.jsonObject(with: stream)) as? [String: Any] ?? [:]
     }
 
     // MARK: Emitting responses
@@ -175,8 +188,44 @@ enum FixtureRouter {
             return imageResponse(filename: filename)
         }
 
+        // 6. WhatsApp media: sign, then download the bundled file of that name.
+        if showsWhatsApp, path.hasPrefix(signPrefix) {
+            if method == "POST" {
+                return jsonObject(["signedURL": path.replacingOccurrences(of: "/storage/v1", with: "") + "?token=fixture"])
+            }
+            let file = (path as NSString).lastPathComponent as NSString
+            return loadFixtureData(named: file.deletingPathExtension, extension: file.pathExtension)
+                .map { Response(status: 200, body: $0, headers: ["content-type": "application/octet-stream"]) }
+        }
+
         return nil
     }
+
+    /// Two colleagues are in the chats, and one of them is always faster in the first.
+    static func whatsAppCall(path: String, body: [String: Any]) -> Response? {
+        guard showsWhatsApp else { return nil }
+        let chat = "bbbbbbbb-0000-0000-0000-00000000000"
+        if path.hasSuffix("/rpc/whatsapp_presence_update") {
+            return jsonArray([("1", "typing"), ("3", "viewing")].map { (id, state) in
+                ["conversation_id": chat + id, "user_id": "ben", "name": "Ben Beispiel", "state": state, "age_ms": 1000]
+            })
+        }
+        guard path == "/functions/v1/whatsapp-send", let text = body["text"] as? String,
+              body["conversation_id"] as? String == chat + "1" else { return nil }
+        let isHeldBack = body["seen_message_id"] as? String != "reply"
+        let now = ISO8601DateFormatter().string(from: Date())
+        let message: [String: Any] = [
+            "id": isHeldBack ? "reply" : UUID().uuidString.lowercased(), "conversation_id": chat + "1", "direction": "out",
+            "type": "text", "body": isHeldBack ? "Alles erledigt, das Geld kommt morgen zurück." : text, "status": "sent",
+            "client_id": isHeldBack ? NSNull() : body["client_id"] ?? NSNull(), "sent_by": isHeldBack ? "ben" : NSNull(),
+            "wa_timestamp": now, "created_at": now,
+        ]
+        let answer = jsonObject(isHeldBack ? ["error": "newer_reply", "message": message] : ["message": message])
+        return Response(status: isHeldBack ? 409 : 200, body: answer.body)
+    }
+
+    private static let showsWhatsApp = ProcessInfo.processInfo.arguments.contains("-UITestWhatsApp")
+    private static let signPrefix = "/storage/v1/object/sign/whatsapp-media/"
 
     private static let restPrefix = "/rest/v1/"
     private static let storagePrefix = "/storage/v1/object/public/product-images/"
@@ -210,6 +259,7 @@ enum FixtureRouter {
     // MARK: - Table loading
 
     private static func loadTable(_ name: String) -> [[String: Any]]? {
+        if name.hasPrefix("whatsapp_"), !showsWhatsApp { return nil }
         guard let data = loadFixtureData(named: name, extension: "json") else { return nil }
         let substituted = substituteNow(data)
         return (try? JSONSerialization.jsonObject(with: substituted)) as? [[String: Any]]
@@ -224,7 +274,7 @@ enum FixtureRouter {
 
     // MARK: - Now-relative timestamps
 
-    private static let nowTokenRegex = try? NSRegularExpression(pattern: "__NOW(?:-(\\d+)([HD]))?__")
+    private static let nowTokenRegex = try? NSRegularExpression(pattern: "__NOW(?:-(\\d+)([MHD]))?__")
 
     /// Replaces `__NOW__` / `__NOW-2H__` / `__NOW-1D__`-style tokens with an
     /// ISO8601 timestamp computed at request time.
@@ -256,7 +306,7 @@ enum FixtureRouter {
                let amountRange = Range(match.range(at: 1), in: text),
                let unitRange = Range(match.range(at: 2), in: text) {
                 let amount = Double(text[amountRange]) ?? 0
-                offsetSeconds = text[unitRange] == "D" ? amount * 86400 : amount * 3600
+                offsetSeconds = amount * (["D": 86400, "H": 3600, "M": 60][String(text[unitRange])] ?? 0)
             }
             let timestamp = formatter.string(from: now.addingTimeInterval(-offsetSeconds))
             if let matchRange = Range(match.range, in: text) {

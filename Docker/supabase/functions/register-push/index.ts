@@ -44,11 +44,16 @@ Deno.serve(async (req) => {
         // Uses delete+insert instead of upsert because the unique index on
         // (user_id, fcm_token) is a PARTIAL index (WHERE fcm_token IS NOT NULL)
         // and PostgREST's upsert cannot match partial indexes.
-        await adminClient
+        //
+        // For EVERY user, not just this one: the token is this device. If
+        // someone else was signed in on it before (possibly from another
+        // company on this server) and never signed out properly, the device
+        // would keep receiving their customers' messages.
+        const { error: takeoverError } = await adminClient
           .from('push_subscriptions')
           .delete()
-          .eq('user_id', user.id)
           .eq('fcm_token', body.fcm_token)
+        if (takeoverError) throw takeoverError
 
         const { error } = await adminClient
           .from('push_subscriptions')
@@ -70,6 +75,14 @@ Deno.serve(async (req) => {
             headers: { ...corsHeaders, 'Content-Type': 'application/json' },
           })
         }
+
+        // Same as above: one browser, one recipient.
+        const { error: takeoverError } = await adminClient
+          .from('push_subscriptions')
+          .delete()
+          .eq('endpoint', endpoint)
+          .neq('user_id', user.id)
+        if (takeoverError) throw takeoverError
 
         const { error } = await adminClient
           .from('push_subscriptions')

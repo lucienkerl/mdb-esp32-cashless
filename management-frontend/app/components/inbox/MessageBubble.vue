@@ -1,0 +1,220 @@
+<script setup lang="ts">
+import {
+  IconAlertCircle, IconArrowBackUp, IconCheck, IconChecks, IconClock, IconCopy, IconDownload, IconFile, IconHelpCircle,
+  IconLoader2, IconMapPin, IconPlayerPlayFilled, IconUser,
+} from '@tabler/icons-vue'
+import { computed, ref, watch } from 'vue'
+import {
+  canRetry, deliveryState, formatBytes, formatDuration, linkParts, messageContacts, messageLocation, playablePath,
+} from '~/lib/whatsapp'
+import type { ChatMessage } from '~/composables/useWhatsAppChat'
+import VoicePlayer from './VoicePlayer.vue'
+
+const props = defineProps<{
+  message: ChatMessage
+  /** undefined = no quote, null = quoted message not available. */
+  quoted: { name: string, preview: string } | null | undefined
+  sender: string | null
+  windowOpen: boolean
+  selected: boolean
+  fileUrl: (path: string, downloadAs?: string) => Promise<string | null>
+}>()
+const emit = defineEmits<{
+  select: [], reply: [], react: [emoji: string], retry: [], discard: [], retryMedia: [], openImage: [url: string], jump: [], sized: []
+}>()
+const { t, te, locale } = useI18n()
+
+const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅']
+const m = computed(() => props.message)
+const own = computed(() => m.value.direction === 'out')
+const state = computed(() => (m.value.local === 'stuck' ? 'failed' : deliveryState(m.value.status)))
+const text = computed(() => linkParts(m.value.body ?? ''))
+const location = computed(() => (m.value.type === 'location' ? messageLocation(m.value.payload) : null))
+const contacts = computed(() => (m.value.type === 'contacts' ? messageContacts(m.value.payload) : []))
+const isVoice = computed(() => m.value.type === 'voice' || m.value.type === 'audio')
+const hasFile = computed(() => !!(m.value.local_url || m.value.media_path))
+const loadingMedia = computed(() => m.value.media_status === 'pending' && !own.value)
+const mayRetry = computed(() => m.value.local === 'stuck' || canRetry(m.value, props.windowOpen))
+
+const errorText = computed(() => {
+  const code = m.value.error_code === 131047 ? 'window_closed' : m.value.error_text ?? ''
+  if (code && te(`whatsapp.errors.${code}`)) return t(`whatsapp.errors.${code}`)
+  return t('whatsapp.failed')
+})
+/** Meta's own English wording, only as a detail. */
+const errorDetail = computed(() =>
+  m.value.error_text && !te(`whatsapp.errors.${m.value.error_text}`) ? m.value.error_text : undefined)
+
+// ── Media ───────────────────────────────────────────────────────────────────
+const preview = ref<string | null>(null)
+const previewFailed = ref(false)
+const video = ref<string | null>(null)
+const source = async () => m.value.local_url ?? (playablePath(m.value) ? await props.fileUrl(playablePath(m.value)!) : null)
+
+watch(() => [m.value.thumb_path, m.value.media_path, m.value.local_url], async () => {
+  previewFailed.value = false
+  if (m.value.type === 'video') preview.value = m.value.thumb_path ? await props.fileUrl(m.value.thumb_path) : null
+  else if (m.value.type === 'image' || m.value.type === 'sticker') {
+    const path = m.value.thumb_path ?? m.value.media_path
+    // Keep showing the own picture until the uploaded one is there.
+    const next = m.value.local_url ?? (path ? await props.fileUrl(path) : null)
+    if (next) preview.value = next
+  }
+}, { immediate: true })
+
+async function openImage() {
+  const url = m.value.local_url ?? (m.value.media_path ? await props.fileUrl(m.value.media_path) : null)
+  if (url) emit('openImage', url)
+}
+async function playVideo() {
+  video.value = await source()
+}
+async function download() {
+  if (!m.value.media_path) return
+  const url = await props.fileUrl(m.value.media_path, m.value.file_name || 'file')
+  if (!url) return
+  const a = document.createElement('a')
+  a.href = url
+  a.rel = 'noopener'
+  a.click()
+}
+const copy = () => navigator.clipboard?.writeText(m.value.body ?? '')
+const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined' && !!navigator.clipboard)
+</script>
+
+<template>
+  <div class="flex flex-col" :class="own ? 'items-end' : 'items-start'">
+    <div
+      class="relative max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-sm md:max-w-[70%]"
+      :class="own ? 'rounded-br-sm bg-emerald-100 dark:bg-emerald-900/60' : 'rounded-bl-sm border bg-card'"
+      @click="emit('select')"
+    >
+      <p v-if="sender" class="mb-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">{{ sender }}</p>
+
+      <button
+        v-if="quoted !== undefined" type="button"
+        class="mb-1.5 block w-full rounded-md border-l-4 border-emerald-600 bg-foreground/5 px-2 py-1 text-left"
+        @click.stop="emit('jump')"
+      >
+        <span v-if="quoted" class="block text-xs font-medium">{{ quoted.name }}</span>
+        <span class="line-clamp-2 text-xs text-muted-foreground">{{ quoted?.preview ?? t('whatsapp.quotedMissing') }}</span>
+      </button>
+
+      <!-- Media not here (yet) -->
+      <div v-if="loadingMedia" class="flex items-center gap-2 py-2 text-muted-foreground">
+        <IconLoader2 class="size-4 animate-spin" /> {{ t('whatsapp.mediaLoading') }}
+      </div>
+      <div v-else-if="m.media_status === 'failed' && !own" class="flex flex-wrap items-center gap-2 py-1 text-muted-foreground">
+        <IconAlertCircle class="size-4" /> {{ t('whatsapp.mediaFailed') }}
+        <button type="button" class="font-medium text-foreground underline" @click.stop="emit('retryMedia')">{{ t('whatsapp.loadAgain') }}</button>
+      </div>
+
+      <VoicePlayer v-else-if="isVoice && hasFile" :duration-ms="m.duration_ms" :source="source" @click.stop />
+
+      <template v-else-if="m.type === 'image' || m.type === 'sticker'">
+        <button v-if="preview && !previewFailed" type="button" class="block" :aria-label="t('whatsapp.openImage')" @click.stop="openImage">
+          <img
+            :src="preview" alt="" class="rounded-lg object-contain"
+            :class="m.type === 'sticker' ? 'size-32' : 'max-h-80 min-h-24 max-w-full'"
+            @load="emit('sized')" @error="previewFailed = true"
+          >
+        </button>
+        <button v-else-if="hasFile" type="button" class="flex items-center gap-2 py-1 underline" @click.stop="download">
+          <IconDownload class="size-4" /> {{ t('whatsapp.types.image') }}
+        </button>
+      </template>
+
+      <template v-else-if="m.type === 'video' && hasFile">
+        <video v-if="video" :src="video" controls autoplay playsinline class="max-h-96 w-80 max-w-full rounded-lg bg-black" @click.stop />
+        <button
+          v-else type="button" :aria-label="t('whatsapp.play')"
+          class="relative flex h-44 w-72 max-w-full items-center justify-center overflow-hidden rounded-lg bg-black"
+          @click.stop="playVideo"
+        >
+          <img v-if="preview" :src="preview" alt="" class="absolute inset-0 size-full object-contain">
+          <span class="relative flex size-12 items-center justify-center rounded-full bg-black/60 text-white"><IconPlayerPlayFilled class="size-6" /></span>
+          <span v-if="m.duration_ms" class="absolute bottom-1.5 right-2 rounded bg-black/60 px-1.5 text-xs text-white">{{ formatDuration(m.duration_ms) }}</span>
+        </button>
+      </template>
+
+      <button v-else-if="m.type === 'document' && hasFile" type="button" class="flex w-64 max-w-full items-center gap-3 rounded-lg bg-foreground/5 p-2 text-left" @click.stop="download">
+        <IconFile class="size-7 shrink-0 text-muted-foreground" />
+        <span class="min-w-0 flex-1">
+          <span class="block truncate font-medium">{{ m.file_name || t('whatsapp.types.document') }}</span>
+          <span class="text-xs text-muted-foreground">{{ formatBytes(m.file_size, t('whatsapp.decimal')) }}</span>
+        </span>
+        <IconDownload class="size-4 shrink-0" />
+      </button>
+
+      <a
+        v-if="location" :href="`https://www.google.com/maps/search/?api=1&query=${location.latitude},${location.longitude}`"
+        target="_blank" rel="noopener noreferrer" class="flex items-start gap-2 underline" @click.stop
+      >
+        <IconMapPin class="mt-0.5 size-4 shrink-0" />
+        <span>{{ location.name || t('whatsapp.types.location') }}<span v-if="location.address" class="block text-xs text-muted-foreground">{{ location.address }}</span></span>
+      </a>
+
+      <div v-for="(c, i) in contacts" :key="i" class="flex items-start gap-2">
+        <IconUser class="mt-0.5 size-4 shrink-0" />
+        <div>
+          <p class="font-medium">{{ c.name }}</p>
+          <a v-for="p in c.phones" :key="p" :href="`tel:${p.replace(/[^\d+]/g, '')}`" class="block underline" @click.stop>{{ p }}</a>
+        </div>
+      </div>
+
+      <p v-if="m.type === 'unsupported'" class="italic text-muted-foreground">{{ t('whatsapp.unsupported') }}</p>
+
+      <p v-if="m.body && !location && !contacts.length" class="whitespace-pre-wrap [overflow-wrap:anywhere]" :class="m.type !== 'text' && 'mt-1.5'">
+        <template v-for="(part, i) in text" :key="i"><a
+          v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer nofollow" class="text-blue-600 underline dark:text-blue-400" @click.stop
+        >{{ part.text }}</a><template v-else>{{ part.text }}</template></template>
+      </p>
+
+      <p class="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+        {{ new Date(m.wa_timestamp).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) }}
+        <span v-if="state !== 'none'" :title="t(`whatsapp.state.${state}`)">
+          <IconClock v-if="state === 'waiting'" class="size-3.5" />
+          <IconCheck v-else-if="state === 'sent'" class="size-3.5" />
+          <IconChecks v-else-if="state === 'delivered'" class="size-3.5" />
+          <IconChecks v-else-if="state === 'read'" class="size-3.5 text-sky-500" />
+          <IconHelpCircle v-else-if="state === 'unknown'" class="size-3.5 text-amber-600" />
+          <IconAlertCircle v-else class="size-3.5 text-destructive" />
+          <span class="sr-only">{{ t(`whatsapp.state.${state}`) }}</span>
+        </span>
+      </p>
+
+      <span v-if="m.reaction_in || m.reaction_out" class="absolute -bottom-3 rounded-full border bg-background px-1.5 text-sm shadow-sm" :class="own ? 'left-2' : 'right-2'">
+        {{ m.reaction_in }}{{ m.reaction_out }}
+      </span>
+    </div>
+
+    <div v-if="m.reaction_in || m.reaction_out" class="h-3" />
+
+    <div v-if="state === 'failed' || state === 'unknown'" class="mt-1 flex max-w-[85%] flex-wrap items-center justify-end gap-x-3 text-xs" role="alert">
+      <span :class="state === 'failed' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'" :title="errorDetail">
+        {{ state === 'failed' ? errorText : t('whatsapp.unknown') }}
+      </span>
+      <button v-if="mayRetry" type="button" class="py-1 font-medium underline" @click="emit('retry')">{{ t('whatsapp.sendAgain') }}</button>
+      <button v-if="m.local === 'stuck'" type="button" class="py-1 underline" @click="emit('discard')">{{ t('common.delete') }}</button>
+    </div>
+
+    <div v-if="selected && !m.local" class="mt-1 flex flex-wrap items-center gap-1 rounded-full border bg-popover px-2 py-1 shadow-md">
+      <template v-if="windowOpen && m.wamid">
+        <button
+          v-for="e in EMOJIS" :key="e" type="button" class="flex size-9 items-center justify-center rounded-full text-lg hover:bg-muted"
+          :class="m.reaction_out === e && 'bg-muted ring-1 ring-ring'" :aria-label="t('whatsapp.react', { emoji: e })"
+          @click="emit('react', m.reaction_out === e ? '' : e)"
+        >{{ e }}</button>
+        <button type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.reply')" @click="emit('reply')">
+          <IconArrowBackUp class="size-5" />
+        </button>
+      </template>
+      <button v-if="canCopy" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.copy')" @click="copy(); emit('select')">
+        <IconCopy class="size-5" />
+      </button>
+      <button v-if="m.media_path" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.download')" @click="download">
+        <IconDownload class="size-5" />
+      </button>
+    </div>
+  </div>
+</template>

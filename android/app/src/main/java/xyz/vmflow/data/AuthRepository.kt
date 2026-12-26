@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import xyz.vmflow.models.Organization
 import xyz.vmflow.models.OrganizationResponse
+import xyz.vmflow.push.PushRepository
 
 sealed class AuthState {
     data object Loading : AuthState()
@@ -73,10 +74,12 @@ object AuthRepository {
     }
 
     suspend fun signOut() {
+        PushRepository.unregister()
         try {
             auth.signOut()
         } catch (_: Exception) {
-            // Ignore sign-out errors
+            // Offline: at least this phone must forget the session.
+            runCatching { auth.clearSession() }
         }
     }
 

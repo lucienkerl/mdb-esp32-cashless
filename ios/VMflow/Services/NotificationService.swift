@@ -73,6 +73,7 @@ final class NotificationService: ObservableObject {
     /// Deep-link targets we currently know how to route to from a push tap.
     enum DeepLink: Equatable {
         case inbox
+        case conversation(String)
     }
 
     /// Matrix columns, in order (matches web UI).
@@ -111,6 +112,12 @@ final class NotificationService: ObservableObject {
             icon: "tray.full.fill"
         ),
         NotificationType(
+            key: "whatsapp",
+            label: String(localized: "WhatsApp Messages"),
+            description: String(localized: "Get notified when a customer writes on WhatsApp"),
+            icon: "message.fill"
+        ),
+        NotificationType(
             key: "new_deals",
             label: String(localized: "New Deals"),
             description: String(localized: "Once a day, when new retailer offers match your products"),
@@ -121,6 +128,12 @@ final class NotificationService: ObservableObject {
     private var client: SupabaseClient { SupabaseService.shared.client }
     /// Key for persisting the last registered token to detect changes.
     private let tokenKey = "apns-device-token"
+    /// Server and user that token was registered for. Someone else signing in
+    /// on this device must take it over, or pushes keep going to the wrong company.
+    private let registeredForKey = "apns-device-token-owner"
+    private var currentOwner: String? {
+        client.auth.currentUser.map { "\(SupabaseService.shared.supabaseURL.absoluteString)|\($0.id.uuidString)" }
+    }
 
     private init() {}
 
@@ -156,8 +169,8 @@ final class NotificationService: ObservableObject {
         let previousToken = UserDefaults.standard.string(forKey: tokenKey)
         self.deviceToken = token
 
-        // Only re-register if token changed or never registered
-        if token != previousToken {
+        // Only re-register if token or user changed, or never registered
+        if token != previousToken || UserDefaults.standard.string(forKey: registeredForKey) != currentOwner {
             Task { await registerWithBackend(token: token) }
         }
     }
@@ -173,6 +186,7 @@ final class NotificationService: ObservableObject {
 
     /// Register this device's APNs token with the backend.
     private func registerWithBackend(token: String) async {
+        guard let owner = currentOwner else { return }
         isRegistering = true
         defer { isRegistering = false }
 
@@ -193,6 +207,7 @@ final class NotificationService: ObservableObject {
             )
 
             UserDefaults.standard.set(token, forKey: tokenKey)
+            UserDefaults.standard.set(owner, forKey: registeredForKey)
             print("[Push] Registered device token with backend")
         } catch {
             print("[Push] Backend registration failed: \(error)")
@@ -324,9 +339,13 @@ final class NotificationService: ObservableObject {
     /// Handle taps on received notifications. Routes to the right tab via
     /// `pendingDeepLink` which `MainTabView` observes.
     func handleNotificationTap(type: String, userInfo: [AnyHashable: Any]) {
-        print("[Push] Handle tap: type=\(type), data=\(userInfo)")
+        // Never log userInfo: it holds what the customer wrote.
+        print("[Push] Handle tap: type=\(type)")
         if type == "inbox" {
+            UserDefaults.standard.set(InboxView.Segment.tickets.rawValue, forKey: InboxView.segmentKey)
             pendingDeepLink = .inbox
+        } else if type == "whatsapp" {
+            pendingDeepLink = (userInfo["conversation_id"] as? String).map { .conversation($0.lowercased()) } ?? .inbox
         }
     }
 
@@ -337,7 +356,8 @@ final class NotificationService: ObservableObject {
     /// dismissed, and after pushes are received in foreground.
     ///
     /// Reads `machine_feedback` AND `product_wishes` and sums entries with
-    /// status='new'. Failures are silent — the badge keeps its previous
+    /// status='new', plus the WhatsApp chats with unread messages (same count
+    /// as the server's `getOpenInboxCount`). Failures are silent — the badge keeps its previous
     /// value rather than dropping to 0 spuriously.
     func refreshBadge() async {
         do {
@@ -346,7 +366,9 @@ final class NotificationService: ObservableObject {
             async let feedbackCount: Int = countOpen(table: "machine_feedback")
             async let wishCount: Int = countOpen(table: "product_wishes")
 
-            let total = try await (feedbackCount + wishCount)
+            async let chatCount: Int = countUnreadChats()
+
+            let total = try await (feedbackCount + wishCount + chatCount)
             openInboxCount = total
             await applyBadgeToAppIcon(total)
         } catch is CancellationError {
@@ -363,6 +385,22 @@ final class NotificationService: ObservableObject {
             .eq("status", value: "new")
             .execute()
         return response.count ?? 0
+    }
+
+    /// 0 on servers without WhatsApp. Not a HEAD request: that answers a
+    /// missing table without saying so.
+    private func countUnreadChats() async throws -> Int {
+        do {
+            return try await client
+                .from("whatsapp_conversations")
+                .select("id", count: .exact)
+                .gt("unread_count", value: 0)
+                .limit(1)
+                .execute()
+                .count ?? 0
+        } catch let error as PostgrestError where ["42P01", "PGRST205"].contains(error.code) {
+            return 0
+        }
     }
 
     /// Set the iOS home-screen icon badge. Uses the iOS 17+ API when
@@ -391,9 +429,27 @@ final class NotificationService: ObservableObject {
         await refreshBadge()
     }
 
-    /// Call on logout to clean up.
+    /// Call on logout to clean up, while the session is still valid.
     func cleanupOnLogout() async {
-        await unregisterDevice()
+        // Works without a network too: even if the server cannot be told, this
+        // device shows no more pushes until someone signs in again.
+        UIApplication.shared.unregisterForRemoteNotifications()
+        let unregister = Task { await unregisterDevice() }
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(8))
+            unregister.cancel()
+        }
+        await unregister.value
+        timeout.cancel()
+        await clearAccountState()
+    }
+
+    /// The part that needs no session, for a login that ended by itself.
+    func clearAccountState() async {
+        UserDefaults.standard.removeObject(forKey: tokenKey)
+        UserDefaults.standard.removeObject(forKey: registeredForKey)
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        pendingDeepLink = nil
         settings = []
         openInboxCount = 0
         await applyBadgeToAppIcon(0)

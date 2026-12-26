@@ -15,6 +15,8 @@ interface NavItem {
   title: string
   url: string
   icon?: Component
+  /** Unread count; hidden at 0. */
+  badge?: number
 }
 
 export interface NavGroup {
@@ -45,6 +47,7 @@ function handleNavClick() {
             <NuxtLink :to="item.url" @click="handleNavClick">
               <component :is="item.icon" v-if="item.icon" />
               <span>{{ item.title }}</span>
+              <span v-if="item.badge" class="ml-auto rounded-full bg-emerald-600 px-1.5 text-xs font-medium tabular-nums text-white">{{ item.badge }}</span>
             </NuxtLink>
           </SidebarMenuButton>
         </SidebarMenuItem>

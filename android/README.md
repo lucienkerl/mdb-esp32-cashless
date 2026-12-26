@@ -10,6 +10,8 @@ Native Android companion app for vending machine operators. Built with Kotlin + 
 - **Refill Wizard** — Multi-step guided refill tour (pack, refill per machine, summary) optimized for one-handed field use; planned slot re-assignments show as change notes the refiller accepts and confirms at the machine
 - **Products** — Catalogue tab: search, create and edit products (name, price, category, barcodes, discontinued) with a photo taken right there with the camera or picked from the gallery. A barcode the warehouse intake does not know can be turned into a new product on the spot, pre-filled with the barcode and a name from Open Food Facts
 - **Deals** — Retailer offers matching your products (from the dashboard banner or the top-bar tag icon): grouped by validity so offers that only start later are clearly marked ("valid from Mon, 28.09."), plus pin/archive, NEW markers and a purchase-price (EK) comparison
+- **Customer inbox** — Reports and product wishes from the machines' QR pages, and WhatsApp chats where the company has connected a number: text, photos, videos, voice messages, documents, reactions. Shows which colleague has a chat open or is typing, and holds a reply back when someone else answered in the meantime
+- **Push notifications** — Per event and channel (push, email), a tap opens the right screen. Needs Firebase values at build time, see below
 
 ## Setup
 
@@ -36,6 +38,21 @@ Supabase URL and anon key are injected via `BuildConfig` fields defined in `app/
 ```bash
 ./gradlew assembleRelease -PSUPABASE_URL=https://your-instance.supabase.co -PSUPABASE_ANON_KEY=your-key
 ```
+
+### Push notifications (optional)
+
+Push needs the values of a Firebase Android app with the package name
+`de.kerlhandel.app`, as Gradle properties or environment variables. There is no
+`google-services.json`. Without them the app builds and runs, just without push.
+
+| Name | Where (Firebase console, project settings) |
+|------|------|
+| `FIREBASE_PROJECT_ID` | Project ID |
+| `FIREBASE_APPLICATION_ID` | App ID (`1:…:android:…`) |
+| `FIREBASE_API_KEY` | Web API key |
+| `FIREBASE_SENDER_ID` | Project number |
+
+The server must send through the same Firebase project.
 
 ## Releasing to Google Play
 
@@ -84,7 +101,16 @@ app/src/main/java/xyz/vmflow/
     ProductRepository.kt     — Product CRUD, barcodes, image upload
     ProductEditLogic.kt      — Product sheet helpers (price, barcode format, photo size)
     PurchaseOrderRepository.kt — Order list, purchase orders, expected deliveries
+    WhatsAppRepository.kt    — Chats: queries, realtime, sending, media
+    WhatsAppLogic.kt         — Chat rules shared with web and iOS (24 h window, status, newer reply)
+    WhatsAppSender.kt        — Queue of outgoing messages
+    ChatStore.kt             — Drafts and unsent messages on the device (never backed up)
+    WhatsAppPresence.kt      — Who has a chat open or is typing
+    AccountGuard.kt          — Wipes chat data on sign-out and on a server or account change
+    InboxRepository.kt       — Reports and product wishes
+    NotificationSettings.kt  — Event × channel matrix
     OrderSuggestion.kt       — Order suggestion (port of the web's orderSuggestion.ts)
+  push/                      — FCM setup, channels, what a tap opens
   ui/
     auth/                    — Login, Register screens
     dashboard/               — Dashboard, KPI cards
@@ -92,6 +118,8 @@ app/src/main/java/xyz/vmflow/
     trays/                   — Tray list, edit dialog, rows
     refill/                  — Wizard: packing, refill, summary, change notes
     products/                — Product list, edit sheet, camera / gallery photo
+    inbox/                   — Reports, WhatsApp chat list and chat
+    settings/                — Notification settings
     components/              — Reusable: StatusChip, StockBar, ProductImage
     theme/                   — Material 3 colors, typography, theme
 ```
@@ -112,5 +140,7 @@ app/src/main/java/xyz/vmflow/
 | Supabase Kotlin SDK | Backend communication |
 | Ktor | HTTP engine |
 | Coil | Image loading |
+| Firebase Messaging | Push notifications |
+| Media3 | Voice messages and videos |
 | kotlinx-serialization | JSON parsing |
 | kotlinx-datetime | Date/time handling |

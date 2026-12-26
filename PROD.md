@@ -158,6 +158,7 @@ server {
 
     location / {
         proxy_pass http://127.0.0.1:8000;
+        client_max_body_size 100m;   # WhatsApp files and firmware uploads; nginx' default is 1 MB
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -191,6 +192,13 @@ server {
 sudo certbot --nginx -d supabase.yourdomain.com -d app.yourdomain.com
 sudo systemctl restart nginx
 ```
+
+### WhatsApp (optional)
+
+- Meta only delivers to a public HTTPS address with a valid certificate: `https://supabase.yourdomain.com/functions/v1/whatsapp-webhook` must be reachable without VPN or IP filter.
+- Each company connects its own number in the app under **Settings → WhatsApp**; there is nothing per company in `.env`.
+- Server-wide switches in `.env`: `WHATSAPP_ENABLED`, `WHATSAPP_WORKER_CONCURRENCY`, `WHATSAPP_JOBS_PER_COMPANY`, `WHATSAPP_MAX_STORAGE_MB_PER_COMPANY`.
+- Chats and files live on this server. Include the storage volume in your backups and plan disk space for videos.
 
 ---
 
@@ -392,6 +400,14 @@ Use the dedicated update script:
 cd Docker
 bash update.sh
 ```
+
+To try a branch on a **test server**, name it. The server stays on that branch, so later a plain `bash update.sh` updates it; `--branch main` goes back:
+
+```bash
+bash update.sh --branch feat/my-feature
+```
+
+On a branch the web app is built on the server (the published image only exists for `main`), which takes a few minutes and about 4 GB of free memory. Migrations of a branch stay in the database after switching back, so don't do this on a production server, and make a backup first.
 
 The script handles the full update process:
 

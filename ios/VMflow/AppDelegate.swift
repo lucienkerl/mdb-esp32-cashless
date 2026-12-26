@@ -44,7 +44,17 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .badge]
+        let userInfo = notification.request.content.userInfo
+        if userInfo["type"] as? String == "whatsapp" {
+            let conversationId = (userInfo["conversation_id"] as? String)?.lowercased()
+            let isOpen = await MainActor.run {
+                // Also catches the message up should realtime be down.
+                Task { await WhatsAppService.shared.catchUp() }
+                return conversationId != nil && WhatsAppService.shared.visibleConversationId == conversationId
+            }
+            if isOpen { return [] }
+        }
+        return [.banner, .sound, .badge]
     }
 
     // MARK: - Notification Tap Handling

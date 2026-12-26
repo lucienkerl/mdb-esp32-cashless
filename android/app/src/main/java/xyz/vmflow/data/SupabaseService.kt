@@ -1,6 +1,7 @@
 package xyz.vmflow.data
 
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.functions.Functions
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import xyz.vmflow.models.ServerEntry
+import kotlin.time.Duration.Companion.minutes
 
 object SupabaseService {
 
@@ -25,8 +27,14 @@ object SupabaseService {
         ) {
             install(Auth)
             install(Postgrest)
-            install(Realtime)
-            install(Storage)
+            install(Realtime) {
+                @OptIn(SupabaseInternal::class)
+                websocketFactory = OkHttpRealtimeSocketFactory()
+            }
+            install(Storage) {
+                // A 100 MB video over a weak mobile connection.
+                transferTimeout = 20.minutes
+            }
             install(Functions)
         }
 

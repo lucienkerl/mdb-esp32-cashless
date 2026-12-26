@@ -14,13 +14,20 @@ cd "$SCRIPT_DIR"
 SKIP_FRONTEND=false
 REBUILD_ALL=false
 PULL_ALL=false
-for arg in "$@"; do
-    case "$arg" in
+BRANCH=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --branch)
+            [ -n "${2:-}" ] || { echo "--branch needs a branch name" >&2; exit 1; }
+            BRANCH="$2"; shift ;;
+        --branch=*)      BRANCH="${1#--branch=}" ;;
         --no-frontend)   SKIP_FRONTEND=true ;;
         --rebuild-all)   REBUILD_ALL=true ;;
         --pull-all)      PULL_ALL=true ;;
         -h|--help)
             echo "Usage: bash update.sh [OPTIONS]"
+            echo "  --branch NAME    Switch to this branch first and stay on it (test servers)."
+            echo "                   Back to the released version: --branch main"
             echo "  --no-frontend    Skip frontend rebuild"
             echo "  --rebuild-all    Force rebuild & restart all services (incl. broker)"
             echo "  --pull-all       Pull latest images for every service from registry"
@@ -28,7 +35,10 @@ for arg in "$@"; do
             echo "                   locally so it's skipped). Use after bumping image"
             echo "                   tags in docker-compose.yml, or to refresh same-tag images."
             exit 0 ;;
+        *)
+            echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
     esac
+    shift
 done
 
 # ── Colors ────────────────────────────────────────────────────────────────────
@@ -80,8 +90,27 @@ step "1/4 — Pulling Latest Code"
 cd "$SCRIPT_DIR/.."
 
 BEFORE=$(git rev-parse HEAD)
-git pull --ff-only
+if [ -n "$BRANCH" ]; then
+    git fetch origin "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}" \
+        || error "Branch '${BRANCH}' not found on origin."
+    if git show-ref --verify --quiet "refs/heads/${BRANCH}"; then
+        git switch "$BRANCH"
+    else
+        git switch --no-track -c "$BRANCH" "refs/remotes/origin/${BRANCH}"
+    fi
+fi
+CURRENT_BRANCH=$(git symbolic-ref --quiet --short HEAD || true)
+if [ -n "$CURRENT_BRANCH" ] && ! git rev-parse --verify --quiet '@{upstream}' >/dev/null; then
+    git pull --ff-only origin "$CURRENT_BRANCH"
+else
+    git pull --ff-only
+fi
 AFTER=$(git rev-parse HEAD)
+
+if [ "$CURRENT_BRANCH" != "main" ]; then
+    warn "This server runs '${CURRENT_BRANCH:-a detached commit}', not main."
+    info "Database migrations of a branch stay applied when you switch back to main."
+fi
 
 if [ "$BEFORE" = "$AFTER" ]; then
     info "Already up to date (${BEFORE:0:7})"
@@ -614,6 +643,13 @@ step "3/4 — Rebuilding & Restarting Services"
 # ── Frontend ─────────────────────────────────────────────────────────────────
 if [ "$SKIP_FRONTEND" = true ]; then
     info "Frontend update skipped (--no-frontend)"
+elif [ "$CURRENT_BRANCH" != "main" ]; then
+    # The registry image is only built from main: pulling it here would run the
+    # branch's backend with main's web app.
+    info "Building the frontend of this branch locally (takes a few minutes)..."
+    GIT_HASH="$AFTER" BUILD_DATE="$(git -C "$SCRIPT_DIR/.." show -s --format=%cI "$AFTER")" \
+        docker compose build frontend
+    success "Frontend image built from ${CURRENT_BRANCH:-$AFTER}"
 else
     info "Pulling latest frontend image..."
     if docker compose pull frontend 2>/dev/null; then
@@ -650,6 +686,25 @@ if [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFOR
     RESTART_MCP_BRIDGE=true
 fi
 
+# ── WhatsApp media worker ────────────────────────────────────────────────────
+# Mounts the Graph client from the edge functions and reads it at startup, so a
+# change there needs a restart as well.
+# After switching back to a version without the worker, the service is gone; the
+# reconcile below removes its container.
+RESTART_WHATSAPP_WORKER=false
+COMPOSE_SERVICES="$(docker compose config --services)"
+if ! grep -qx whatsapp-worker <<< "$COMPOSE_SERVICES"; then
+    info "No whatsapp-worker in this version"
+elif [ "$REBUILD_ALL" = true ] || { [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/whatsapp-worker/"; }; then
+    info "Rebuilding whatsapp-worker..."
+    docker compose build whatsapp-worker
+    success "whatsapp-worker image built"
+    RESTART_WHATSAPP_WORKER=true
+fi
+if grep -qx whatsapp-worker <<< "$COMPOSE_SERVICES" && [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/supabase/functions/_shared/whatsapp/"; then
+    RESTART_WHATSAPP_WORKER=true
+fi
+
 # ── Pull all images from registry (opt-in) ──────────────────────────────────
 # Off by default because it adds 5-10s of registry round-trips per service
 # and most updates don't touch the Supabase stack. Use `--pull-all` when:
@@ -674,6 +729,10 @@ fi
 
 if [ "$RESTART_MCP_BRIDGE" = true ]; then
     RESTART_SERVICES="$RESTART_SERVICES mcp-bridge"
+fi
+
+if [ "$RESTART_WHATSAPP_WORKER" = true ]; then
+    RESTART_SERVICES="$RESTART_SERVICES whatsapp-worker"
 fi
 
 # Only restart broker if its config changed (or --rebuild-all)

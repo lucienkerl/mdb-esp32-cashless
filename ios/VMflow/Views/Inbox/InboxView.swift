@@ -1,11 +1,55 @@
 import SwiftUI
 
-/// Operator inbox screen — mirrors the web `/inbox` page.
+/// Operator inbox screen — mirrors the web `/inbox` page. Companies that use
+/// WhatsApp switch between their chats and the messages from the machine pages;
+/// everyone else only sees the latter.
+struct InboxView: View {
+    enum Segment: String { case whatsapp, tickets }
+
+    @ObservedObject private var whatsApp = WhatsAppService.shared
+    /// Also set by a tap on a report's notification (`NotificationService`).
+    static let segmentKey = "inbox-segment"
+    @AppStorage(InboxView.segmentKey) private var segment: Segment = .whatsapp
+    @State private var openChat: ChatRef?
+
+    var body: some View {
+        if whatsApp.isAvailable || whatsApp.requestedConversationId != nil || openChat != nil {
+            Group {
+                if segment == .whatsapp {
+                    WhatsAppInboxView(openChat: $openChat)
+                } else {
+                    TicketsView()
+                }
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Picker("Inbox", selection: $segment) {
+                    Text(verbatim: "WhatsApp").tag(Segment.whatsapp)
+                    Text("Reports", comment: "Inbox segment with problem reports, feedback and wishes from the machine pages").tag(Segment.tickets)
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(.bar)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: whatsApp.requestedConversationId, initial: true) { _, id in
+                guard let id else { return }
+                segment = .whatsapp
+                openChat = ChatRef(id: id)
+                whatsApp.requestedConversationId = nil
+            }
+        } else {
+            TicketsView()
+        }
+    }
+}
+
 /// Customer-submitted problem reports, feedback and product wishes,
 /// with mark-reviewed / dismiss / delete actions.
-struct InboxView: View {
+private struct TicketsView: View {
     @StateObject private var viewModel = InboxViewModel()
-    @StateObject private var notificationService = NotificationService.shared
 
     var body: some View {
         Group {
@@ -64,7 +108,7 @@ struct InboxView: View {
     private var filterPills: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                pill(
+                InboxPill(
                     label: "All",
                     count: viewModel.items.count,
                     isSelected: viewModel.kindFilter == nil,
@@ -73,7 +117,7 @@ struct InboxView: View {
                     viewModel.kindFilter = nil
                 }
 
-                pill(
+                InboxPill(
                     label: "Problem",
                     count: viewModel.openCount.problem,
                     isSelected: viewModel.kindFilter == .problem,
@@ -82,7 +126,7 @@ struct InboxView: View {
                     viewModel.kindFilter = .problem
                 }
 
-                pill(
+                InboxPill(
                     label: "Feedback",
                     count: viewModel.openCount.feedback,
                     isSelected: viewModel.kindFilter == .feedback,
@@ -91,7 +135,7 @@ struct InboxView: View {
                     viewModel.kindFilter = .feedback
                 }
 
-                pill(
+                InboxPill(
                     label: "Wish",
                     count: viewModel.openCount.wish,
                     isSelected: viewModel.kindFilter == .wish,
@@ -105,7 +149,37 @@ struct InboxView: View {
         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
     }
 
-    private func pill(label: LocalizedStringKey, count: Int, isSelected: Bool, color: Color, action: @escaping () -> Void) -> some View {
+    // MARK: - Empty state
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "tray")
+                .font(.system(size: 48))
+                .foregroundStyle(.secondary)
+            Text(viewModel.showOnlyOpen
+                 ? String(localized: "No open items", comment: "Empty state title on the Inbox screen when filtered to open items only")
+                 : String(localized: "Inbox is empty", comment: "Empty state title on the Inbox screen when showing all items (not filtered to open only)"))
+                .font(.title3.weight(.semibold))
+            Text("When customers report a problem, leave feedback or submit a product wish from a machine page, it will appear here.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 32)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: - Filter pill
+
+struct InboxPill: View {
+    let label: LocalizedStringKey
+    let count: Int
+    let isSelected: Bool
+    let color: Color
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Text(label)
@@ -127,26 +201,6 @@ struct InboxView: View {
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
-    }
-
-    // MARK: - Empty state
-
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "tray")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
-            Text(viewModel.showOnlyOpen
-                 ? String(localized: "No open items", comment: "Empty state title on the Inbox screen when filtered to open items only")
-                 : String(localized: "Inbox is empty", comment: "Empty state title on the Inbox screen when showing all items (not filtered to open only)"))
-                .font(.title3.weight(.semibold))
-            Text("When customers report a problem, leave feedback or submit a product wish from a machine page, it will appear here.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

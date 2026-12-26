@@ -456,6 +456,8 @@ The captive portal also lets a cellular board switch its uplink to WiFi (and bac
 
 For integrations, VMflow exposes a company-scoped, rate-limited **REST API at `/api/v1`**, authenticated with an API key created on the **API keys** page (`X-API-Key: vmf_…`). The OpenAPI 3.0 spec is served at `GET /api/v1/openapi.yaml`.
 
+Customers can also reach you by **WhatsApp**: each company connects its own number (official Cloud API) and the whole team answers in the inbox, see [docs/integrations/whatsapp.md](docs/integrations/whatsapp.md).
+
 The optional `mcp-bridge` service wraps that spec as an **MCP server** (Streamable HTTP at `/mcp`), so AI agents and MCP clients (Claude Desktop, Cursor, OpenClaw, …) discover every operation as a tool. See [docs/integrations/openclaw-mcp-bridge.md](docs/integrations/openclaw-mcp-bridge.md).
 
 ```bash

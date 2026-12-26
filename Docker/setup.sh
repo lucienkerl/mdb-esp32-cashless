@@ -530,6 +530,16 @@ VAPID_SUBJECT=${VAPID_SUBJECT}
 GITHUB_FIRMWARE_REPO=
 
 ##########
+# WhatsApp inbox: limits for all companies on this server
+# (docs/integrations/whatsapp.md)
+#########
+
+WHATSAPP_ENABLED=true
+WHATSAPP_WORKER_CONCURRENCY=2
+WHATSAPP_JOBS_PER_COMPANY=1
+WHATSAPP_MAX_STORAGE_MB_PER_COMPANY=0
+
+##########
 # Frontend Environment Indicator
 # Empty / "prod" / "production" → no banner. Otherwise → banner with this name.
 # Color: red, amber, orange, purple, blue (default: amber)

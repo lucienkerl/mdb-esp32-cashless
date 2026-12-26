@@ -21,7 +21,7 @@ interface NotifyParams {
 
 /**
  * Count all currently-open inbox tickets across BOTH source tables for a
- * company. Used as the iOS app icon badge value. Failures fall back to
+ * company, plus the WhatsApp chats with unread messages. Used as the iOS app icon badge value. Failures fall back to
  * `undefined` (badge stays unchanged) so a transient query error never
  * blocks the push from going out.
  */
@@ -30,7 +30,7 @@ export async function getOpenInboxCount(
   companyId: string,
 ): Promise<number | undefined> {
   try {
-    const [fbRes, wishRes] = await Promise.all([
+    const [fbRes, wishRes, chatRes] = await Promise.all([
       adminClient
         .from('machine_feedback')
         .select('id', { count: 'exact', head: true })
@@ -41,10 +41,15 @@ export async function getOpenInboxCount(
         .select('id', { count: 'exact', head: true })
         .eq('company_id', companyId)
         .eq('status', 'new'),
+      adminClient
+        .from('whatsapp_conversations')
+        .select('id', { count: 'exact', head: true })
+        .eq('company_id', companyId)
+        .gt('unread_count', 0),
     ])
     const fbCount = fbRes.count ?? 0
     const wishCount = wishRes.count ?? 0
-    return fbCount + wishCount
+    return fbCount + wishCount + (chatRes.count ?? 0)
   } catch (err) {
     console.warn('[inbox-notify] open-count query failed:', err)
     return undefined

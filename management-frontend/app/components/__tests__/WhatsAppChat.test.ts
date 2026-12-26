@@ -1,0 +1,250 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import de from '@/../i18n/locales/de.json'
+import type { WhatsAppMessage } from '@/lib/whatsapp'
+
+function lookup(key: string): unknown {
+  let node: any = de
+  for (const part of key.split('.')) node = node?.[part]
+  return node
+}
+const t = (key: string, p?: Record<string, unknown>) => {
+  const s = lookup(key)
+  return typeof s === 'string' ? s.replace(/\{(\w+)\}/g, (_, k) => String(p?.[k] ?? `{${k}}`)) : key
+}
+Object.entries({ ref, computed, watch, reactive, onMounted, onUnmounted, nextTick }).forEach(([k, v]) => vi.stubGlobal(k, v))
+vi.stubGlobal('useI18n', () => ({ t, te: (k: string) => typeof lookup(k) === 'string', locale: ref('de') }))
+vi.stubGlobal('useSupabaseUser', () => ref({ sub: 'me' }))
+vi.stubGlobal('useOrganization', () => ({ organization: ref({ id: 'co' }) }))
+vi.stubGlobal('useAppResume', () => ({ onResume: () => {} }))
+
+let rows: Partial<WhatsAppMessage>[] = []
+let sends: any[] = []
+let answer: (body: any) => any = () => ({ data: { ok: true }, error: null })
+let uploads: string[] = []
+let uploadError: any = null
+let presence: any[] = []
+const query = () => {
+  const q: any = { then: (r: any) => Promise.resolve({ data: rows, error: null }).then(r) }
+  for (const k of ['select', 'eq', 'order', 'limit', 'lte', 'in']) q[k] = () => q
+  return q
+}
+const channel: any = { on: () => channel, subscribe: () => channel }
+vi.stubGlobal('useSupabaseClient', () => ({
+  from: query,
+  channel: () => channel,
+  removeChannel: () => {},
+  functions: { invoke: (_: string, o: any) => { sends.push(o.body); return Promise.resolve(answer(o.body)) } },
+  storage: { from: () => ({
+    upload: (p: string) => { uploads.push(p); return Promise.resolve({ error: uploadError }) },
+    createSignedUrl: () => Promise.resolve({ data: { signedUrl: 'https://files/x' }, error: null }),
+  }) },
+}))
+URL.createObjectURL = () => 'blob:x'
+URL.revokeObjectURL = () => {}
+
+const { useWhatsAppChat, clearWhatsAppMemory, randomUuid } = await import('@/composables/useWhatsAppChat')
+vi.stubGlobal('useWhatsAppChat', useWhatsAppChat)
+const ChatView = (await import('../inbox/ChatView.vue')).default
+
+const iso = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+const message = (id: string, o: Partial<WhatsAppMessage> = {}): WhatsAppMessage => ({
+  id, conversation_id: 'c', wamid: `w-${id}`, client_id: null, direction: 'in', type: 'text', body: id, reply_to_wamid: null,
+  reaction_in: null, reaction_out: null, media_path: null, playback_path: null, thumb_path: null, mime_type: null, file_name: null,
+  file_size: null, duration_ms: null, media_status: null, status: null, error_code: null, error_text: null, sent_by: null,
+  wa_timestamp: iso(5), created_at: iso(5), payload: null, ...o,
+})
+function open(lastInbound = iso(5), channelEnabled = true) {
+  return mount(ChatView, {
+    attachTo: document.body,
+    props: {
+      machines: [], channelEnabled, presence, presenceNow: 1000,
+      conversation: {
+        id: 'c', channel_id: 'ch', wa_user_id: null, wa_id: '49170', username: null, profile_name: 'Maria', custom_name: null, machine_id: null,
+        status: 'open', unread_count: 0, last_message_at: lastInbound, last_message_preview: null, last_message_type: 'text', last_message_direction: 'in', last_inbound_at: lastInbound,
+      },
+    },
+  })
+}
+const saved = (body: any, o: Partial<WhatsAppMessage> = {}) =>
+  ({ data: { message: message('srv', { direction: 'out', status: 'sent', client_id: body.client_id, body: body.text, wa_timestamp: iso(0), ...o }) }, error: null })
+const offline = { data: null, error: { name: 'FunctionsFetchError' } }
+async function type(w: ReturnType<typeof open>, text: string) {
+  await w.find('textarea').setValue(text)
+  await w.find('[aria-label="Senden"]').trigger('click')
+}
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  sessionStorage.clear()
+  clearWhatsAppMemory()
+  rows = [message('hallo')]
+  sends = []
+  uploads = []
+  presence = []
+  uploadError = null
+  answer = () => ({ data: { ok: true }, error: null })
+  document.hasFocus = () => true
+})
+
+describe('WhatsApp chat', () => {
+  it('shows customer text as text, never as HTML', async () => {
+    rows = [message('x', { body: '<img src=x onerror=alert(1)> https://a.de' })]
+    const w = open()
+    await flushPromises()
+    expect(w.text()).toContain('<img src=x onerror=alert(1)>')
+    expect(w.find('img').exists()).toBe(false)
+    expect(w.find('a[target=_blank]').attributes('href')).toBe('https://a.de')
+  })
+
+  it('marks as read only while someone is looking', async () => {
+    document.hasFocus = () => false
+    const w = open()
+    await flushPromises()
+    expect(sends).toEqual([])
+    document.hasFocus = () => true
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(sends).toEqual([{ action: 'read', conversation_id: 'c', up_to_message_id: 'hallo' }])
+    w.unmount()
+  })
+
+  it('repeats a lost send with the same client_id and shows it once', async () => {
+    vi.useFakeTimers()
+    const w = open()
+    await vi.advanceTimersByTimeAsync(1)
+    let lost = true
+    answer = b => (b.action !== 'text' ? { data: {}, error: null } : lost ? offline : saved(b))
+    await type(w, 'Moin')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(w.text()).toContain('Moin')
+    lost = false
+    await vi.advanceTimersByTimeAsync(2_100)
+    const ids = sends.filter(s => s.action === 'text').map(s => s.client_id)
+    expect(ids).toHaveLength(2)
+    expect(ids[0]).toBe(ids[1])
+    expect(w.text().match(/Moin/g)).toHaveLength(1)
+    vi.useRealTimers()
+  })
+
+  it('a refused message stays visible and can be thrown away', async () => {
+    const w = open()
+    await flushPromises()
+    answer = b => (b.action === 'text' ? { data: null, error: { name: 'FunctionsHttpError', context: new Response('{"error":"window_closed"}', { status: 409 }) } } : { data: {}, error: null })
+    await type(w, 'zu spät')
+    await flushPromises()
+    expect(w.text()).toContain('Die 24 Stunden zum Antworten sind vorbei.')
+    await w.findAll('button').find(b => b.text() === 'Löschen')!.trigger('click')
+    expect(w.text()).not.toContain('zu spät')
+  })
+
+  it('asks before repeating a message that may have arrived', async () => {
+    rows = [message('hallo'), message('u', { direction: 'out', status: 'unknown' })]
+    const w = open()
+    await flushPromises()
+    window.confirm = () => false
+    const button = () => w.findAll('button').find(b => b.text() === 'Erneut senden')!
+    await button().trigger('click')
+    expect(sends.some(s => s.action === 'retry')).toBe(false)
+    window.confirm = () => true
+    answer = b => (b.action === 'retry' ? saved(b, { id: 'u' }) : { data: {}, error: null })
+    await button().trigger('click')
+    await flushPromises()
+    expect(sends.at(-1)).toEqual({ action: 'retry', message_id: 'u', seen_message_id: 'u' })
+  })
+
+  it('uploads a file once and treats "already exists" as done', async () => {
+    const w = open()
+    await flushPromises()
+    uploadError = { statusCode: '409', message: 'The resource already exists' }
+    answer = b => (b.action === 'media' ? saved(b, { type: 'document' }) : { data: {}, error: null })
+    const file = new File(['x'], 'Büro Plan.PDF', { type: 'application/pdf' })
+    ;(w.findComponent({ name: 'MessageComposer' }).vm as any).$emit('files', [file], 'bitte')
+    await flushPromises()
+    const media = sends.find(s => s.action === 'media')
+    expect(media).toMatchObject({ type: 'document', file_name: 'Büro Plan.PDF', text: 'bitte', path: `co/outgoing/${media.client_id}/file.pdf` })
+    expect(uploads).toEqual([media.path])
+  })
+
+  it('offers no input when the window is closed or WhatsApp is off', async () => {
+    expect(open(iso(25 * 60)).find('textarea').exists()).toBe(false)
+    expect(open(iso(5), false).find('textarea').exists()).toBe(false)
+    expect(open(iso(21 * 60)).text()).toMatch(/Noch (3 Std\. 0|2 Std\. 59) Min\. Zeit zum Antworten/)
+  })
+
+  it('says who else is here', () => {
+    presence = [{ conversation_id: 'c', user_id: 'ben', name: 'Ben', state: 'typing', at: 900 }]
+    expect(open().text()).toContain('Ben schreibt gerade eine Antwort…')
+    presence = [{ conversation_id: 'c', user_id: 'me', name: 'Ich', state: 'typing', at: 900 }]
+    expect(open().text()).not.toContain('schreibt gerade')
+  })
+
+  describe('a colleague replies while I am writing', () => {
+    const reply = message('bens', { direction: 'out', status: 'sent', sent_by: 'ben', body: 'Ist schon erledigt', wa_timestamp: iso(0) })
+    async function held() {
+      const w = open()
+      await flushPromises()
+      answer = b => (b.action !== 'text' ? { data: {}, error: null } : b.seen_message_id === 'hallo'
+        ? { data: null, error: { name: 'FunctionsHttpError', context: new Response(JSON.stringify({ error: 'newer_reply', message: reply }), { status: 409 }) } }
+        : saved(b))
+      await type(w, 'Kommt morgen')
+      await flushPromises()
+      expect(w.text()).toContain('hat inzwischen geantwortet. Deine Nachricht wurde nicht gesendet.')
+      expect(w.text()).toContain('„Ist schon erledigt“')
+      expect(sends.filter(s => s.action === 'text')).toHaveLength(1)
+      return w
+    }
+    const click = (w: any, label: string) => w.findAll('button').find((b: any) => b.text() === label)!.trigger('click')
+
+    it('send anyway repeats the same message, now knowing the reply', async () => {
+      const w = await held()
+      await click(w, 'Trotzdem senden')
+      await flushPromises()
+      const [first, second] = sends.filter(s => s.action === 'text')
+      expect(second).toEqual({ ...first, seen_message_id: 'bens' })
+      expect(w.text()).not.toContain('hat inzwischen geantwortet')
+    })
+
+    it('do not send gives the text back', async () => {
+      const w = await held()
+      await click(w, 'Nicht senden')
+      await flushPromises()
+      expect((w.find('textarea').element as HTMLTextAreaElement).value).toBe('Kommt morgen')
+      expect(sends.filter(s => s.action === 'text')).toHaveLength(1)
+    })
+  })
+
+  it('asks before a failed message goes out after a colleague\'s reply', async () => {
+    rows = [message('f', { direction: 'out', status: 'failed', body: 'alt', sent_by: 'me' })]
+    const w = open()
+    await flushPromises()
+    answer = b => (b.action !== 'retry' ? { data: {}, error: null } : b.seen_message_id === 'f'
+      ? { data: null, error: { name: 'FunctionsHttpError', context: new Response(JSON.stringify({ error: 'newer_reply', message: message('bens', { direction: 'out', status: 'sent', body: 'Schon gelöst', sent_by: 'ben' }) }), { status: 409 }) } }
+      : saved(b, { id: 'f' }))
+    const again = () => w.findAll('button').find((b: any) => b.text() === 'Erneut senden')!.trigger('click')
+    const ask = vi.fn(() => false)
+    vi.stubGlobal('confirm', ask)
+    await again()
+    await flushPromises()
+    expect(ask).toHaveBeenCalledWith(expect.stringContaining('Schon gelöst'))
+    expect(sends.filter(s => s.action === 'retry')).toHaveLength(1)
+    ask.mockReturnValue(true)
+    await again()
+    await flushPromises()
+    expect(sends.at(-1)).toEqual({ action: 'retry', message_id: 'f', seen_message_id: 'bens' })
+  })
+
+  it('keeps a draft per chat', async () => {
+    const w = open()
+    await w.find('textarea').setValue('halb fertig')
+    w.unmount()
+    const again = open()
+    await flushPromises()
+    expect(again.find('textarea').element.value).toBe('halb fertig')
+  })
+
+  it('makes valid ids without HTTPS', () => {
+    expect(randomUuid()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  })
+})

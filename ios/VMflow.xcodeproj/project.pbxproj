@@ -7,6 +7,18 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		29FE4D1B24554765E9D60BDE /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C5DC4D886D4C43D6AFFA5282 /* InfoPlist.xcstrings */; };
+		41597720EA86C52A8D0DCA44 /* WhatsAppInboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E78F827A20C4ABE9FCF4E7D /* WhatsAppInboxView.swift */; };
+		0A45BEF97737505A147F79A9 /* MessageBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = C336A63AE3AA41FB9A0FEE44 /* MessageBubble.swift */; };
+		03C704A85CAFFBC27A91FF7B /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2919F0A4193D2338BB7DC38C /* ChatView.swift */; };
+		06A42368180030D8A5B8B816 /* ChatMediaViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A666149158ED93D3D6BB7BFD /* ChatMediaViews.swift */; };
+		8F321EE9BFF890B330BBD8D8 /* ChatComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 004EBBB462402C764C809240 /* ChatComposer.swift */; };
+		685AA0E2F4283C614CCE7CE0 /* ChatViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA2432B49D82E73106D14B5E /* ChatViewModel.swift */; };
+		2FB71DDE8F844E6D46557CD7 /* AudioPlaybackService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D51AF5567DCC35E8CAE3237 /* AudioPlaybackService.swift */; };
+		B74B875851EE58628FEC19CF /* VoiceRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F506D1FD8199C3DB327EC375 /* VoiceRecorder.swift */; };
+		3FFF346BEA49FBCA17077CD8 /* WhatsAppService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877A6101149A4ECA20E150EF /* WhatsAppService.swift */; };
+		858C7A230D3F0A6E87E5A201 /* WhatsAppMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD5D4779F18585D38F3DD010 /* WhatsAppMedia.swift */; };
+		36085330D7835FB4DD143D1E /* WhatsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B76D3DD4D86912FC6E4C944 /* WhatsApp.swift */; };
 		3D346C2D0E4B5B071E1AEA64 /* MachineSettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFF5B6DAF8EA162A08025563 /* MachineSettingsSheet.swift */; };
 		7603082FDCB0EBC1482CD1F4 /* MachineAnalysisView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 823CE96E263285018039EBC2 /* MachineAnalysisView.swift */; };
 		884C52440308E59ED3C36F67 /* DeviceHealthSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AEE50E7876B73C9B063D034 /* DeviceHealthSheet.swift */; };
@@ -172,6 +184,18 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		C5DC4D886D4C43D6AFFA5282 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		2E78F827A20C4ABE9FCF4E7D /* WhatsAppInboxView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppInboxView.swift; sourceTree = "<group>"; };
+		C336A63AE3AA41FB9A0FEE44 /* MessageBubble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBubble.swift; sourceTree = "<group>"; };
+		2919F0A4193D2338BB7DC38C /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		A666149158ED93D3D6BB7BFD /* ChatMediaViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatMediaViews.swift; sourceTree = "<group>"; };
+		004EBBB462402C764C809240 /* ChatComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatComposer.swift; sourceTree = "<group>"; };
+		BA2432B49D82E73106D14B5E /* ChatViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViewModel.swift; sourceTree = "<group>"; };
+		1D51AF5567DCC35E8CAE3237 /* AudioPlaybackService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlaybackService.swift; sourceTree = "<group>"; };
+		F506D1FD8199C3DB327EC375 /* VoiceRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceRecorder.swift; sourceTree = "<group>"; };
+		877A6101149A4ECA20E150EF /* WhatsAppService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppService.swift; sourceTree = "<group>"; };
+		FD5D4779F18585D38F3DD010 /* WhatsAppMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsAppMedia.swift; sourceTree = "<group>"; };
+		2B76D3DD4D86912FC6E4C944 /* WhatsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsApp.swift; sourceTree = "<group>"; };
 		CFF5B6DAF8EA162A08025563 /* MachineSettingsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineSettingsSheet.swift; sourceTree = "<group>"; };
 		823CE96E263285018039EBC2 /* MachineAnalysisView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MachineAnalysisView.swift; sourceTree = "<group>"; };
 		1AEE50E7876B73C9B063D034 /* DeviceHealthSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceHealthSheet.swift; sourceTree = "<group>"; };
@@ -332,6 +356,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		8A854F72EDF23E03A439217B /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				004EBBB462402C764C809240 /* ChatComposer.swift */,
+				A666149158ED93D3D6BB7BFD /* ChatMediaViews.swift */,
+				2919F0A4193D2338BB7DC38C /* ChatView.swift */,
+				C336A63AE3AA41FB9A0FEE44 /* MessageBubble.swift */,
+				2E78F827A20C4ABE9FCF4E7D /* WhatsAppInboxView.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
 		0027C46851E4D2A841666B4B /* Models */ = {
 			isa = PBXGroup;
 			children = (
@@ -353,6 +389,7 @@
 				B1E237A140065E681A8090BC /* DeviceNetwork.swift */,
 				4E7EC46F36DD12575C056A1A /* VendingMachine.swift */,
 				A6908142D65605FE1D58C1AE /* Warehouse.swift */,
+				2B76D3DD4D86912FC6E4C944 /* WhatsApp.swift */,
 				5DABAE196CC8FD03F2016AC3 /* PurchaseOrder.swift */,
 				EC07619E771554AF67607553 /* OrderSuggestion.swift */,
 				FDAD3C8C007944B5FDC1D17E /* Supplier.swift */,
@@ -366,6 +403,7 @@
 			isa = PBXGroup;
 			children = (
 				F42986C118001765E3A6920B /* InboxView.swift */,
+				8A854F72EDF23E03A439217B /* Chat */,
 			);
 			path = Inbox;
 			sourceTree = "<group>";
@@ -554,6 +592,7 @@
 				62248C1A9F86FE03D7248B4B /* AnalyticsViewModel.swift */,
 				3B7C409F8616C35BA6150095 /* MachineAnalysisViewModel.swift */,
 				BBEC3C69228B5189BCD8B513 /* CashBookViewModel.swift */,
+				BA2432B49D82E73106D14B5E /* ChatViewModel.swift */,
 				16E021E42CD9C7C92936F706 /* DashboardViewModel.swift */,
 				045C58B5757C2E8C18819C83 /* DealsViewModel.swift */,
 				85E188D4F38B0B3DB63805E7 /* InboxViewModel.swift */,
@@ -635,7 +674,11 @@
 				5AE7FC95E2E89DD0AC7A6981 /* RealtimeService.swift */,
 				81E4EBBB3677A660B6E57BD2 /* ServerStore.swift */,
 				70E364431AFD63E8DE1238E3 /* SupabaseService.swift */,
+				F506D1FD8199C3DB327EC375 /* VoiceRecorder.swift */,
+				877A6101149A4ECA20E150EF /* WhatsAppService.swift */,
+				FD5D4779F18585D38F3DD010 /* WhatsAppMedia.swift */,
 				34DB4BDC523AC891FA0078D1 /* SlotChangeService.swift */,
+				1D51AF5567DCC35E8CAE3237 /* AudioPlaybackService.swift */,
 				F2AF52E7BF66F911C893E6AA /* PurchaseOrderService.swift */,
 				58DE29ECFD46BCDD98F18DCF /* FixtureURLProtocol.swift */,
 			);
@@ -686,6 +729,7 @@
 				70B6B1A9D2611C8B7EE53EDC /* Assets.xcassets */,
 				CA772EA0093974ACECD47777 /* Info.plist */,
 				1C6D6D60C1508A2B07975E1F /* Localizable.xcstrings */,
+				C5DC4D886D4C43D6AFFA5282 /* InfoPlist.xcstrings */,
 				45AE89831021CC12416B0F89 /* VMflow.entitlements */,
 				A1B2C3D4E5F60718293A4B5C /* VMflow.Release.entitlements */,
 				B2C3D4E5F60718293A4B5C6D /* PrivacyInfo.xcprivacy */,
@@ -816,6 +860,7 @@
 			files = (
 				D26A6A4A55DF5DC1587BAD9A /* Assets.xcassets in Resources */,
 				F65C2BAC5F1F46AB4788DECF /* Localizable.xcstrings in Resources */,
+				29FE4D1B24554765E9D60BDE /* InfoPlist.xcstrings in Resources */,
 				C3D4E5F60718293A4B5C6D7E /* PrivacyInfo.xcprivacy in Resources */,
 				7796889F9147FF3D55C754A6 /* Fixtures in Resources */,
 			);
@@ -916,6 +961,17 @@
 				FEEDFACE00000000DA7A0001 /* View+DataRefreshable.swift in Sources */,
 				DA9D08029AED0D27882468AF /* Inbox.swift in Sources */,
 				A7761D7EC67B223B1E28E056 /* InboxView.swift in Sources */,
+				41597720EA86C52A8D0DCA44 /* WhatsAppInboxView.swift in Sources */,
+				0A45BEF97737505A147F79A9 /* MessageBubble.swift in Sources */,
+				03C704A85CAFFBC27A91FF7B /* ChatView.swift in Sources */,
+				06A42368180030D8A5B8B816 /* ChatMediaViews.swift in Sources */,
+				8F321EE9BFF890B330BBD8D8 /* ChatComposer.swift in Sources */,
+				685AA0E2F4283C614CCE7CE0 /* ChatViewModel.swift in Sources */,
+				2FB71DDE8F844E6D46557CD7 /* AudioPlaybackService.swift in Sources */,
+				B74B875851EE58628FEC19CF /* VoiceRecorder.swift in Sources */,
+				3FFF346BEA49FBCA17077CD8 /* WhatsAppService.swift in Sources */,
+				858C7A230D3F0A6E87E5A201 /* WhatsAppMedia.swift in Sources */,
+				36085330D7835FB4DD143D1E /* WhatsApp.swift in Sources */,
 				2ED6B05952A4F22FECE56431 /* InboxViewModel.swift in Sources */,
 				1D3A89F11C2DB525AA3D3A3B /* KPICard.swift in Sources */,
 				4FFA938E1B8D44AA47597975 /* LocalNetworkPermission.swift in Sources */,

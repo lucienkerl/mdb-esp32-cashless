@@ -23,6 +23,9 @@ struct AdaptiveRootView: View {
         .environmentObject(cashBookVM)
         .task {
             realtime.start()
+            if let companyId = auth.organization?.id {
+                Task { await WhatsAppService.shared.start(companyId: companyId) }
+            }
             await NotificationService.shared.setupAfterLogin()
 
             // Restore persisted selection, then refresh
@@ -35,11 +38,14 @@ struct AdaptiveRootView: View {
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
+                Task { await WhatsAppService.shared.catchUp() }
                 Task {
                     await NotificationService.shared.refreshBadge()
                     await cashBookVM.refresh()
                     selectedBarkasseIDRaw = cashBookVM.selectedCashBookId?.uuidString ?? ""
                 }
+            } else {
+                WhatsAppService.shared.saveNow()
             }
         }
         .onChange(of: cashBookVM.selectedCashBookId) { _, newValue in

@@ -41,6 +41,10 @@ export interface PushPayload {
    * those surfaces don't expose a subtitle field.
    */
   subtitle?: string
+  /** Belongs together on the device, e.g. one chat (iOS thread-id). */
+  group?: string
+  /** A later push with the same tag replaces this one; unset = per event type on the web. */
+  tag?: string
   icon?: string
   image?: string
   data?: Record<string, unknown>
@@ -344,6 +348,7 @@ async function sendApnsNotification(
   if (typeof payload.badge === 'number') {
     aps.badge = payload.badge
   }
+  if (payload.group) aps['thread-id'] = payload.group
   const apnsPayload: Record<string, unknown> = { aps }
 
   // Merge custom data fields at top level (iOS reads them from userInfo)
@@ -466,14 +471,25 @@ async function getFcmAccessToken(sa: FcmServiceAccount): Promise<string> {
   return data.access_token
 }
 
-async function sendFcmNotification(
+/** Android notification channels, created by the app (push/NotificationChannels.kt). */
+export function androidChannelId(type: unknown): string {
+  switch (type) {
+    case 'whatsapp':
+    case 'inbox': return 'messages'
+    case 'low_stock': return 'stock'
+    case 'machine_offline':
+    case 'machine_online': return 'machines'
+    case 'new_deals': return 'deals'
+    default: return 'sales'
+  }
+}
+
+/** The FCM v1 `message`. Pure, unit-tested. */
+export function buildFcmMessage(
   fcmToken: string,
   platform: 'android' | 'ios',
   payload: PushPayload,
-  sa: FcmServiceAccount,
-): Promise<{ ok: boolean; expired: boolean }> {
-  const accessToken = await getFcmAccessToken(sa)
-
+): Record<string, unknown> {
   // FCM has no subtitle field — fold it into body so the content is preserved.
   const mergedBody = payload.subtitle
     ? `${payload.subtitle}\n${payload.body}`
@@ -494,9 +510,11 @@ async function sendFcmNotification(
   // Platform-specific config
   if (platform === 'android') {
     message.android = {
+      // Without it Android holds messages back while the phone sleeps.
+      priority: 'high',
       notification: {
-        click_action: 'FLUTTER_NOTIFICATION_CLICK',
-        ...(payload.icon ? { icon: payload.icon } : {}),
+        channel_id: androidChannelId(payload.data?.type),
+        ...(payload.tag ? { tag: payload.tag } : {}),
       },
     }
   } else {
@@ -513,6 +531,31 @@ async function sendFcmNotification(
     }
   }
 
+  return message
+}
+
+/**
+ * Only an answer about the token itself removes the device. INVALID_ARGUMENT
+ * also covers mistakes in our payload, and those must not sign phones off.
+ */
+export function isFcmTokenGone(status: number, body: unknown): boolean {
+  const error = (body as { error?: { details?: { errorCode?: string; fieldViolations?: { field?: string }[] }[] } })?.error
+  const details = error?.details ?? []
+  if (details.some((d) => d.errorCode === 'UNREGISTERED')) return true
+  return status === 400 &&
+    details.some((d) => d.fieldViolations?.some((v) => v.field === 'message.token'))
+}
+
+async function sendFcmNotification(
+  fcmToken: string,
+  platform: 'android' | 'ios',
+  payload: PushPayload,
+  sa: FcmServiceAccount,
+): Promise<{ ok: boolean; expired: boolean }> {
+  const accessToken = await getFcmAccessToken(sa)
+
+  const message = buildFcmMessage(fcmToken, platform, payload)
+
   const resp = await fetch(
     `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
     {
@@ -527,13 +570,8 @@ async function sendFcmNotification(
 
   if (resp.ok) return { ok: true, expired: false }
 
-  // Token no longer valid (unregistered / app uninstalled)
-  if (resp.status === 404 || resp.status === 400) {
-    const body = await resp.json().catch(() => ({}))
-    const code = body?.error?.details?.[0]?.errorCode ?? body?.error?.code ?? ''
-    if (code === 'UNREGISTERED' || code === 'INVALID_ARGUMENT' || resp.status === 404) {
-      return { ok: false, expired: true }
-    }
+  if (isFcmTokenGone(resp.status, await resp.json().catch(() => null))) {
+    return { ok: false, expired: true }
   }
 
   console.warn(`FCM push failed for token ${fcmToken.slice(0, 8)}...: ${resp.status}`)
@@ -575,7 +613,8 @@ async function sendPushNotification(
       'Content-Length': String(body.length),
       Authorization: `vapid t=${jwt}, k=${vapid.publicKey}`,
       TTL: '86400',
-      Urgency: 'normal',
+      // 'normal' lets a sleeping phone hold the message back.
+      Urgency: payload.group ? 'high' : 'normal',
     },
     body,
   })

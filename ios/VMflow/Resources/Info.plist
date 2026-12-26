@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.260807</string>
+	<string>1.0.261226</string>
 	<key>CFBundleVersion</key>
-	<string>1757</string>
+	<string>2339</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
@@ -36,11 +36,15 @@
 		<string>_http._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>VMflow uses the camera to scan QR codes and product barcodes and to take product photos.</string>
+	<string>VMflow uses the camera to scan QR codes and product barcodes, to take product photos and to send photos and videos to customers.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>VMflow needs local network access to connect to the development server.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>VMflow uses your location to set a machine's position in its settings.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>VMflow uses the microphone to record voice messages and videos you send to customers.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>VMflow saves photos and videos from chats to your library when you choose to.</string>
 	<key>SUPABASE_ANON_KEY</key>
 	<string>$(SUPABASE_ANON_KEY)</string>
 	<key>SUPABASE_HOST</key>
