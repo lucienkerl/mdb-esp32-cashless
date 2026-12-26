@@ -37,7 +37,7 @@ RPCs, for every member:
 
 | Call | Effect |
 |---|---|
-| `whatsapp_update_conversation(p_conversation_id, p_patch)` | jsonb with any of `status` (`open`/`done`), `machine_id` (or null), `custom_name` |
+| `whatsapp_update_conversation(p_conversation_id, p_patch)` | jsonb with any of `status` (`open`/`done`), `machine_id` (or null), `custom_name`, `marked_unread` (bool). A chat put back on unread counts like one with unread messages (`unread_count > 0 OR marked_unread`: filters, badges) until somebody in the team opens it: `whatsapp_member_seen` and `whatsapp_mark_read` clear it. A client that marks the chat it shows should leave it, or its next seen call clears the mark again |
 | `whatsapp_retry_media(p_message_id)` | fetch failed media again |
 | `whatsapp_presence_update(p_conversation_id, p_state)` | `viewing` / `typing` / `left`; answers what all *others* are doing: `[{conversation_id, user_id, name, state, age_ms}]`. Both NULL = only ask |
 | `whatsapp_month_usage()` | `[{channel_id, sent}]` this month |

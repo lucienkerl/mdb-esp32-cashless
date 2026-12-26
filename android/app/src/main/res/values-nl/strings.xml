@@ -1204,4 +1204,11 @@
         <item quantity="other">%1$s hebben deze chat ook open</item>
     </plurals>
     <!-- /inbox -->
+    <string name="chat_mark_unread">Als ongelezen markeren</string>
+    <string name="chat_mark_read">Als gelezen markeren</string>
+    <string name="chat_marked_unread">Als ongelezen gemarkeerd</string>
+    <string name="chat_window_closes_at">Venster sluit om %1$s (nog %2$s)</string>
+    <string name="chat_closed_since">%1$s schreef laatst op %2$s</string>
+    <string name="chat_closed_never">%1$s heeft nog niet geschreven</string>
+    <string name="chat_closed_hint">Het 24-uursvenster is dicht. Opnieuw contact opnemen kan alleen met een sjabloon en Meta rekent daarvoor (ca. 5 cent). Sjablonen verstuur je in de VMflow-webapp.</string>
 </resources>

@@ -1259,4 +1259,11 @@
         <item quantity="other">%1$s ont aussi ouvert cette discussion</item>
     </plurals>
     <!-- /inbox -->
+    <string name="chat_mark_unread">Marquer comme non lu</string>
+    <string name="chat_mark_read">Marquer comme lu</string>
+    <string name="chat_marked_unread">Marqué comme non lu</string>
+    <string name="chat_window_closes_at">La fenêtre se ferme à %1$s (encore %2$s)</string>
+    <string name="chat_closed_since">%1$s a écrit pour la dernière fois le %2$s</string>
+    <string name="chat_closed_never">%1$s n’a pas encore écrit</string>
+    <string name="chat_closed_hint">La fenêtre de 24 heures est fermée. Recontacter cette personne nécessite un modèle et est facturé par Meta (environ 5 centimes). Les modèles s’envoient depuis l’application web VMflow.</string>
 </resources>

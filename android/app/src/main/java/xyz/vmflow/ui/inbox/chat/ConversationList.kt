@@ -2,7 +2,10 @@ package xyz.vmflow.ui.inbox.chat
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +27,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -36,12 +41,18 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -143,6 +154,8 @@ fun ConversationList(
                             unsent = c.id in unsent,
                             selected = c.id == selectedId,
                             onClick = { onOpen(c.id) },
+                            onMarkUnread = { viewModel.setMarkedUnread(c.id, it) },
+                            onToggleDone = { viewModel.toggleDone(c) },
                         )
                     }
                 }
@@ -159,6 +172,7 @@ private fun filterLabel(filter: ConversationFilter): Int = when (filter) {
     ConversationFilter.ALL -> R.string.chat_filter_all
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ConversationRow(
     conversation: WhatsAppConversation,
@@ -167,14 +181,30 @@ private fun ConversationRow(
     unsent: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
+    onMarkUnread: (Boolean) -> Unit,
+    onToggleDone: () -> Unit,
 ) {
-    val unread = conversation.unreadCount > 0
+    val unread = conversation.isUnread
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var menuOpen by remember { mutableStateOf(false) }
+    // Long press: put back on unread (or take the mark off), done / reopen.
+    Box {
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            if (!conversation.isUnread) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.chat_mark_unread)) }, onClick = { menuOpen = false; onMarkUnread(true) })
+            } else if (conversation.markedUnread && conversation.unreadCount == 0) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.chat_mark_read)) }, onClick = { menuOpen = false; onMarkUnread(false) })
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(if (conversation.status == "done") R.string.inbox_reopen else R.string.chat_mark_done)) },
+                onClick = { menuOpen = false; onToggleDone() },
+            )
+        }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -220,8 +250,14 @@ private fun ConversationRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (unread) {
+                if (conversation.unreadCount > 0) {
                     Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${conversation.unreadCount}") }
+                } else if (conversation.markedUnread) {
+                    val marked = stringResource(R.string.chat_marked_unread)
+                    Box(
+                        Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                            .semantics { contentDescription = marked },
+                    )
                 }
             }
             presenceOf(conversation.id)?.let {
@@ -240,18 +276,28 @@ private fun ConversationRow(
             }
         }
     }
+    }
 }
 
 @Composable
 internal fun Avatar(name: String, size: Int) {
+    // Same customer, same colour, so people are told apart at a glance.
+    val palette = listOf(0xFF1E40AF, 0xFF5B21B6, 0xFF9D174D, 0xFF92400E, 0xFF115E59, 0xFF9A3412, 0xFF075985, 0xFF3F6212)
+    val base = Color(palette[(name.fold(0) { h, c -> h * 31 + c.code }.mod(palette.size))])
+    val tint = if (isSystemInDarkTheme()) lerp(base, Color.White, 0.6f) else base
+    val words = name.split(' ').filter { w -> w.any { it.isLetter() } }
+    val initials = listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull())
+        .mapNotNull { w -> w.firstOrNull { it.isLetter() }?.uppercase() }
+        .joinToString("")
+        .ifEmpty { name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#" }
     Box(
-        modifier = Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.size(size.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#",
+            text = initials,
             style = if (size > 40) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
+            color = tint,
         )
     }
 }

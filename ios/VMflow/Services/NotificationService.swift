@@ -407,7 +407,7 @@ final class NotificationService: ObservableObject {
             return try await client
                 .from("whatsapp_conversations")
                 .select("id", count: .exact)
-                .gt("unread_count", value: 0)
+                .or("unread_count.gt.0,marked_unread.is.true")
                 .limit(1)
                 .execute()
                 .count ?? 0

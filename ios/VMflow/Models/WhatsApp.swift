@@ -37,6 +37,8 @@ struct WAConversation: Decodable, Identifiable, Equatable {
     var machineId: String?
     var status: Status = .open
     var unreadCount: Int = 0
+    /// Put back on unread by a member; cleared when somebody opens the chat.
+    var markedUnread = false
     var lastMessageAt: Date?
     var lastMessagePreview: String?
     var lastMessageType: WAMessageType?
@@ -44,7 +46,7 @@ struct WAConversation: Decodable, Identifiable, Equatable {
     var lastInboundAt: Date?
 
     static let selectColumns = """
-        id, channel_id, wa_user_id, wa_id, username, profile_name, custom_name, machine_id, status, unread_count, \
+        id, channel_id, wa_user_id, wa_id, username, profile_name, custom_name, machine_id, status, unread_count, marked_unread, \
         last_message_at, last_message_preview, last_message_type, last_message_direction, last_inbound_at
         """
 
@@ -57,6 +59,7 @@ struct WAConversation: Decodable, Identifiable, Equatable {
         case customName = "custom_name"
         case machineId = "machine_id"
         case unreadCount = "unread_count"
+        case markedUnread = "marked_unread"
         case lastMessageAt = "last_message_at"
         case lastMessagePreview = "last_message_preview"
         case lastMessageType = "last_message_type"
@@ -66,6 +69,9 @@ struct WAConversation: Decodable, Identifiable, Equatable {
 }
 
 extension WAConversation {
+    /// Unread messages, or put back on unread by somebody in the team.
+    var isUnread: Bool { unreadCount > 0 || markedUnread }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
@@ -78,6 +84,7 @@ extension WAConversation {
         machineId = try c.decodeIfPresent(String.self, forKey: .machineId)
         status = try c.decode(Status.self, forKey: .status)
         unreadCount = try c.decode(Int.self, forKey: .unreadCount)
+        markedUnread = try c.decodeIfPresent(Bool.self, forKey: .markedUnread) ?? false
         lastMessageAt = try c.timestamp(.lastMessageAt)
         lastMessagePreview = try c.decodeIfPresent(String.self, forKey: .lastMessagePreview)
         lastMessageType = try c.decodeIfPresent(WAMessageType.self, forKey: .lastMessageType)
@@ -265,8 +272,8 @@ enum WhatsApp {
         return list
             .filter { c in
                 switch filter {
-                case .open where c.status != .open && c.unreadCount == 0: return false
-                case .unread where c.unreadCount == 0: return false
+                case .open where c.status != .open && !c.isUnread: return false
+                case .unread where !c.isUnread: return false
                 case .done where c.status != .done: return false
                 default: break
                 }
@@ -283,7 +290,7 @@ enum WhatsApp {
     }
 
     static func unreadChats(_ list: [WAConversation]) -> Int {
-        list.filter { $0.unreadCount > 0 }.count
+        list.filter(\.isUnread).count
     }
 
     // MARK: Messages

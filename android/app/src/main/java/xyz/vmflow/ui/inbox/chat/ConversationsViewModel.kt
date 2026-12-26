@@ -152,6 +152,30 @@ class ConversationsViewModel : ViewModel() {
     /** A tapped WhatsApp notification proves it. */
     fun openedFromPush() = store.setWhatsApp(true)
 
+    /** Shown at once; realtime (or the next load) has the final word. */
+    fun setMarkedUnread(id: String, marked: Boolean) = change(id, { it.copy(markedUnread = marked) }) {
+        WhatsAppRepository.setMarkedUnread(id, marked)
+    }
+
+    fun toggleDone(c: WhatsAppConversation) {
+        val status = if (c.status == "done") "open" else "done"
+        change(c.id, { it.copy(status = status) }) { WhatsAppRepository.updateConversation(c.id, status) }
+    }
+
+    private fun change(id: String, local: (WhatsAppConversation) -> WhatsAppConversation, remote: suspend () -> Unit) {
+        val before = _uiState.value.conversations.firstOrNull { it.id == id } ?: return
+        _uiState.update { s -> s.copy(conversations = s.conversations.map { if (it.id == id) local(it) else it }) }
+        viewModelScope.launch {
+            try {
+                remote()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update { s -> s.copy(conversations = s.conversations.map { if (it.id == id) before else it }) }
+            }
+        }
+    }
+
     fun setFilter(filter: ConversationFilter) = _uiState.update { it.copy(filter = filter) }
     fun setQuery(query: String) = _uiState.update { it.copy(query = query) }
 }

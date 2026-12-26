@@ -50,7 +50,7 @@ struct ChatComposer: View {
                     if !service.isChannelEnabled(conversation) {
                         locked(Text("This WhatsApp number is switched off."))
                     } else if WhatsApp.windowNotice(left) == .closed {
-                        locked(Text("The customer last wrote more than 24 hours ago. Free text is possible again once they reply. Writing to them again needs a template approved by Meta and is charged (about 5 cents per message in Germany). Templates can be sent in the VMflow web app."))
+                        closedCard(conversation)
                     } else {
                         if WhatsApp.windowNotice(left) == .closing { closingNotice(left) }
                         input
@@ -189,11 +189,29 @@ struct ChatComposer: View {
     private func closingNotice(_ left: TimeInterval) -> some View {
         let hours = Int(left) / 3600
         let time = hours > 0 ? "\(hours) h \(Int(left) % 3600 / 60) min" : "\(max(1, Int(left) / 60)) min"
-        return Label("You can answer for another \(time)", systemImage: "clock")
-            .font(.caption)
+        let closes = Self.exactTime(Date().addingTimeInterval(left))
+        return Label("Window closes at \(closes) (\(time) left)", systemImage: "clock")
+            .font(.caption.weight(.medium))
             .foregroundStyle(.orange)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14)
             .padding(.top, 6)
+    }
+
+    /// "23:41" today, otherwise with the day ("Sun 27.12., 09:12").
+    static func exactTime(_ date: Date) -> String {
+        Calendar.current.isDateInToday(date)
+            ? date.formatted(date: .omitted, time: .shortened)
+            : date.formatted(.dateTime.weekday(.abbreviated).day().month(.twoDigits).hour().minute())
+    }
+
+    /// The 24 h window is over: when the customer last wrote, why, and what it costs.
+    private func closedCard(_ conversation: WAConversation) -> some View {
+        let name = WhatsApp.conversationName(conversation)
+        let headline: Text = conversation.lastInboundAt.map { Text("\(name) last wrote on \(Self.exactTime($0))") }
+            ?? Text("\(name) has not written yet")
+        return locked(headline.fontWeight(.semibold) + Text(verbatim: "\n")
+            + Text("The 24-hour window is closed. Contacting them again needs a template and is charged by Meta (about 5 cents). Templates can be sent in the VMflow web app."))
     }
 
     // MARK: - Input

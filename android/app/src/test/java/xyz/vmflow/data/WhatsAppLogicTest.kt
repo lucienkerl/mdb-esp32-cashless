@@ -81,6 +81,15 @@ class WhatsAppLogicTest {
     }
 
     @Test
+    fun `a chat put back on unread counts as unread, also when done`() {
+        val marked = conv(id = "marked", status = "done", at = ago(4 * hour)).copy(markedUnread = true)
+        val withMarked = list + marked
+        assertEquals(listOf("new", "done-unread", "marked"), WhatsAppLogic.filterConversations(withMarked, ConversationFilter.UNREAD, "").map { it.id })
+        assertEquals(listOf("new", "done-unread", "marked", "old"), WhatsAppLogic.filterConversations(withMarked, ConversationFilter.OPEN, "").map { it.id })
+        assertEquals(3, WhatsAppLogic.unreadChats(withMarked))
+    }
+
+    @Test
     fun `searches name, preview and number as typed`() {
         assertEquals(listOf("old"), ids(ConversationFilter.ALL, " erika "))
         assertEquals(listOf("done"), ids(ConversationFilter.ALL, "dank"))

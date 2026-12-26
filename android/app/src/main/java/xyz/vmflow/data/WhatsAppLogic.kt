@@ -74,8 +74,8 @@ object WhatsAppLogic {
         return list
             .filter { c ->
                 when (filter) {
-                    ConversationFilter.OPEN -> c.status == "open" || c.unreadCount > 0
-                    ConversationFilter.UNREAD -> c.unreadCount > 0
+                    ConversationFilter.OPEN -> c.status == "open" || c.isUnread
+                    ConversationFilter.UNREAD -> c.isUnread
                     ConversationFilter.DONE -> c.status == "done"
                     ConversationFilter.ALL -> true
                 }
@@ -92,7 +92,7 @@ object WhatsAppLogic {
             )
     }
 
-    fun unreadChats(list: List<WhatsAppConversation>): Int = list.count { it.unreadCount > 0 }
+    fun unreadChats(list: List<WhatsAppConversation>): Int = list.count { it.isUnread }
 
     // ── Messages ────────────────────────────────────────────────────────────
 

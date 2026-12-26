@@ -1208,4 +1208,11 @@
         <item quantity="other">%1$s have this chat open too</item>
     </plurals>
     <!-- /inbox -->
+    <string name="chat_mark_unread">Mark as unread</string>
+    <string name="chat_mark_read">Mark as read</string>
+    <string name="chat_marked_unread">Marked as unread</string>
+    <string name="chat_window_closes_at">Window closes at %1$s (%2$s left)</string>
+    <string name="chat_closed_since">%1$s last wrote on %2$s</string>
+    <string name="chat_closed_never">%1$s has not written yet</string>
+    <string name="chat_closed_hint">The 24-hour window is closed. Contacting them again needs a template and is charged by Meta (about 5 cents). Templates can be sent in the VMflow web app.</string>
 </resources>

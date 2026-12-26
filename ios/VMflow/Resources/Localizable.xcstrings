@@ -1,6 +1,160 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Mark as unread": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als ungelesen markieren"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marquer comme non lu"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als ongelezen markeren"
+          }
+        }
+      }
+    },
+    "Mark as read": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als gelesen markieren"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marquer comme lu"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als gelezen markeren"
+          }
+        }
+      }
+    },
+    "Marked as unread": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als ungelesen markiert"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marqué comme non lu"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als ongelezen gemarkeerd"
+          }
+        }
+      }
+    },
+    "Window closes at %@ (%@ left)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fenster schließt um %1$@ (noch %2$@)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fenêtre se ferme à %1$@ (encore %2$@)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Venster sluit om %1$@ (nog %2$@)"
+          }
+        }
+      }
+    },
+    "%@ last wrote on %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat zuletzt am %2$@ geschrieben"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ a écrit pour la dernière fois le %2$@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ schreef laatst op %2$@"
+          }
+        }
+      }
+    },
+    "%@ has not written yet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat noch nicht geschrieben"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ n’a pas encore écrit"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ heeft nog niet geschreven"
+          }
+        }
+      }
+    },
+    "The 24-hour window is closed. Contacting them again needs a template and is charged by Meta (about 5 cents). Templates can be sent in the VMflow web app.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das 24-Stunden-Fenster ist zu. Erneut kontaktieren geht nur mit einer Vorlage und kostet bei Meta Geld (ca. 5 Cent). Vorlagen lassen sich in der VMflow-Web-App senden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fenêtre de 24 heures est fermée. Recontacter cette personne nécessite un modèle et est facturé par Meta (environ 5 centimes). Les modèles s’envoient depuis l’application web VMflow."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het 24-uursvenster is dicht. Opnieuw contact opnemen kan alleen met een sjabloon en Meta rekent daarvoor (ca. 5 cent). Sjablonen verstuur je in de VMflow-webapp."
+          }
+        }
+      }
+    },
     "Info": {
       "localizations": {
         "de": {

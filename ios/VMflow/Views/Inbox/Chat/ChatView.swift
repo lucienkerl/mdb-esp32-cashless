@@ -8,6 +8,7 @@ struct ChatView: View {
     @StateObject private var viewModel: ChatViewModel
     @ObservedObject private var service = WhatsAppService.shared
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismissChat
     @State private var isOnScreen = false
     @State private var isAtBottom = true
     @State private var hasNewBelow = false
@@ -128,6 +129,11 @@ struct ChatView: View {
                 Button { viewModel.update(["status": .string(isDone ? "open" : "done")]) } label: {
                     isDone ? Label("Reopen", systemImage: "arrow.uturn.left") : Label("Mark as done", systemImage: "checkmark.circle")
                 }
+                Button {
+                    viewModel.update(["marked_unread": .bool(true)])
+                    // Staying would mark it read again; on the iPad the list sits next to it.
+                    if !isInline { dismissChat() }
+                } label: { Label("Mark as unread", systemImage: "envelope.badge") }
                 if conversation.machineId != nil {
                     Button { machineSheet = .open } label: { Label("Open machine", systemImage: "storefront") }
                 }

@@ -72,6 +72,16 @@ private struct ConversationListView: View {
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(conversation.id == selectedId ? Color.accentColor.opacity(0.14) : nil)
+                    .swipeActions(edge: .leading) {
+                        if let marked = markAction(conversation) {
+                            Button { setMarked(conversation, marked) } label: {
+                                marked
+                                    ? Label("Mark as unread", systemImage: "envelope.badge")
+                                    : Label("Mark as read", systemImage: "envelope.open")
+                            }
+                            .tint(.blue)
+                        }
+                    }
                     .swipeActions(edge: .trailing) {
                         Button { toggleDone(conversation) } label: {
                             conversation.status == .done
@@ -79,6 +89,20 @@ private struct ConversationListView: View {
                                 : Label("Done", systemImage: "checkmark.circle")
                         }
                         .tint(conversation.status == .done ? .blue : .green)
+                    }
+                    .contextMenu {
+                        if let marked = markAction(conversation) {
+                            Button { setMarked(conversation, marked) } label: {
+                                marked
+                                    ? Label("Mark as unread", systemImage: "envelope.badge")
+                                    : Label("Mark as read", systemImage: "envelope.open")
+                            }
+                        }
+                        Button { toggleDone(conversation) } label: {
+                            conversation.status == .done
+                                ? Label("Reopen", systemImage: "arrow.uturn.left")
+                                : Label("Mark as done", systemImage: "checkmark.circle")
+                        }
                     }
                 }
             } header: {
@@ -132,6 +156,17 @@ private struct ConversationListView: View {
         }
     }
 
+    /// true = can be put back on unread, false = the mark can be taken off, nil = neither
+    /// (unread messages are only read by opening the chat).
+    private func markAction(_ conversation: WAConversation) -> Bool? {
+        if !conversation.isUnread { return true }
+        return conversation.markedUnread && conversation.unreadCount == 0 ? false : nil
+    }
+
+    private func setMarked(_ conversation: WAConversation, _ marked: Bool) {
+        Task { try? await service.update(conversation.id, ["marked_unread": .bool(marked)]) }
+    }
+
     private func toggleDone(_ conversation: WAConversation) {
         let status: WAConversation.Status = conversation.status == .done ? .open : .done
         Task { try? await service.update(conversation.id, ["status": .string(status.rawValue)]) }
@@ -165,7 +200,7 @@ private struct ConversationRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: name)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.weight(conversation.isUnread ? .bold : .medium))
                         .lineLimit(1)
                     if conversation.status == .done {
                         Image(systemName: "checkmark.circle.fill")
@@ -177,13 +212,13 @@ private struct ConversationRow: View {
                     if let date = conversation.lastMessageAt {
                         Text(verbatim: ChatDates.short(date))
                             .font(.caption)
-                            .foregroundStyle(conversation.unreadCount > 0 ? Color.accentColor : .secondary)
+                            .foregroundStyle(conversation.isUnread ? Color.accentColor : .secondary)
                     }
                 }
                 HStack(alignment: .top) {
                     preview
                         .font(.subheadline)
-                        .foregroundStyle(conversation.unreadCount > 0 ? .primary : .secondary)
+                        .foregroundStyle(conversation.isUnread ? .primary : .secondary)
                         .lineLimit(2)
                     Spacer(minLength: 8)
                     if conversation.unreadCount > 0 {
@@ -195,6 +230,12 @@ private struct ConversationRow: View {
                             .frame(minWidth: 20)
                             .background(Color.accentColor, in: Capsule())
                             .accessibilityLabel(Text("\(conversation.unreadCount) unread"))
+                    } else if conversation.markedUnread {
+                        Circle()
+                            .fill(Color.accentColor)
+                            .frame(width: 10, height: 10)
+                            .padding(.top, 4)
+                            .accessibilityLabel(Text("Marked as unread"))
                     }
                 }
                 if hasUnsent {
@@ -241,10 +282,18 @@ struct ChatAvatar: View {
     let name: String
     var size: CGFloat = 40
 
+    /// Same customer, same colour, so people are told apart at a glance.
+    private var tint: Color {
+        let palette: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo, .brown, .cyan]
+        let hash = name.unicodeScalars.reduce(UInt32(0)) { ($0 &* 31) &+ $1.value }
+        return palette[Int(hash % UInt32(palette.count))]
+    }
+
     var body: some View {
-        let initials = name.split(separator: " ").prefix(2).compactMap(\.first).filter(\.isLetter)
+        let words = name.split(separator: " ").filter { $0.contains(where: \.isLetter) }
+        let initials = [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first(where: \.isLetter) }
         ZStack {
-            Circle().fill(Color.accentColor.opacity(0.15))
+            Circle().fill(tint.opacity(0.18))
             if initials.isEmpty {
                 Image(systemName: "person.fill")
             } else {
@@ -252,7 +301,7 @@ struct ChatAvatar: View {
             }
         }
         .font(.system(size: size * 0.38, weight: .semibold))
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(tint)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }

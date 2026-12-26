@@ -78,7 +78,7 @@ object WhatsAppRepository {
             "media_path, playback_path, thumb_path, mime_type, file_name, file_size, duration_ms, media_status, " +
             "payload, status, error_code, error_text, sent_by, wa_timestamp, created_at"
     private const val CONVERSATION_COLUMNS =
-        "id, channel_id, wa_user_id, wa_id, username, profile_name, custom_name, machine_id, status, unread_count, " +
+        "id, channel_id, wa_user_id, wa_id, username, profile_name, custom_name, machine_id, status, unread_count, marked_unread, " +
             "last_message_at, last_message_preview, last_message_type, last_message_direction, last_inbound_at"
 
     private val postgrest get() = SupabaseService.client.postgrest
@@ -104,7 +104,12 @@ object WhatsAppRepository {
 
     suspend fun unreadChats(): Int = postgrest.from(CONVERSATIONS)
         .select(Columns.raw("id")) {
-            filter { gt("unread_count", 0) }
+            filter {
+                or {
+                    gt("unread_count", 0)
+                    eq("marked_unread", true)
+                }
+            }
             limit(100)
         }
         .decodeList<IdRow>().size
@@ -176,6 +181,9 @@ object WhatsAppRepository {
 
     suspend fun updateConversation(id: String, status: String) =
         updateConversation(id) { put("status", status) }
+
+    suspend fun setMarkedUnread(id: String, marked: Boolean) =
+        updateConversation(id) { put("marked_unread", marked) }
 
     suspend fun rename(id: String, name: String) =
         updateConversation(id) { put("custom_name", name.trim().ifEmpty { null }) }

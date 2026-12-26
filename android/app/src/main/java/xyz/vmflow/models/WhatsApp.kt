@@ -29,12 +29,17 @@ data class WhatsAppConversation(
     @SerialName("machine_id") val machineId: String? = null,
     val status: String = "open",
     @SerialName("unread_count") val unreadCount: Int = 0,
+    /** Put back on unread by a member; cleared when somebody opens the chat. */
+    @SerialName("marked_unread") val markedUnread: Boolean = false,
     @SerialName("last_message_at") val lastMessageAt: String? = null,
     @SerialName("last_message_preview") val lastMessagePreview: String? = null,
     @SerialName("last_message_type") val lastMessageType: String? = null,
     @SerialName("last_message_direction") val lastMessageDirection: String? = null,
     @SerialName("last_inbound_at") val lastInboundAt: String? = null,
-)
+) {
+    /** Unread messages, or put back on unread by somebody in the team. */
+    val isUnread: Boolean get() = unreadCount > 0 || markedUnread
+}
 
 @Serializable
 data class WhatsAppMessage(

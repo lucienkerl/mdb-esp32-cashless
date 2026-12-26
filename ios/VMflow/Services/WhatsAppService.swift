@@ -626,6 +626,7 @@ final class WhatsAppService: ObservableObject {
         if let status = patch["status"]?.stringValue.flatMap(WAConversation.Status.init) { row.status = status }
         if let machine = patch["machine_id"] { row.machineId = machine.stringValue }
         if let name = patch["custom_name"] { row.customName = name.stringValue }
+        if let marked = patch["marked_unread"]?.boolValue { row.markedUnread = marked }
         apply(row)
     }
 

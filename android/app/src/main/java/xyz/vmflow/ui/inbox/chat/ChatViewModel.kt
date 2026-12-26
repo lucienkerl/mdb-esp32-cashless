@@ -479,6 +479,10 @@ class ChatViewModel(private val conversationId: String) : ViewModel() {
         WhatsAppRepository.updateConversation(conversationId, if (done) "done" else "open")
     }
 
+    fun markUnread() = patch({ it.copy(markedUnread = true) }) {
+        WhatsAppRepository.setMarkedUnread(conversationId, true)
+    }
+
     fun rename(name: String) = patch({ it.copy(customName = name.trim().ifEmpty { null }) }) {
         WhatsAppRepository.rename(conversationId, name)
     }

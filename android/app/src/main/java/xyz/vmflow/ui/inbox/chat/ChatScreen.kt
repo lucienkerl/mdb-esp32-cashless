@@ -291,6 +291,8 @@ fun ChatScreen(
                 onPickMachine = { pickingMachine = true },
                 onOpenMachine = onNavigateToMachine,
                 onDone = viewModel::setDone,
+                // Staying would mark it read again; on wide screens the list sits next to it.
+                onMarkUnread = { viewModel.markUnread(); onNavigateBack?.invoke() },
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -299,14 +301,22 @@ fun ChatScreen(
                 Column(Modifier.imePadding()) {
                     when {
                         !channelOn -> LockNote(stringResource(R.string.chat_error_channel_disabled))
-                        notice == WindowNotice.CLOSED -> LockNote(stringResource(R.string.chat_window_closed))
+                        notice == WindowNotice.CLOSED -> {
+                            val since = WhatsAppLogic.epochMs(conversation.lastInboundAt)
+                            LockNote(
+                                (if (since != null) stringResource(R.string.chat_closed_since, name, exactTime(since))
+                                else stringResource(R.string.chat_closed_never, name)) +
+                                    "\n" + stringResource(R.string.chat_closed_hint),
+                            )
+                        }
                         else -> {
                             PresenceHint(conversation.id)
                             if (notice == WindowNotice.CLOSING) {
                                 val minutes = ((left + 59_999) / 60_000).toInt()
                                 Text(
                                     stringResource(
-                                        R.string.chat_window_closing,
+                                        R.string.chat_window_closes_at,
+                                        exactTime(System.currentTimeMillis() + left),
                                         stringResource(R.string.chat_time_left, minutes / 60, minutes % 60),
                                     ),
                                     style = MaterialTheme.typography.labelMedium,
@@ -583,6 +593,16 @@ private fun NewerReplyDialog(held: OutgoingMessage, name: String, onSend: () -> 
     )
 }
 
+/** "23:41" today, otherwise with the day ("Sun 27.12., 09:12"). */
+private fun exactTime(epochMs: Long): String {
+    val zone = java.time.ZoneId.systemDefault()
+    val at = java.time.Instant.ofEpochMilli(epochMs).atZone(zone)
+    val time = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).format(at)
+    if (at.toLocalDate() == java.time.LocalDate.now(zone)) return time
+    val day = java.time.format.DateTimeFormatter.ofPattern("EEE d.M.").format(at)
+    return "$day, $time"
+}
+
 @Composable
 private fun LockNote(text: String) {
     Text(
@@ -605,6 +625,7 @@ private fun ChatTopBar(
     onPickMachine: () -> Unit,
     onOpenMachine: (String) -> Unit,
     onDone: (Boolean) -> Unit,
+    onMarkUnread: () -> Unit,
 ) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -652,6 +673,7 @@ private fun ChatTopBar(
                             onClick()
                         },
                     )
+                    item(stringResource(R.string.chat_mark_unread), onMarkUnread)
                     item(stringResource(R.string.chat_rename), onRename)
                     item(stringResource(R.string.chat_assign_machine), onPickMachine)
                     if (machine != null) item(stringResource(R.string.chat_open_machine)) { onOpenMachine(machine.id) }
