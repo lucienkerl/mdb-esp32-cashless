@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  templateCostTier, templatePreview,
   activeColleagues, presenceLabel, type Presence, infoReaders, infoTimeline, lastArrivedId, type MessageInfo,
   canRetry, conversationName, deliveryState, filterConversations, formatBytes, formatDuration, lastInboundId,
   linkParts, mediaKind, mergeMessages, messageContacts, messageLocation, playablePath, unreadChats, uploadPath,
@@ -202,5 +203,24 @@ describe('message info', () => {
     ] as WhatsAppMessage[]
     expect(lastArrivedId(msgs)).toBe('b')
     expect(lastArrivedId([])).toBeNull()
+  })
+})
+
+describe('templates', () => {
+  const tpl = {
+    name: 'x', language: 'de', category: 'marketing', params: ['1', 'ort'], named: false,
+    header: 'Hallo', body: 'Hi {{1}}, am {{ ort }}.', footer: 'VMflow', buttons: [], supported: true,
+  }
+  it('fills in the preview and keeps empty placeholders visible', () => {
+    expect(templatePreview(tpl, ['Erika', ''])).toBe('Hallo\n\nHi Erika, am {{ ort }}.\n\nVMflow')
+  })
+  it('maps the category to the price tier', () => {
+    expect([templateCostTier('marketing'), templateCostTier('utility'), templateCostTier('authentication'), templateCostTier('?')])
+      .toEqual(['marketing', 'utility', 'authentication', 'utility'])
+  })
+  it('lets a failed template be retried outside the window, text not', () => {
+    const failed = { direction: 'out' as const, status: 'failed' as const, error_code: null }
+    expect(canRetry({ ...failed, type: 'template' }, false)).toBe(true)
+    expect(canRetry({ ...failed, type: 'text' }, false)).toBe(false)
   })
 })

@@ -3127,7 +3127,8 @@
       "sticker": "Sticker",
       "location": "Position",
       "contacts": "Contact",
-      "unsupported": "Message"
+      "unsupported": "Message",
+      "template": "Modèle"
     },
     "today": "Aujourd’hui",
     "yesterday": "Hier",
@@ -3177,7 +3178,7 @@
     "confirmResend": "Le message est peut-être déjà arrivé. Le renvoyer ?",
     "toNewest": "Au message le plus récent",
     "newMessages": "Nouveaux messages",
-    "windowClosed": "Le dernier message du client date de plus de 24 heures. WhatsApp n’autorise une réponse que lorsque le client écrit à nouveau.",
+    "windowClosed": "Le dernier message du client date de plus de 24 heures. Le texte libre redevient possible quand le client répond. Le recontacter exige un modèle approuvé par Meta et est payant.",
     "windowClosing": "Encore {time} pour répondre",
     "timeLeft": "{h} h {m} min",
     "actionFailed": "Cela n’a pas fonctionné. Veuillez réessayer.",
@@ -3229,6 +3230,34 @@
         "played": "Écouté par le client",
         "failed": "Non envoyé",
         "unknown": "Envoi incertain"
+      }
+    },
+    "openTemplate": "Envoyer un modèle (payant)",
+    "template": {
+      "title": "Recontacter le client",
+      "choose": "Choisir un modèle",
+      "none": "Aucun modèle approuvé pour l’instant. Créez-en un dans le WhatsApp Manager de Meta (Outils du compte → Modèles de message) ; il apparaîtra ici une fois approuvé.",
+      "unsupported": "VMflow ne peut pas encore envoyer de modèles avec image, vidéo, document ou lien variable.",
+      "value": "Valeur pour {name}",
+      "preview": "Ce que voit le client",
+      "send": "Envoyer (payant)",
+      "category": {
+        "utility": "Service",
+        "marketing": "Marketing",
+        "authentication": "Authentification"
+      },
+      "cost": {
+        "utility": "Ce client n’a pas écrit depuis plus de 24 heures. Le recontacter est payant : Meta facture chaque modèle remis, environ 5 centimes pour un modèle de service en Allemagne. La facturation passe par le moyen de paiement du compte Meta.",
+        "marketing": "Ce client n’a pas écrit depuis plus de 24 heures. Le recontacter est payant : Meta facture chaque modèle marketing remis, environ 11 centimes en Allemagne. La facturation passe par le moyen de paiement du compte Meta.",
+        "authentication": "Ce client n’a pas écrit depuis plus de 24 heures. Le recontacter est payant : Meta facture chaque modèle remis, environ 5 centimes en Allemagne."
+      },
+      "errors": {
+        "templates_unavailable": "Meta n’a pas fourni les modèles. Réessayez dans un instant.",
+        "template_not_found": "Ce modèle n’est pas (ou plus) approuvé par Meta.",
+        "invalid_params": "Veuillez remplir tous les champs.",
+        "newer_reply": "Un collègue a écrit entre-temps. Vérifiez la conversation.",
+        "network": "Pas de connexion au serveur.",
+        "other": "L’envoi a échoué."
       }
     }
   }

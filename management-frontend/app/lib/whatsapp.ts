@@ -8,7 +8,7 @@
 
 export type MessageType =
   | 'text' | 'image' | 'video' | 'audio' | 'voice' | 'document' | 'sticker'
-  | 'location' | 'contacts' | 'unsupported'
+  | 'location' | 'contacts' | 'unsupported' | 'template'
 export type SendStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'played' | 'failed' | 'unknown'
 export type MediaKind = 'image' | 'video' | 'voice' | 'document'
 
@@ -147,9 +147,37 @@ export function deliveryState(status: SendStatus | null): 'none' | 'waiting' | '
   }
 }
 
-/** 131047 = the 24 h window closed meanwhile; trying again cannot help. */
-export function canRetry(m: Pick<WhatsAppMessage, 'direction' | 'status' | 'error_code'>, windowOpen: boolean): boolean {
-  return m.direction === 'out' && windowOpen && (m.status === 'failed' || m.status === 'unknown')
+/** 131047 = the 24 h window closed meanwhile; trying again cannot help. A template needs no window. */
+export function canRetry(m: Pick<WhatsAppMessage, 'direction' | 'status' | 'error_code'> & { type?: MessageType }, windowOpen: boolean): boolean {
+  return m.direction === 'out' && (windowOpen || m.type === 'template') && (m.status === 'failed' || m.status === 'unknown')
+}
+
+/** An approved message template, as `whatsapp-send` `templates` lists it. */
+export interface WhatsAppTemplate {
+  name: string
+  language: string
+  category: string
+  params: string[]
+  named: boolean
+  header: string | null
+  body: string
+  footer: string | null
+  buttons: string[]
+  supported: boolean
+}
+
+/** The text the customer will see, with the values filled in (empty ones left as {{…}}). */
+export function templatePreview(t: WhatsAppTemplate, values: readonly string[]): string {
+  const body = t.body.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (all, key: string) => {
+    const v = values[t.params.indexOf(key)]?.trim()
+    return v || all
+  })
+  return [t.header, body, t.footer].filter(Boolean).join('\n\n')
+}
+
+/** Meta's category decides the price: marketing costs about twice as much as utility. */
+export function templateCostTier(category: string): 'marketing' | 'utility' | 'authentication' {
+  return category === 'marketing' ? 'marketing' : category === 'authentication' ? 'authentication' : 'utility'
 }
 
 /** Newest message of the customer: what "read up to here" refers to. */

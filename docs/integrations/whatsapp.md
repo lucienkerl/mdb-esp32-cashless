@@ -53,8 +53,12 @@ RPCs, for every member:
 | `{action:'retry', message_id, seen_message_id?}` | `{message}` |
 | `{action:'reaction', message_id, emoji}` (`''` removes) | `{ok}` |
 | `{action:'read', conversation_id, up_to_message_id}` | `{ok}`, sends the read receipt |
+| `{action:'templates', conversation_id}` | `{templates:[{name, language, category, params, named, header, body, footer, buttons, supported}]}`, Meta's approved list for the chat's messaging account |
+| `{action:'template', conversation_id, client_id, name, language, params, seen_message_id?}` | `{message}` (`type: 'template'`, `body` = the text the customer sees, `payload.template` = what was sent) |
 
-Errors: `{error}` with `newer_reply` (409, see below), `window_closed` (409), `channel_disabled` (409), `conversation_not_found`, `message_not_found`, `reply_target_not_found`, `file_not_found` (404), `text_too_long`, `text_required`, `invalid_id`, `invalid_type`, `invalid_emoji` (400), `send_failed` (502, reactions only).
+Errors: `{error}` with `newer_reply` (409, see below), `window_closed` (409), `channel_disabled` (409), `conversation_not_found`, `message_not_found`, `reply_target_not_found`, `file_not_found` (404), `text_too_long`, `text_required`, `invalid_id`, `invalid_type`, `invalid_emoji` (400), `send_failed` (502, reactions only), `templates_unavailable` (502), `template_not_found` (404), `invalid_params` (400).
+
+**After the 24-hour window: templates, and they cost money.** Free text, media and reactions are refused once the customer's last message is older than 24 hours. The only way to write again is an approved message template (created in Meta's WhatsApp Manager, approved by Meta). Meta charges every delivered template by category and country (Germany, from 1 Oct 2026: utility/authentication about €0.046, marketing about €0.113; service replies inside the window are also charged beyond 1,000 a month per number). It is billed to the payment method of the messaging account; without one Meta stops delivering. Every client must say, before the send, that contacting this customer again is charged (`whatsapp.template.cost.*`). VMflow sends templates with a text header (no variables), body variables (`{{1}}` or named) and static buttons; others are listed with `supported: false`. A failed template can be retried outside the window (`canRetry`). The server never trusts a template sent by the app: it looks the name and language up in Meta's approved list on every send.
 
 Rules every client follows:
 

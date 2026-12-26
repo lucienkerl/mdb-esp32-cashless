@@ -3127,7 +3127,8 @@
       "sticker": "Sticker",
       "location": "Locatie",
       "contacts": "Contact",
-      "unsupported": "Bericht"
+      "unsupported": "Bericht",
+      "template": "Sjabloon"
     },
     "today": "Vandaag",
     "yesterday": "Gisteren",
@@ -3177,7 +3178,7 @@
     "confirmResend": "Het bericht is misschien al aangekomen. Toch opnieuw verzenden?",
     "toNewest": "Naar het nieuwste bericht",
     "newMessages": "Nieuwe berichten",
-    "windowClosed": "Het laatste bericht van de klant is ouder dan 24 uur. WhatsApp staat pas een antwoord toe als de klant weer schrijft.",
+    "windowClosed": "Het laatste bericht van de klant is ouder dan 24 uur. Vrije tekst kan weer zodra de klant antwoordt. Opnieuw contact opnemen kan alleen met een door Meta goedgekeurd sjabloon en kost geld.",
     "windowClosing": "Nog {time} om te antwoorden",
     "timeLeft": "{h} u {m} min",
     "actionFailed": "Dat is niet gelukt. Probeer het opnieuw.",
@@ -3229,6 +3230,34 @@
         "played": "Afgespeeld door de klant",
         "failed": "Niet verstuurd",
         "unknown": "Onduidelijk of verstuurd"
+      }
+    },
+    "openTemplate": "Sjabloon sturen (betaald)",
+    "template": {
+      "title": "Klant opnieuw benaderen",
+      "choose": "Sjabloon kiezen",
+      "none": "Er is nog geen goedgekeurd sjabloon. Maak er een aan in Meta’s WhatsApp Manager (Accounttools → Berichtsjablonen); na goedkeuring verschijnt het hier.",
+      "unsupported": "VMflow kan nog geen sjablonen met afbeelding, video, document of variabele link sturen.",
+      "value": "Waarde voor {name}",
+      "preview": "Wat de klant ziet",
+      "send": "Betaald versturen",
+      "category": {
+        "utility": "Service",
+        "marketing": "Marketing",
+        "authentication": "Authenticatie"
+      },
+      "cost": {
+        "utility": "Deze klant heeft al meer dan 24 uur niet geschreven. Opnieuw benaderen kost geld: Meta rekent elk afgeleverd sjabloon af, ongeveer 5 cent voor servicesjablonen in Duitsland. Dit gaat via de betaalmethode van het Meta-account.",
+        "marketing": "Deze klant heeft al meer dan 24 uur niet geschreven. Opnieuw benaderen kost geld: Meta rekent elk afgeleverd marketingsjabloon af, ongeveer 11 cent in Duitsland. Dit gaat via de betaalmethode van het Meta-account.",
+        "authentication": "Deze klant heeft al meer dan 24 uur niet geschreven. Opnieuw benaderen kost geld: Meta rekent elk afgeleverd sjabloon af, ongeveer 5 cent in Duitsland."
+      },
+      "errors": {
+        "templates_unavailable": "Meta leverde de sjablonen niet. Probeer het zo opnieuw.",
+        "template_not_found": "Dit sjabloon is niet (meer) goedgekeurd door Meta.",
+        "invalid_params": "Vul alle velden in.",
+        "newer_reply": "Een collega heeft intussen geschreven. Controleer de chat.",
+        "network": "Geen verbinding met de server.",
+        "other": "Versturen is niet gelukt."
       }
     }
   }

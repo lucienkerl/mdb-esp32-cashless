@@ -3127,7 +3127,8 @@
       "sticker": "Sticker",
       "location": "Standort",
       "contacts": "Kontakt",
-      "unsupported": "Nachricht"
+      "unsupported": "Nachricht",
+      "template": "Vorlage"
     },
     "today": "Heute",
     "yesterday": "Gestern",
@@ -3177,7 +3178,7 @@
     "confirmResend": "Die Nachricht ist vielleicht schon angekommen. Trotzdem noch einmal senden?",
     "toNewest": "Zur neuesten Nachricht",
     "newMessages": "Neue Nachrichten",
-    "windowClosed": "Die letzte Nachricht des Kunden ist über 24 Stunden alt. WhatsApp erlaubt eine Antwort erst, wenn der Kunde wieder schreibt.",
+    "windowClosed": "Die letzte Nachricht des Kunden ist über 24 Stunden alt. Frei schreiben geht erst wieder, wenn der Kunde antwortet. Erneut anschreiben geht nur mit einer von Meta genehmigten Vorlage und ist kostenpflichtig.",
     "windowClosing": "Noch {time} Zeit zum Antworten",
     "timeLeft": "{h} Std. {m} Min.",
     "actionFailed": "Das hat nicht geklappt. Bitte noch einmal versuchen.",
@@ -3229,6 +3230,34 @@
         "played": "Vom Kunden abgespielt",
         "failed": "Nicht gesendet",
         "unknown": "Unklar, ob gesendet"
+      }
+    },
+    "openTemplate": "Vorlage senden (kostenpflichtig)",
+    "template": {
+      "title": "Kunden erneut anschreiben",
+      "choose": "Vorlage wählen",
+      "none": "Es gibt noch keine genehmigte Vorlage. Lege eine im WhatsApp Manager von Meta an (Kontotools → Nachrichtenvorlagen); nach der Freigabe erscheint sie hier.",
+      "unsupported": "Vorlagen mit Bild, Video, Dokument oder variablem Link kann VMflow noch nicht senden.",
+      "value": "Wert für {name}",
+      "preview": "So sieht es der Kunde",
+      "send": "Kostenpflichtig senden",
+      "category": {
+        "utility": "Service",
+        "marketing": "Marketing",
+        "authentication": "Anmeldung"
+      },
+      "cost": {
+        "utility": "Dieser Kunde hat seit über 24 Stunden nicht geschrieben. Erneutes Anschreiben ist kostenpflichtig: Meta berechnet jede zugestellte Vorlage, für Service-Vorlagen in Deutschland etwa 5 Cent. Abgerechnet wird über die Zahlungsmethode im Meta-Konto.",
+        "marketing": "Dieser Kunde hat seit über 24 Stunden nicht geschrieben. Erneutes Anschreiben ist kostenpflichtig: Meta berechnet jede zugestellte Marketing-Vorlage, in Deutschland etwa 11 Cent. Abgerechnet wird über die Zahlungsmethode im Meta-Konto.",
+        "authentication": "Dieser Kunde hat seit über 24 Stunden nicht geschrieben. Erneutes Anschreiben ist kostenpflichtig: Meta berechnet jede zugestellte Vorlage, in Deutschland etwa 5 Cent."
+      },
+      "errors": {
+        "templates_unavailable": "Meta hat die Vorlagen gerade nicht geliefert. Bitte gleich noch einmal versuchen.",
+        "template_not_found": "Diese Vorlage ist bei Meta nicht (mehr) genehmigt.",
+        "invalid_params": "Bitte alle Felder ausfüllen.",
+        "newer_reply": "Ein Kollege hat inzwischen geschrieben. Bitte den Chat prüfen.",
+        "network": "Keine Verbindung zum Server.",
+        "other": "Senden hat nicht geklappt."
       }
     }
   }

@@ -9,6 +9,10 @@
  * POST { action: 'retry', message_id, seen_message_id? }  sends a failed or unknown message again → { message }
  * POST { action: 'reaction', message_id, emoji }            '' removes it         → { ok }
  * POST { action: 'read', conversation_id, up_to_message_id }                      → { ok }
+ * POST { action: 'templates', conversation_id }  approved templates of the chat's number → { templates }
+ * POST { action: 'template', conversation_id, client_id, name, language, params: string[], seen_message_id? }
+ *      sends a template — the only way to write after the 24-hour window. Meta
+ *      charges every delivered template; the apps say so before sending → { message }
  *
  * `seen_message_id`: newest message when the person began to write. If a colleague
  * replied since, nothing is sent: 409 { error: 'newer_reply', message } with that
@@ -25,6 +29,7 @@
  */
 import { resolveCaller, whatsappEnabled } from '../_shared/whatsapp/caller.ts'
 import { markRead, reactionMessage, sendMessage, sentMessageId, textMessage } from '../_shared/whatsapp/client.ts'
+import { fetchTemplates, renderTemplate, type Template, templateMessage, templateValues } from '../_shared/whatsapp/templates.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -63,12 +68,13 @@ Deno.serve(async (req) => {
     const loadConversation = async (id: string) => {
       const { data, error } = await db
         .from('whatsapp_conversations')
-        .select('id, wa_id, wa_user_id, last_inbound_at, whatsapp_channels(phone_number_id, enabled, send_read_receipts, whatsapp_secrets(access_token))')
+        .select('id, wa_id, wa_user_id, last_inbound_at, whatsapp_channels(phone_number_id, waba_id, enabled, send_read_receipts, whatsapp_secrets(access_token))')
         .eq('id', id).eq('company_id', companyId).maybeSingle()
       if (error) throw error
       if (!data) return null
       const channel = data.whatsapp_channels as unknown as {
         phone_number_id: string
+        waba_id: string
         enabled: boolean
         send_read_receipts: boolean
         whatsapp_secrets: { access_token: string } | null
@@ -77,6 +83,7 @@ Deno.serve(async (req) => {
         to: { waId: data.wa_id as string | null, userId: data.wa_user_id as string | null },
         sendReadReceipts: channel.send_read_receipts,
         lastInboundAt: data.last_inbound_at as string | null,
+        wabaId: channel.waba_id,
         creds: channel.enabled && channel.whatsapp_secrets
           ? { phoneNumberId: channel.phone_number_id, accessToken: channel.whatsapp_secrets.access_token }
           : null,
@@ -85,7 +92,7 @@ Deno.serve(async (req) => {
 
     const knownErrors: Record<string, number> = {
       window_closed: 409, conversation_not_found: 404, reply_target_not_found: 404,
-      message_not_found: 404, file_not_found: 404, invalid_type: 400,
+      message_not_found: 404, file_not_found: 404, invalid_type: 400, invalid_template: 400,
     }
     const loadMessage = async (id: string) => {
       const { data, error } = await db
@@ -113,6 +120,65 @@ Deno.serve(async (req) => {
         p_error_text: result.outcome === 'ok' ? null : result.message,
       })
       if (error) throw error
+    }
+    const deliverTemplate = async (conversation: Conversation, messageId: string, template: Template, values: string[]) => {
+      const result = await sendMessage(conversation.creds!, templateMessage(conversation.to, template, values))
+      const wamid = result.outcome === 'ok' ? sentMessageId(result.data) : null
+      const { error } = await db.rpc('whatsapp_finish_send', {
+        p_message_id: messageId,
+        p_status: result.outcome === 'rejected' ? 'failed' : wamid ? 'sent' : 'unknown',
+        p_wamid: wamid,
+        p_error_code: result.outcome === 'rejected' ? result.code : null,
+        p_error_text: result.outcome === 'ok' ? null : result.message,
+      })
+      if (error) throw error
+    }
+    /** Meta's approved list, so nobody sends a template that is not (or no longer) approved. */
+    const approvedTemplates = async (conversation: Conversation) => {
+      const result = await fetchTemplates(conversation.creds!.accessToken, conversation.wabaId)
+      if (result.outcome !== 'ok') return null
+      return result.templates ?? []
+    }
+
+    if (body.action === 'templates') {
+      if (!isUuid(body.conversation_id)) return json({ error: 'invalid_id' }, 400)
+      const conversation = await loadConversation(body.conversation_id)
+      if (!conversation) return json({ error: 'conversation_not_found' }, 404)
+      if (!conversation.creds) return json({ error: 'channel_disabled' }, 409)
+      const templates = await approvedTemplates(conversation)
+      if (!templates) return json({ error: 'templates_unavailable' }, 502)
+      return json({ templates })
+    }
+
+    if (body.action === 'template') {
+      const seen = body.seen_message_id ?? null
+      if (!isUuid(body.conversation_id) || !isUuid(body.client_id) || (seen !== null && !isUuid(seen))) {
+        return json({ error: 'invalid_id' }, 400)
+      }
+      const conversation = await loadConversation(body.conversation_id)
+      if (!conversation) return json({ error: 'conversation_not_found' }, 404)
+      if (!conversation.creds) return json({ error: 'channel_disabled' }, 409)
+      const templates = await approvedTemplates(conversation)
+      if (!templates) return json({ error: 'templates_unavailable' }, 502)
+      const template = templates.find(t => t.supported && t.name === body.name && t.language === body.language)
+      if (!template) return json({ error: 'template_not_found' }, 404)
+      const values = templateValues(template, body.params ?? [])
+      if (!values) return json({ error: 'invalid_params' }, 400)
+
+      const { data: booked, error: bookError } = await db.rpc('whatsapp_begin_template_send', {
+        p_company_id: companyId, p_conversation_id: body.conversation_id, p_user_id: userId,
+        p_client_id: body.client_id.toLowerCase(), p_body: renderTemplate(template, values),
+        p_template: { name: template.name, language: template.language, category: template.category, params: values },
+        p_seen_message_id: seen,
+      })
+      if (bookError?.message === 'newer_reply') return await newerReply(body.conversation_id)
+      if (bookError) {
+        if (knownErrors[bookError.message]) return json({ error: bookError.message }, knownErrors[bookError.message])
+        throw bookError
+      }
+      const { message_id: messageId, created } = booked[0]
+      if (created) await deliverTemplate(conversation, messageId, template, values)
+      return await loadMessage(messageId)
     }
 
     if (body.action === 'text' || body.action === 'media') {
@@ -175,6 +241,22 @@ Deno.serve(async (req) => {
       }
       const row = rows[0]
       if (row.started && row.type === 'text') await deliverText(conversation, body.message_id, row.body, row.reply_to_wamid)
+      if (row.started && row.type === 'template') {
+        // Sent again exactly as booked, if Meta still has it approved.
+        const { data: m, error: mError } = await db.from('whatsapp_messages').select('payload').eq('id', body.message_id).single()
+        if (mError) throw mError
+        const sent = (m.payload as { template?: { name?: string; language?: string; params?: string[] } } | null)?.template
+        const templates = await approvedTemplates(conversation)
+        const template = templates?.find(t => t.supported && t.name === sent?.name && t.language === sent?.language)
+        const values = template && templateValues(template, sent?.params ?? [])
+        if (template && values) await deliverTemplate(conversation, body.message_id, template, values)
+        else {
+          const { error: fError } = await db.rpc('whatsapp_finish_send', {
+            p_message_id: body.message_id, p_status: 'failed', p_error_text: 'template_not_found',
+          })
+          if (fError) throw fError
+        }
+      }
       return await loadMessage(body.message_id)
     }
 

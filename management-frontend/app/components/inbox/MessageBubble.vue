@@ -163,8 +163,9 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
       </div>
 
       <p v-if="m.type === 'unsupported'" class="italic text-muted-foreground">{{ t('whatsapp.unsupported') }}</p>
+      <p v-if="m.type === 'template'" class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{{ t('whatsapp.types.template') }}</p>
 
-      <p v-if="m.body && !location && !contacts.length" class="whitespace-pre-wrap [overflow-wrap:anywhere]" :class="m.type !== 'text' && 'mt-1.5'">
+      <p v-if="m.body && !location && !contacts.length" class="whitespace-pre-wrap [overflow-wrap:anywhere]" :class="m.type !== 'text' && m.type !== 'template' && 'mt-1.5'">
         <template v-for="(part, i) in text" :key="i"><a
           v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer nofollow" class="text-blue-600 underline dark:text-blue-400" @click.stop
         >{{ part.text }}</a><template v-else>{{ part.text }}</template></template>

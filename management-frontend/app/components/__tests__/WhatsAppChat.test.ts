@@ -215,6 +215,33 @@ describe('WhatsApp chat', () => {
     expect(open(iso(21 * 60)).text()).toMatch(/Noch (3 Std\. 0|2 Std\. 59) Min\. Zeit zum Antworten/)
   })
 
+  it('writes again after 24 hours only with a template, and says it costs money', async () => {
+    const tpl = {
+      name: 'rueckmeldung', language: 'de', category: 'utility', params: ['1'], named: false,
+      header: null, body: 'Hallo {{1}}, wir melden uns.', footer: null, buttons: [], supported: true,
+    }
+    answer = b => (b.action === 'templates'
+      ? { data: { templates: [tpl] }, error: null }
+      : b.action === 'template'
+        ? { data: { message: message('t1', { direction: 'out', type: 'template', status: 'sent', body: 'Hallo Maria, wir melden uns.', wa_timestamp: iso(0) }) }, error: null }
+        : { data: { ok: true }, error: null })
+    const w = open(iso(30 * 60))
+    await flushPromises()
+    expect(w.text()).toContain('kostenpflichtig')
+    await w.findAll('button').find(b => b.text().includes('Vorlage senden'))!.trigger('click')
+    await flushPromises()
+    const dialog = w.find('[role=dialog]')
+    expect(dialog.text()).toContain('etwa 5 Cent')
+    // One approved template is picked by itself; the customer's name is suggested.
+    expect(dialog.text()).toContain('Hallo Maria, wir melden uns.')
+    await dialog.findAll('button').find(b => b.text() === 'Kostenpflichtig senden')!.trigger('click')
+    await flushPromises()
+    expect(sends.at(-1)).toMatchObject({ action: 'template', conversation_id: 'c', name: 'rueckmeldung', language: 'de', params: ['Maria'] })
+    expect(w.find('[role=dialog]').exists()).toBe(false)
+    expect(w.text()).toContain('Vorlage')
+    expect(w.text()).toContain('Hallo Maria, wir melden uns.')
+  })
+
   it('says who else is here', () => {
     presence = [{ conversation_id: 'c', user_id: 'ben', name: 'Ben', state: 'typing', at: 900 }]
     expect(open().text()).toContain('Ben schreibt gerade eine Antwort…')

@@ -1,6 +1,7 @@
 import type { Ref } from 'vue'
 import {
   lastArrivedId, lastInboundId, mediaKind, mergeMessages, uploadPath, type MediaKind, type MessageInfo, type MessageType, type WhatsAppMessage,
+  type WhatsAppTemplate,
 } from '~/lib/whatsapp'
 import { callWhatsApp, WhatsAppError } from './useWhatsAppInbox'
 
@@ -268,6 +269,28 @@ export function useWhatsAppChat(conversationId: Ref<string>) {
     if (message.conversation_id === conversationId.value) take([message])
   }
 
+  /** Approved templates of this chat's number (Meta's list, fetched on demand). */
+  async function templates(): Promise<WhatsAppTemplate[]> {
+    const id = conversationId.value
+    if (!id) return []
+    const { templates } = await callWhatsApp<{ templates: WhatsAppTemplate[] }>(supabase, 'whatsapp-send', { action: 'templates', conversation_id: id })
+    return templates
+  }
+
+  /**
+   * Sends a template: the only way to write after the 24 h window, and charged
+   * by Meta. Throws `newer_reply` like a text when a colleague answered since.
+   */
+  async function sendTemplate(t: Pick<WhatsAppTemplate, 'name' | 'language'>, params: string[], seenId: string | null) {
+    const id = conversationId.value
+    if (!id) return
+    const { message } = await callWhatsApp<{ message: WhatsAppMessage }>(supabase, 'whatsapp-send', {
+      action: 'template', conversation_id: id, client_id: randomUuid(), name: t.name, language: t.language, params,
+      seen_message_id: seenId,
+    })
+    if (message.conversation_id === conversationId.value) take([message])
+  }
+
   /** Own messages held back because a colleague replied first. */
   const held = computed(() => messages.value.filter(m => m.local === 'stuck' && m.error_text === 'newer_reply'))
   /** Newest message of the server: what somebody who starts to write has seen. */
@@ -348,7 +371,7 @@ export function useWhatsAppChat(conversationId: Ref<string>) {
 
   return {
     messages, names, held, newestId, takeBack, loading, loadingOlder, hasOlder, failed, load, loadOlder,
-    sendText, sendFile, sendVoice, retry, discard, react, retryMedia, fileUrl, messageInfo,
+    sendText, sendFile, sendVoice, retry, discard, react, retryMedia, fileUrl, messageInfo, templates, sendTemplate,
   }
 }
 

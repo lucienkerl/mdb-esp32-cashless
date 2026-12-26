@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { IconArrowDown, IconArrowLeft, IconCheck, IconEye, IconLoader2, IconPencil, IconPhone, IconRotate, IconX } from '@tabler/icons-vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
-import { activeColleagues, conversationName, presenceLabel, windowLeftMs, windowNotice, type Presence, type WhatsAppConversation } from '~/lib/whatsapp'
+import { activeColleagues, conversationName, presenceLabel, windowLeftMs, windowNotice, type Presence, type WhatsAppConversation, type WhatsAppTemplate } from '~/lib/whatsapp'
 import type { ChatMessage } from '~/composables/useWhatsAppChat'
 import { WhatsAppError } from '~/composables/useWhatsAppInbox'
 import MessageBubble from './MessageBubble.vue'
 import MessageComposer from './MessageComposer.vue'
 import MessageInfoDialog from './MessageInfoDialog.vue'
+import TemplateDialog from './TemplateDialog.vue'
 
 const props = defineProps<{
   conversation: WhatsAppConversation
@@ -151,6 +152,10 @@ const replyTo = ref<ChatMessage | null>(null)
 const selected = ref<string | null>(null)
 const image = ref<string | null>(null)
 const infoFor = ref<string | null>(null)
+// Writing after the 24 h window: only an approved template, charged by Meta.
+const templateOpen = ref(false)
+const customerName = computed(() => props.conversation.custom_name || props.conversation.profile_name || null)
+const sendTemplate = (x: WhatsAppTemplate, params: string[]) => chat.sendTemplate(x, params, newestId.value)
 const renaming = ref(false)
 const newName = ref('')
 const dragging = ref(false)
@@ -280,7 +285,12 @@ function drop(e: DragEvent) {
 
     <p v-if="problem" class="border-t bg-destructive/10 px-4 py-2 text-sm text-destructive" role="alert">{{ problem }}</p>
     <p v-if="!channelEnabled" class="border-t px-4 py-4 text-center text-sm text-muted-foreground">{{ t('whatsapp.errors.channel_disabled') }}</p>
-    <p v-else-if="notice === 'closed'" class="border-t px-4 py-4 text-center text-sm text-muted-foreground">{{ t('whatsapp.windowClosed') }}</p>
+    <div v-else-if="notice === 'closed'" class="border-t px-4 py-3 text-center text-sm text-muted-foreground">
+      <p>{{ t('whatsapp.windowClosed') }}</p>
+      <button type="button" class="mt-2 h-9 rounded-md border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted" @click="templateOpen = true">
+        {{ t('whatsapp.openTemplate') }}
+      </button>
+    </div>
     <template v-else>
       <p v-if="notice === 'closing'" class="border-t bg-amber-500/10 px-4 py-1.5 text-center text-xs text-amber-800 dark:text-amber-300">{{ t('whatsapp.windowClosing', { time: timeLeft }) }}</p>
       <div v-if="fasterReply" class="border-t border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm" role="alertdialog" :aria-label="t('whatsapp.fasterReply', { name: fasterReply.name })">
@@ -310,6 +320,7 @@ function drop(e: DragEvent) {
     </div>
 
     <MessageInfoDialog :message-id="infoFor" :load="chat.messageInfo" :me="me ?? null" @close="infoFor = null" />
+    <TemplateDialog :open="templateOpen" :customer-name="customerName" :load="chat.templates" :send="sendTemplate" @close="templateOpen = false" />
 
     <Teleport to="body">
       <div v-if="image" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-2" role="dialog" aria-modal="true" @click="image = null" @keydown.esc="image = null">

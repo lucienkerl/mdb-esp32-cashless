@@ -3127,7 +3127,8 @@
       "sticker": "Sticker",
       "location": "Location",
       "contacts": "Contact",
-      "unsupported": "Message"
+      "unsupported": "Message",
+      "template": "Template"
     },
     "today": "Today",
     "yesterday": "Yesterday",
@@ -3177,7 +3178,7 @@
     "confirmResend": "The message may already have arrived. Send it again?",
     "toNewest": "To the newest message",
     "newMessages": "New messages",
-    "windowClosed": "The customer’s last message is more than 24 hours old. WhatsApp only allows a reply once the customer writes again.",
+    "windowClosed": "The customer’s last message is more than 24 hours old. Free text is possible again once the customer replies. Writing to them again needs a template approved by Meta and is charged.",
     "windowClosing": "{time} left to reply",
     "timeLeft": "{h} h {m} min",
     "actionFailed": "That did not work. Please try again.",
@@ -3229,6 +3230,34 @@
         "played": "Played by the customer",
         "failed": "Not sent",
         "unknown": "Unclear whether sent"
+      }
+    },
+    "openTemplate": "Send template (charged)",
+    "template": {
+      "title": "Contact customer again",
+      "choose": "Choose template",
+      "none": "There is no approved template yet. Create one in Meta’s WhatsApp Manager (Account tools → Message templates); it appears here once approved.",
+      "unsupported": "VMflow cannot send templates with an image, video, document or variable link yet.",
+      "value": "Value for {name}",
+      "preview": "What the customer sees",
+      "send": "Send (charged)",
+      "category": {
+        "utility": "Utility",
+        "marketing": "Marketing",
+        "authentication": "Authentication"
+      },
+      "cost": {
+        "utility": "This customer has not written for over 24 hours. Contacting them again is charged: Meta bills every delivered template, about 5 cents for utility templates in Germany. It is billed to the payment method of the Meta account.",
+        "marketing": "This customer has not written for over 24 hours. Contacting them again is charged: Meta bills every delivered marketing template, about 11 cents in Germany. It is billed to the payment method of the Meta account.",
+        "authentication": "This customer has not written for over 24 hours. Contacting them again is charged: Meta bills every delivered template, about 5 cents in Germany."
+      },
+      "errors": {
+        "templates_unavailable": "Meta did not return the templates just now. Please try again shortly.",
+        "template_not_found": "This template is not (or no longer) approved by Meta.",
+        "invalid_params": "Please fill in every field.",
+        "newer_reply": "A colleague has written in the meantime. Please check the chat.",
+        "network": "No connection to the server.",
+        "other": "Sending did not work."
       }
     }
   }
