@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Replay
@@ -106,6 +107,8 @@ import xyz.vmflow.data.OutgoingMessage
 import xyz.vmflow.data.PresenceLabel
 import xyz.vmflow.data.PresenceState
 import xyz.vmflow.data.WhatsAppLogic
+import xyz.vmflow.data.WhatsAppMessageInfo
+import xyz.vmflow.data.WhatsAppRepository
 import xyz.vmflow.data.WhatsAppPresence
 import xyz.vmflow.data.WhatsAppSender
 import xyz.vmflow.data.WindowNotice
@@ -175,6 +178,7 @@ fun ChatScreen(
     val canWrite = channelOn && notice != WindowNotice.CLOSED
 
     var menu by remember { mutableStateOf<WhatsAppMessage?>(null) }
+    var infoFor by remember { mutableStateOf<String?>(null) }
     var unsentMenu by remember { mutableStateOf<Unsent?>(null) }
     var viewing by remember { mutableStateOf<WhatsAppMessage?>(null) }
     var confirmResend by remember { mutableStateOf<WhatsAppMessage?>(null) }
@@ -398,8 +402,10 @@ fun ChatScreen(
                 close()
             },
             onShare = { share(message); close() },
+            onInfo = { infoFor = message.id; close() },
         )
     }
+    infoFor?.let { id -> MessageInfoSheet(messageId = id, onDismiss = { infoFor = null }) }
     unsentMenu?.let { entry ->
         ModalBottomSheet(onDismissRequest = { unsentMenu = null }) {
             if (entry.message.type == "text") {
@@ -668,12 +674,9 @@ private fun MessageMenu(
     onReply: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    onInfo: () -> Unit,
 ) {
     val hasText = !message.body.isNullOrEmpty()
-    if (!canAnswer && !hasText && message.mediaPath == null) {
-        LaunchedEffect(Unit) { onDismiss() }
-        return
-    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         if (canAnswer) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -695,7 +698,83 @@ private fun MessageMenu(
         }
         if (hasText) SheetItem(Icons.Default.ContentCopy, stringResource(R.string.chat_copy), onClick = onCopy)
         if (message.mediaPath != null) SheetItem(Icons.Default.Share, stringResource(R.string.chat_share), onClick = onShare)
+        SheetItem(Icons.Default.Info, stringResource(R.string.chat_info), onClick = onInfo)
     }
+}
+
+/** The message menu's "Info": exact times, delivery status and who in the team read it when (web `MessageInfoDialog.vue`). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MessageInfoSheet(messageId: String, onDismiss: () -> Unit) {
+    var info by remember(messageId) { mutableStateOf<WhatsAppMessageInfo?>(null) }
+    var failed by remember(messageId) { mutableStateOf(false) }
+    LaunchedEffect(messageId) {
+        runCatching { WhatsAppRepository.messageInfo(messageId) }
+            .onSuccess { info = it }.onFailure { failed = true }
+    }
+    val me = AuthRepository.currentUserId
+    val zone = java.time.ZoneId.systemDefault()
+    val long = java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM).withZone(zone)
+    val short = java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT).withZone(zone)
+    val you = stringResource(R.string.chat_info_you)
+    val name = { m: WhatsAppMessageInfo.Member -> if (m.userId == me) you else m.name }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Text(stringResource(R.string.chat_info_title), style = MaterialTheme.typography.titleMedium)
+            val loaded = info
+            when {
+                failed -> Text(stringResource(R.string.chat_info_failed), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 12.dp))
+                loaded == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                else -> {
+                    val (read, notYet) = loaded.readers(me)
+                    loaded.timeline.forEach { e ->
+                        InfoRow(stringResource(infoEventLabel(e.kind)), long.format(e.at))
+                    }
+                    loaded.members.firstOrNull { it.userId == loaded.sentBy }?.let {
+                        InfoRow(stringResource(R.string.chat_info_written_by), name(it))
+                    }
+                    if (loaded.status == "failed" && loaded.errorText != null) {
+                        Text(loaded.errorText, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        stringResource(R.string.chat_info_read_by), style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                    )
+                    if (read.isEmpty()) Text(stringResource(R.string.chat_info_nobody), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    read.forEach { m ->
+                        InfoRow("✓ " + name(m), m.readAt?.let(WhatsAppMessageInfo::parse)?.let(short::format).orEmpty())
+                    }
+                    if (notYet.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.chat_info_not_yet), style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp),
+                        )
+                        notYet.forEach { m -> Text(name(m), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 2.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun infoEventLabel(kind: String): Int = when (kind) {
+    "customerSent" -> R.string.chat_info_customer_sent
+    "received" -> R.string.chat_info_received
+    "written" -> R.string.chat_info_written
+    "sent" -> R.string.chat_info_sent
+    "delivered" -> R.string.chat_info_delivered
+    "read" -> R.string.chat_info_read
+    "played" -> R.string.chat_info_played
+    "failed" -> R.string.chat_info_failed_send
+    else -> R.string.chat_info_unknown
 }
 
 @Composable

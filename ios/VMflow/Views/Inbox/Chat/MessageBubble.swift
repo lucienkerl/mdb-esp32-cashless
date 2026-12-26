@@ -56,6 +56,7 @@ struct MessageBubble: View {
     @State private var sharedFile: SharedFile?
     @State private var previewFile: URL?
     @State private var isFetching = false
+    @State private var showInfo = false
 
     private static let emojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
@@ -80,6 +81,7 @@ struct MessageBubble: View {
                 bubble
                     .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
                     .contextMenu { actions }
+                    .sheet(isPresented: $showInfo) { MessageInfoSheet(messageId: message.id).presentationDetents([.medium, .large]) }
                 reactions
                 problem
             }
@@ -358,6 +360,98 @@ struct MessageBubble: View {
             Button { Task { if let url = await namedFile() { sharedFile = SharedFile(url: url) } } } label: {
                 Label("Share", systemImage: "square.and.arrow.up")
             }
+        }
+        // Only what the server knows: a message still being sent has no info yet.
+        if pending == nil {
+            Button { showInfo = true } label: { Label("Info", systemImage: "info.circle") }
+        }
+    }
+}
+
+/// The message menu's "Info": exact times, delivery status and who in the
+/// team read it when (web `MessageInfoDialog.vue`).
+struct MessageInfoSheet: View {
+    let messageId: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var info: WAMessageInfo?
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let info {
+                    content(info)
+                } else if failed {
+                    ContentUnavailableView("Could not load the details.", systemImage: "exclamationmark.triangle")
+                } else {
+                    ProgressView()
+                }
+            }
+            .navigationTitle(Text("Message info"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+        .task {
+            do { info = try await WhatsAppService.shared.messageInfo(messageId) } catch { failed = true }
+        }
+    }
+
+    @ViewBuilder
+    private func content(_ info: WAMessageInfo) -> some View {
+        let me = WhatsAppService.shared.currentUserId
+        let readers = info.readers(me: me)
+        let name = { (m: WAMessageInfo.Member) -> String in m.userId == me ? String(localized: "You") : m.name }
+        List {
+            Section {
+                ForEach(info.timeline) { event in
+                    LabeledContent {
+                        Text(event.at.formatted(date: .abbreviated, time: .standard))
+                    } label: {
+                        Text(Self.eventLabel(event.kind))
+                    }
+                }
+                if let sender = info.members.first(where: { $0.userId == info.sentBy }) {
+                    LabeledContent { Text(verbatim: name(sender)) } label: { Text("Written by") }
+                }
+                if info.status == "failed", let error = info.errorText {
+                    Text(verbatim: WAError.known(error) ?? error).foregroundStyle(.red)
+                }
+            }
+            Section {
+                if readers.read.isEmpty {
+                    Text("Nobody yet").foregroundStyle(.secondary)
+                }
+                ForEach(readers.read) { m in
+                    LabeledContent {
+                        Text(WhatsApp.parseTimestamp(m.readAt ?? "")?.formatted(date: .abbreviated, time: .shortened) ?? "")
+                    } label: {
+                        Label { Text(verbatim: name(m)) } icon: { Image(systemName: "checkmark").foregroundStyle(.green) }
+                    }
+                }
+            } header: { Text("Read in the team") }
+            if !readers.notYet.isEmpty {
+                Section {
+                    ForEach(readers.notYet) { m in
+                        Label { Text(verbatim: name(m)) } icon: { Image(systemName: "clock").foregroundStyle(.secondary) }
+                    }
+                } header: { Text("Not read yet") }
+            }
+        }
+    }
+
+    private static func eventLabel(_ kind: String) -> LocalizedStringKey {
+        switch kind {
+        case "customerSent": "Sent by the customer"
+        case "received": "Received by VMflow"
+        case "written": "Written"
+        case "sent": "Sent"
+        case "delivered": "Delivered"
+        case "read": "Read by the customer"
+        case "played": "Played by the customer"
+        case "failed": "Not sent"
+        default: "Unclear whether it was sent"
         }
     }
 }

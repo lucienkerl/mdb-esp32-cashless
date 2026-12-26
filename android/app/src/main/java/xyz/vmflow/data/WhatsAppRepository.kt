@@ -202,6 +202,11 @@ object WhatsAppRepository {
         })
     }
 
+    /** Exact times and who in the team read a message (the message menu's "Info"). */
+    suspend fun messageInfo(messageId: String): WhatsAppMessageInfo =
+        postgrest.rpc("whatsapp_message_info", buildJsonObject { put("p_message_id", messageId) })
+            .decodeAs<WhatsAppMessageInfo>()
+
     // ── whatsapp-send ───────────────────────────────────────────────────────
 
     suspend fun send(m: OutgoingMessage, path: String?): WhatsAppMessage = message(
@@ -321,4 +326,51 @@ object WhatsAppRepository {
 
     @Serializable
     private data class IdRow(val id: String)
+}
+
+/** `whatsapp_message_info`; the same rules as web `infoTimeline` / `infoReaders`. */
+@Serializable
+data class WhatsAppMessageInfo(
+    val id: String,
+    val direction: String,
+    @kotlinx.serialization.SerialName("wa_timestamp") val waTimestamp: String,
+    @kotlinx.serialization.SerialName("created_at") val createdAt: String,
+    val status: String? = null,
+    @kotlinx.serialization.SerialName("status_times") val statusTimes: Map<String, String>? = null,
+    @kotlinx.serialization.SerialName("error_text") val errorText: String? = null,
+    @kotlinx.serialization.SerialName("sent_by") val sentBy: String? = null,
+    val members: List<Member> = emptyList(),
+) {
+    @Serializable
+    data class Member(
+        @kotlinx.serialization.SerialName("user_id") val userId: String,
+        val name: String,
+        @kotlinx.serialization.SerialName("read_at") val readAt: String? = null,
+    )
+
+    /** kind: customerSent, received, written, sent, delivered, read, played, failed, unknown */
+    data class Event(val kind: String, val at: java.time.Instant)
+
+    val timeline: List<Event>
+        get() = if (direction == "in") {
+            listOfNotNull(event("customerSent", waTimestamp), event("received", createdAt))
+        } else {
+            listOfNotNull(event("written", createdAt)) +
+                STATUS_ORDER.mapNotNull { kind -> statusTimes?.get(kind)?.let { event(kind, it) } }
+        }
+
+    /** Read earliest first; not yet read with oneself first, then by name. */
+    fun readers(me: String?): Pair<List<Member>, List<Member>> {
+        val read = members.filter { it.readAt != null }.sortedBy { parse(it.readAt!!) ?: java.time.Instant.MIN }
+        val notYet = members.filter { it.readAt == null }
+            .sortedWith(compareBy<Member> { it.userId != me }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        return read to notYet
+    }
+
+    companion object {
+        private val STATUS_ORDER = listOf("sent", "delivered", "read", "played", "failed", "unknown")
+        private fun event(kind: String, text: String) = parse(text)?.let { Event(kind, it) }
+        fun parse(text: String): java.time.Instant? =
+            runCatching { java.time.OffsetDateTime.parse(text.replace(' ', 'T')).toInstant() }.getOrNull()
+    }
 }

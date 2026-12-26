@@ -594,6 +594,14 @@ final class WhatsAppService: ObservableObject {
         }
     }
 
+    /// Exact times and who in the team read a message (the message menu's "Info").
+    func messageInfo(_ messageId: String) async throws -> WAMessageInfo {
+        guard let s = session else { throw WAError(code: "network") }
+        return try await s.client.rpc("whatsapp_message_info", params: ["p_message_id": messageId]).execute().value
+    }
+
+    var currentUserId: String? { session?.userId }
+
     func react(_ message: WAMessage, _ emoji: String) async throws {
         struct Body: Encodable { let action = "reaction", message_id: String, emoji: String }
         try await callSend(Body(message_id: message.id, emoji: emoji))

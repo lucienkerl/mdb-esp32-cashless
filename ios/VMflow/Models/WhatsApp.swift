@@ -511,3 +511,69 @@ enum WhatsApp {
         return incoming.wamid != nil && incoming.wamid == current.wamid && rank(incoming.status) < rank(current.status)
     }
 }
+
+// MARK: - Message info
+
+/// What `whatsapp_message_info` answers: exact times and who in the team read
+/// a message. Same rules as web `infoTimeline` / `infoReaders` in
+/// `app/lib/whatsapp.ts`.
+struct WAMessageInfo: Decodable {
+    struct Member: Decodable, Identifiable {
+        let userId: String
+        let name: String
+        let readAt: String?
+        var id: String { userId }
+        enum CodingKeys: String, CodingKey { case userId = "user_id", name, readAt = "read_at" }
+    }
+
+    let id: String
+    let direction: String
+    let waTimestamp: String
+    let createdAt: String
+    let status: String?
+    let statusTimes: [String: String]?
+    let errorText: String?
+    let sentBy: String?
+    let members: [Member]
+
+    enum CodingKeys: String, CodingKey {
+        case id, direction, status, members
+        case waTimestamp = "wa_timestamp", createdAt = "created_at", statusTimes = "status_times"
+        case errorText = "error_text", sentBy = "sent_by"
+    }
+
+    struct Event: Identifiable {
+        /// customerSent, received, written, sent, delivered, read, played, failed, unknown
+        let kind: String
+        let at: Date
+        var id: String { kind }
+    }
+
+    private static let statusOrder = ["sent", "delivered", "read", "played", "failed", "unknown"]
+
+    var timeline: [Event] {
+        let date = { (s: String?) in s.flatMap(WhatsApp.parseTimestamp) }
+        if direction == "in" {
+            return [("customerSent", waTimestamp), ("received", createdAt)]
+                .compactMap { kind, text in date(text).map { Event(kind: kind, at: $0) } }
+        }
+        var out: [Event] = []
+        if let at = date(createdAt) { out.append(Event(kind: "written", at: at)) }
+        for kind in Self.statusOrder {
+            if let at = date(statusTimes?[kind]) { out.append(Event(kind: kind, at: at)) }
+        }
+        return out
+    }
+
+    /// Read earliest first; not yet read with oneself first, then by name.
+    func readers(me: String?) -> (read: [Member], notYet: [Member]) {
+        let read = members.filter { $0.readAt != nil }
+            .sorted { (WhatsApp.parseTimestamp($0.readAt!) ?? .distantPast) < (WhatsApp.parseTimestamp($1.readAt!) ?? .distantPast) }
+        let notYet = members.filter { $0.readAt == nil }
+            .sorted { a, b in
+                if (a.userId == me) != (b.userId == me) { return a.userId == me }
+                return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+            }
+        return (read, notYet)
+    }
+}
