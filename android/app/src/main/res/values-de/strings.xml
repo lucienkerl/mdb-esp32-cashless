@@ -196,6 +196,10 @@
     <string name="action_sign_out">Abmelden</string>
 
     <!-- Dashboard: Banner für neue Angebote -->
+    <plurals name="dashboard_whatsapp_unread">
+        <item quantity="one">%1$d ungelesener WhatsApp-Chat</item>
+        <item quantity="other">%1$d ungelesene WhatsApp-Chats</item>
+    </plurals>
     <plurals name="dashboard_new_deals">
         <item quantity="one">%1$d neues Angebot</item>
         <item quantity="other">%1$d neue Angebote</item>

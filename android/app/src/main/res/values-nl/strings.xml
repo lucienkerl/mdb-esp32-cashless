@@ -196,6 +196,10 @@
     <string name="action_sign_out">Uitloggen</string>
 
     <!-- Dashboard: new deals banner -->
+    <plurals name="dashboard_whatsapp_unread">
+        <item quantity="one">%1$d ongelezen WhatsApp-chat</item>
+        <item quantity="other">%1$d ongelezen WhatsApp-chats</item>
+    </plurals>
     <plurals name="dashboard_new_deals">
         <item quantity="one">%1$d nieuwe aanbieding</item>
         <item quantity="other">%1$d nieuwe aanbiedingen</item>

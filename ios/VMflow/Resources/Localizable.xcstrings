@@ -1,6 +1,72 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "1 unread WhatsApp chat": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ungelesener WhatsApp-Chat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 conversation WhatsApp non lue"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ongelezen WhatsApp-chat"
+          }
+        }
+      }
+    },
+    "%lld unread WhatsApp chats": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ungelesene WhatsApp-Chats"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld conversations WhatsApp non lues"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ongelezen WhatsApp-chats"
+          }
+        }
+      }
+    },
+    "Opens the WhatsApp inbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffnet den WhatsApp-Posteingang"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvre la boîte WhatsApp"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opent de WhatsApp-inbox"
+          }
+        }
+      }
+    },
     "The customer last wrote more than 24 hours ago. Free text is possible again once they reply. Writing to them again needs a template approved by Meta and is charged (about 5 cents per message in Germany). Templates can be sent in the VMflow web app.": {
       "localizations": {
         "de": {

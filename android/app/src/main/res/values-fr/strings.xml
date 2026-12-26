@@ -201,6 +201,10 @@
     <string name="action_sign_out">Déconnexion</string>
 
     <!-- Dashboard: new deals banner -->
+    <plurals name="dashboard_whatsapp_unread">
+        <item quantity="one">%1$d conversation WhatsApp non lue</item>
+        <item quantity="other">%1$d conversations WhatsApp non lues</item>
+    </plurals>
     <plurals name="dashboard_new_deals">
         <item quantity="one">%1$d nouvelle offre</item>
         <item quantity="other">%1$d nouvelles offres</item>

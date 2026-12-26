@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Inbox
@@ -96,6 +97,7 @@ fun DashboardScreen(
     var expandedIds by remember { mutableStateOf(setOf<String>()) }
 
     val inboxCount by InboxCounter.count.collectAsState()
+    val whatsAppUnread by InboxCounter.whatsAppUnread.collectAsState()
     LifecycleResumeEffect(Unit) {
         val refresh = scope.launch { InboxCounter.refresh() }
         onPauseOrDispose { refresh.cancel() }
@@ -181,6 +183,17 @@ fun DashboardScreen(
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    // A customer waiting for an answer comes before today's numbers.
+                    if (whatsAppUnread > 0) {
+                        item(key = "whatsapp-banner") {
+                            DashboardBanner(
+                                icon = Icons.Filled.Forum,
+                                text = pluralStringResource(R.plurals.dashboard_whatsapp_unread, whatsAppUnread, whatsAppUnread),
+                                onClick = onNavigateToInbox,
+                                modifier = SectionPadding,
+                            )
+                        }
+                    }
                     if (uiState.newDealsCount > 0) {
                         item(key = "deals-banner") {
                             NewDealsBanner(
@@ -342,7 +355,16 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun NewDealsBanner(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NewDealsBanner(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    DashboardBanner(Icons.Filled.LocalOffer, pluralDealsLabel(count), onClick, modifier)
+
+@Composable
+private fun DashboardBanner(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -353,13 +375,13 @@ private fun NewDealsBanner(count: Int, onClick: () -> Unit, modifier: Modifier =
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Filled.LocalOffer,
+            imageVector = icon,
             contentDescription = null,
             tint = OnlineGreen,
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = pluralDealsLabel(count),
+            text = text,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = OnlineGreen,

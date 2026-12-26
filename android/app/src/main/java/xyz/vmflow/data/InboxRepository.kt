@@ -77,6 +77,9 @@ object InboxLogic {
 object InboxCounter {
     private val _count = MutableStateFlow(0)
     val count: StateFlow<Int> = _count.asStateFlow()
+    private val _whatsAppUnread = MutableStateFlow(0)
+    /** Unread WhatsApp chats alone: the dashboard's banner. */
+    val whatsAppUnread: StateFlow<Int> = _whatsAppUnread.asStateFlow()
 
     suspend fun refresh() {
         val account = AccountGuard.account.value ?: return
@@ -90,10 +93,12 @@ object InboxCounter {
         }
         // Offline keeps the old number instead of claiming there is nothing.
         if (parts.any { it != null } && AccountGuard.account.value == account) _count.value = parts.sumOf { it ?: 0 }
+        if (parts[2] != null && AccountGuard.account.value == account) _whatsAppUnread.value = parts[2]!!
     }
 
     fun reset() {
         _count.value = 0
+        _whatsAppUnread.value = 0
     }
 
     private suspend fun orNull(block: suspend () -> Int): Int? =

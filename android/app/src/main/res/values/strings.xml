@@ -200,6 +200,10 @@
     <string name="action_sign_out">Sign out</string>
 
     <!-- Dashboard: new deals banner -->
+    <plurals name="dashboard_whatsapp_unread">
+        <item quantity="one">%1$d unread WhatsApp chat</item>
+        <item quantity="other">%1$d unread WhatsApp chats</item>
+    </plurals>
     <plurals name="dashboard_new_deals">
         <item quantity="one">%1$d new deal</item>
         <item quantity="other">%1$d new deals</item>
