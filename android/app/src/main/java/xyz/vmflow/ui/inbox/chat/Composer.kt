@@ -146,17 +146,20 @@ fun Composer(viewModel: ChatViewModel, state: ChatUiState, replyName: String?) {
                 modifier = Modifier.weight(1f).focusRequester(focus),
             )
             if (viewModel.draft.isBlank() && state.attachments.isEmpty() && state.preparing == 0) {
-                IconButton(
+                // Green and round like the web and iOS.
+                FilledIconButton(
                     onClick = {
                         if (context.has(Manifest.permission.RECORD_AUDIO)) startRecording()
                         else microphone.launch(Manifest.permission.RECORD_AUDIO)
                     },
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = ChatGreen, contentColor = androidx.compose.ui.graphics.Color.White),
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                 ) { Icon(Icons.Default.Mic, stringResource(R.string.chat_record)) }
             } else {
                 FilledIconButton(
                     onClick = viewModel::send,
                     enabled = !tooLong && state.preparing == 0,
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = ChatGreen, contentColor = androidx.compose.ui.graphics.Color.White),
                     modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
                 ) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(R.string.action_send)) }
             }

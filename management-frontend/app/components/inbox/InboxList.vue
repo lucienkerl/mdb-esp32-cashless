@@ -3,8 +3,7 @@ import { IconAlertTriangle, IconBuildingStore, IconBulb, IconCheck, IconDots, Ic
 import { computed, ref, watch } from 'vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { avatarClass, inboxEntries, initials, isUnread, openCounts, type InboxTicket, type KindFilter, type StatusFilter, type TicketType } from '~/lib/inbox'
-import { activeColleagues, conversationName, presenceLabel, windowLeftMs, type Presence, type WhatsAppConversation } from '~/lib/whatsapp'
-import { timeAgo } from '~/lib/utils'
+import { activeColleagues, conversationName, listTime, presenceLabel, windowLeftMs, type Presence, type WhatsAppConversation } from '~/lib/whatsapp'
 
 const props = defineProps<{
   chats: WhatsAppConversation[]
@@ -23,7 +22,7 @@ const emit = defineEmits<{
   reload: []
   update: [id: string, patch: Partial<Pick<WhatsAppConversation, 'status' | 'marked_unread'>>]
 }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const STATUS: StatusFilter[] = ['open', 'unread', 'done', 'all']
 const status = ref<StatusFilter>('open')
@@ -127,7 +126,7 @@ const TICKET_TONE: Record<TicketType, string> = {
                 <span
                   v-if="e.chat.last_message_at" class="shrink-0 text-[11px]"
                   :class="isUnread(e.chat) ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'"
-                >{{ timeAgo(e.chat.last_message_at, t) }}</span>
+                >{{ listTime(e.chat.last_message_at, locale, t('whatsapp.yesterday'), presenceNow) }}</span>
               </span>
               <span class="flex items-center justify-between gap-2">
                 <span v-if="colleagues(e.chat.id)" class="truncate text-xs font-medium text-amber-700 dark:text-amber-400">{{ t(`whatsapp.presence.${colleagues(e.chat.id)!.state}Short`, { names: colleagues(e.chat.id)!.names }) }}</span>
@@ -185,7 +184,7 @@ const TICKET_TONE: Record<TicketType, string> = {
               <span class="truncate text-sm" :class="e.ticket.status === 'new' ? 'font-semibold' : 'font-medium'">
                 {{ t(`inbox.kind.${e.ticket.type}`) }} · {{ e.ticket.machine_name || t('inbox.unknownMachine') }}
               </span>
-              <span class="shrink-0 text-[11px] text-muted-foreground">{{ timeAgo(e.ticket.created_at, t) }}</span>
+              <span class="shrink-0 text-[11px] text-muted-foreground">{{ listTime(e.ticket.created_at, locale, t('whatsapp.yesterday'), presenceNow) }}</span>
             </span>
             <span class="block truncate text-xs" :class="e.ticket.status === 'new' ? 'text-foreground' : 'text-muted-foreground'">{{ e.ticket.message }}</span>
             <span class="mt-1 block text-[11px] text-muted-foreground">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IconArrowDown, IconArrowLeft, IconBuildingStore, IconCheck, IconClock, IconDots, IconEye, IconLoader2, IconMail, IconPencil, IconPhone, IconRotate, IconX } from '@tabler/icons-vue'
+import { IconArrowDown, IconArrowLeft, IconBuildingStore, IconCheck, IconChevronDown, IconClock, IconDots, IconEye, IconLoader2, IconMail, IconPencil, IconPhone, IconRotate, IconX } from '@tabler/icons-vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { avatarClass, initials } from '~/lib/inbox'
 import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
@@ -271,17 +271,19 @@ function drop(e: DragEvent) {
         <button type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('common.cancel')" @click="renaming = false"><IconX class="size-5" /></button>
       </form>
       <template v-else>
-        <span class="hidden size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold sm:flex" :class="avatarClass(conversation.id)" aria-hidden="true">
+        <span class="flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold sm:size-10" :class="avatarClass(conversation.id)" aria-hidden="true">
           {{ initials(conversation) }}
         </span>
         <div class="min-w-0 flex-1">
           <p class="truncate font-semibold">{{ name }}</p>
           <div class="flex min-w-0 items-center gap-2">
             <label
-              class="relative inline-flex min-w-0 max-w-[60%] items-center rounded border px-1.5 py-px text-[11px] font-semibold"
-              :class="conversation.machine_id ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'border-dashed text-muted-foreground'"
+              class="relative inline-flex min-w-0 max-w-full items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
+              :class="conversation.machine_id ? 'text-foreground' : 'text-muted-foreground'"
             >
-              <span class="truncate">{{ machineName ?? t('whatsapp.noMachine') }}</span><span aria-hidden="true" class="ml-1">▾</span>
+              <!-- Same pill as the apps: the machine, tap to change it. -->
+              <IconBuildingStore class="size-3.5 shrink-0" aria-hidden="true" />
+              <span class="truncate">{{ machineName ?? t('whatsapp.assignMachine') }}</span><IconChevronDown class="size-3.5 shrink-0" aria-hidden="true" />
               <select
                 :value="conversation.machine_id ?? ''" :aria-label="t('whatsapp.machine')" class="absolute inset-0 cursor-pointer opacity-0"
                 @change="emit('update', { machine_id: ($event.target as HTMLSelectElement).value || null })"

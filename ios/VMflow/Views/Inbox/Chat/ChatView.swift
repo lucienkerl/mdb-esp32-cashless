@@ -44,7 +44,7 @@ struct ChatView: View {
         VStack(spacing: 0) {
             if isInline {
                 HStack(spacing: 10) {
-                    ChatAvatar(name: name, size: 34)
+                    ChatAvatar(name: name, key: conversation?.id, size: 34)
                     title(alignment: .leading)
                     Spacer()
                     menu.font(.title3)
@@ -121,7 +121,7 @@ struct ChatView: View {
 
     private func title(alignment: HorizontalAlignment) -> some View {
         HStack(spacing: 8) {
-            if !isInline { ChatAvatar(name: name, size: 30) }
+            if !isInline { ChatAvatar(name: name, key: conversation?.id, size: 30) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: name).font(.headline).lineLimit(1)
                 HStack(spacing: 6) {

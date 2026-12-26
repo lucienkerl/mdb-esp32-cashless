@@ -189,6 +189,10 @@ fun ChatScreen(
     var pickingMachine by rememberSaveable { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var choosingTemplate by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        ChatChrome.open.value = true
+        onDispose { ChatChrome.open.value = false }
+    }
     // "2 new messages": how many were unread when the chat opened, and above which message.
     var unreadAtOpen by remember { mutableStateOf<Int?>(null) }
     var firstUnreadKey by remember { mutableStateOf<String?>(null) }
@@ -665,7 +669,7 @@ private fun ChatTopBar(
         title = {
             if (conversation != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Avatar(name, 36)
+                    Avatar(name, 36, conversation.id)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // Which machine the chat is about; tapping it changes it.

@@ -260,7 +260,7 @@ private fun ReportRow(item: InboxItem, onClick: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(relativeTimeAgo(item.createdAt), style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(xyz.vmflow.ui.inbox.chat.listTime(item.createdAt), style = MaterialTheme.typography.labelSmall, color = muted)
             }
             Text(
                 item.message,
@@ -342,7 +342,7 @@ private fun ReportCard(
                     modifier = Modifier.weight(1f)
                         .then(item.machineId?.let { id -> Modifier.clickable { onOpenMachine(id) } } ?: Modifier),
                 )
-                Text(relativeTimeAgo(item.createdAt), style = MaterialTheme.typography.labelSmall, color = muted)
+                Text(xyz.vmflow.ui.inbox.chat.listTime(item.createdAt), style = MaterialTheme.typography.labelSmall, color = muted)
             }
             Text(
                 item.message,

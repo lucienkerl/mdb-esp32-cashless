@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   firstName,
+  listTime,
   formatPhone,
   templateCostTier, templatePreview,
   activeColleagues, presenceLabel, type Presence, infoReaders, infoTimeline, lastArrivedId, type MessageInfo,
@@ -238,5 +239,14 @@ describe('phone numbers and first names', () => {
     expect(firstName('+49 170 0000004')).toBeNull()
     expect(firstName('@snackfan')).toBeNull()
     expect(firstName(null)).toBeNull()
+  })
+})
+
+describe('list time', () => {
+  const now = new Date(2026, 11, 26, 15, 0).getTime()
+  it('is the time today, "yesterday", then the date', () => {
+    expect(listTime(new Date(2026, 11, 26, 9, 5).toISOString(), 'de', 'Gestern', now)).toBe('09:05')
+    expect(listTime(new Date(2026, 11, 25, 23, 0).toISOString(), 'de', 'Gestern', now)).toBe('Gestern')
+    expect(listTime(new Date(2026, 11, 20, 8, 0).toISOString(), 'de', 'Gestern', now)).toBe('20.12.2026')
   })
 })
