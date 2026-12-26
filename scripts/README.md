@@ -33,6 +33,12 @@ After it finishes, log in at http://localhost:3000 with your prod email/password
   from `Docker/supabase/config.toml`) — it cannot point at a remote DB.
 - The restore is one transaction; any error rolls back and leaves dev untouched.
 - It does **not** use `supabase db reset`.
+- Like the test sync, it keeps the dev DB's own push devices, notification settings,
+  WhatsApp tables, API keys, integrations and Stripe/Anthropic keys and never takes
+  prod's (see "What the test server keeps" below; same lists, same env overrides).
+  Syncs before this version copied prod's: clear them once with
+  `docker exec supabase_db_mdb-esp32-cashless psql -U postgres -c "DELETE FROM public.push_subscriptions; DELETE FROM public.notification_settings WHERE channel <> 'push';"`
+  and replace any live Stripe keys in Settings.
 
 ### Scheduling (optional — a refresh overwrites local data, so opt in deliberately)
 cron (weekly, Mon 04:00):

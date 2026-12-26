@@ -280,10 +280,10 @@ BEGIN
   END IF;
 
   FOR r IN SELECT s.tbl, s.n FROM _sync_kept s ORDER BY s.tbl LOOP
-    RAISE NOTICE 'sync: kept test rows of %: %', r.tbl, r.n;
+    RAISE NOTICE 'sync: kept rows of %: %', r.tbl, r.n;
   END LOOP;
   RAISE NOTICE 'sync: kept rows dropped or unlinked (their user/company/machine is gone): %', v_dropped;
-  RAISE NOTICE 'sync: companies columns kept from test: %', coalesce(nullif(v_cols, ''), '(none)');
+  RAISE NOTICE 'sync: companies columns kept: %', coalesce(nullif(v_cols, ''), '(none)');
 END
 $sync_restore$;
 SQL
