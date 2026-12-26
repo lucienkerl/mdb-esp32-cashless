@@ -63,6 +63,10 @@ struct MessageBubble: View {
     @State private var showProblem = false
 
     @State private var showReactions = false
+    /// Swipe to the right to reply, as in WhatsApp.
+    @State private var swipe: CGFloat = 0
+    @State private var swipeArmed = false
+    private static let swipeTrigger: CGFloat = 64
     @State private var showMoreReactions = false
 
     private struct SharedFile: Identifiable {
@@ -95,6 +99,10 @@ struct MessageBubble: View {
             if !isOwn { Spacer(minLength: 48) }
         }
         .frame(maxWidth: .infinity, alignment: isOwn ? .trailing : .leading)
+        .offset(x: swipe)
+        .background(alignment: .leading) { swipeArrow }
+        .gesture(swipeToReply, including: canAnswer ? .all : .subviews)
+        .sensoryFeedback(.impact(weight: .medium), trigger: swipeArmed) { _, armed in armed }
         .sheet(item: $sharedFile) { ShareSheet(url: $0.url) }
         .quickLookPreview($previewFile)
     }
@@ -313,6 +321,38 @@ struct MessageBubble: View {
         }
         .font(.caption2)
         .foregroundStyle(.secondary)
+    }
+
+    // MARK: - Swipe to reply
+
+    private var swipeToReply: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onChanged { value in
+                // Only a mostly sideways move to the right, so scrolling stays scrolling.
+                let dx = value.translation.width, dy = value.translation.height
+                guard dx > 0, dx > abs(dy) * 1.5 || swipe > 0 else { return }
+                let pulled = dx < Self.swipeTrigger ? dx : Self.swipeTrigger + (dx - Self.swipeTrigger) * 0.3
+                swipe = min(pulled, 100)
+                swipeArmed = dx >= Self.swipeTrigger
+            }
+            .onEnded { _ in
+                if swipeArmed { onReply() }
+                swipeArmed = false
+                withAnimation(.spring(duration: 0.3, bounce: 0.3)) { swipe = 0 }
+            }
+    }
+
+    private var swipeArrow: some View {
+        Image(systemName: "arrowshape.turn.up.left.fill")
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(swipeArmed ? .white : .secondary)
+            .frame(width: 32, height: 32)
+            .background(swipeArmed ? AnyShapeStyle(ChatColors.send) : AnyShapeStyle(Color(.secondarySystemFill)), in: Circle())
+            .scaleEffect(swipeArmed ? 1.1 : min(1, swipe / Self.swipeTrigger))
+            .opacity(min(1, swipe / 30))
+            .padding(.leading, 8)
+            .animation(.spring(duration: 0.2), value: swipeArmed)
+            .accessibilityHidden(true)
     }
 
     private var customerReaction: String? { message.reactionIn.flatMap { $0.isEmpty ? nil : $0 } }

@@ -42,6 +42,7 @@ struct ChatView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            EdgeOnlyBackSwipe().frame(width: 0, height: 0)
             if isInline {
                 HStack(spacing: 10) {
                     ChatAvatar(name: name, key: conversation?.id, size: 34)
@@ -462,5 +463,26 @@ private struct ChatMachineSheet: View {
             }
         }
         .task { await viewModel.loadMachines() }
+    }
+}
+
+/// In a chat a sideways swipe on a message replies (as in WhatsApp), so going back
+/// stays on the screen edge: iOS 26's swipe-back from anywhere is off while the chat shows.
+private struct EdgeOnlyBackSwipe: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            contentPop(enabled: false)
+        }
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            contentPop(enabled: true)
+        }
+        private func contentPop(enabled: Bool) {
+            if #available(iOS 26, *) { navigationController?.interactiveContentPopGestureRecognizer?.isEnabled = enabled }
+        }
     }
 }

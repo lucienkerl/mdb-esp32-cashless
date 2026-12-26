@@ -51,10 +51,45 @@ function react(emoji: string) {
   reactionsOpen.value = false
   emit('react', m.value.reaction_out === emoji ? '' : emoji)
 }
+// Swipe to the right on a phone to reply, as in WhatsApp.
+const SWIPE_TRIGGER = 64
+const swipe = ref(0)
+const swipeArmed = computed(() => swipe.value >= SWIPE_TRIGGER)
+let start: { x: number, y: number, id: number } | null = null
+let sideways = false
+let swallowClick = false
+function swipeStart(e: PointerEvent) {
+  lastPointer = e.pointerType
+  if (e.pointerType !== 'touch' || !canReact.value) return
+  start = { x: e.clientX, y: e.clientY, id: e.pointerId }
+  sideways = false
+}
+function swipeMove(e: PointerEvent) {
+  if (!start || e.pointerId !== start.id) return
+  const dx = e.clientX - start.x
+  const dy = e.clientY - start.y
+  if (!sideways) {
+    if (Math.abs(dy) > 10) { start = null; return } // scrolling
+    if (dx < 12) return
+    sideways = true
+  }
+  const was = swipeArmed.value
+  swipe.value = Math.min(100, dx < SWIPE_TRIGGER ? Math.max(0, dx) : SWIPE_TRIGGER + (dx - SWIPE_TRIGGER) * 0.3)
+  if (swipeArmed.value && !was) navigator.vibrate?.(10)
+}
+function swipeEnd() {
+  // The tap that ends a swipe opens nothing.
+  if (sideways) { swallowClick = true; setTimeout(() => { swallowClick = false }, 400) }
+  sideways = false
+  if (swipeArmed.value) { lastTap = 0; emit('reply') }
+  swipe.value = 0
+  start = null
+}
 // A double tap on a phone gives a thumbs up (or takes it back), as in Telegram.
 let lastPointer = ''
 let lastTap = 0
 function tap() {
+  if (swallowClick) { swallowClick = false; return }
   const now = Date.now()
   if (lastPointer === 'touch' && canReact.value && now - lastTap < 300) {
     lastTap = 0
@@ -115,11 +150,22 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
 
 <template>
   <div class="flex flex-col" :class="own ? 'items-end' : 'items-start'">
-    <div class="group/bubble flex max-w-[85%] items-center gap-1 md:max-w-[70%]" :class="own && 'flex-row-reverse'">
+    <div class="relative flex w-full" :class="own ? 'justify-end' : 'justify-start'">
+    <span
+      v-if="swipe > 0" aria-hidden="true"
+      class="absolute left-2 top-1/2 flex size-8 items-center justify-center rounded-full transition-colors"
+      :class="swipeArmed ? 'bg-emerald-600 text-white' : 'bg-muted text-muted-foreground'"
+      :style="{ opacity: Math.min(1, swipe / 30), transform: `translateY(-50%) scale(${swipeArmed ? 1.1 : Math.min(1, swipe / SWIPE_TRIGGER)})` }"
+    ><IconArrowBackUp class="size-4" /></span>
+    <div
+      class="group/bubble flex max-w-[85%] items-center gap-1 md:max-w-[70%]" :class="[own && 'flex-row-reverse', !swipe && 'transition-transform']"
+      :style="swipe ? { transform: `translateX(${swipe}px)` } : undefined"
+    >
     <div
       class="relative min-w-0 rounded-2xl px-3 py-2 text-sm shadow-sm"
       :class="own ? 'rounded-br-sm bg-emerald-100 dark:bg-emerald-900/60' : 'rounded-bl-sm border bg-card'"
-      data-testid="bubble" @pointerdown="lastPointer = $event.pointerType" @click="tap"
+      data-testid="bubble" style="touch-action: pan-y"
+      @pointerdown="swipeStart" @pointermove="swipeMove" @pointerup="swipeEnd" @pointercancel="swipeEnd" @click="tap"
     >
       <p v-if="sender" class="mb-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">{{ sender }}</p>
 
@@ -235,6 +281,7 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
     >
       <IconMoodSmile class="size-5" />
     </button>
+    </div>
     </div>
 
     <div v-if="hasReactions" class="h-3.5" />

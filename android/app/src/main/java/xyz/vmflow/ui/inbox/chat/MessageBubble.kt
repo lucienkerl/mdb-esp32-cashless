@@ -1,5 +1,10 @@
 package xyz.vmflow.ui.inbox.chat
 
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.LaunchedEffect
@@ -110,6 +115,8 @@ class BubbleActions(
     val onReact: (WhatsAppMessage, String) -> Unit = { _, _ -> },
     /** Who reacted, from the chip on the bubble. */
     val onReactions: (WhatsAppMessage) -> Unit = {},
+    /** Swiped to the right: reply to it, as in WhatsApp. */
+    val onReply: (WhatsAppMessage) -> Unit = {},
 )
 
 @Composable
@@ -135,8 +142,61 @@ fun MessageBubble(
         topStart = if (own) 16.dp else top, topEnd = if (own) top else 16.dp,
         bottomStart = if (own) 16.dp else bottom, bottomEnd = if (own) bottom else 16.dp,
     )
+    // Swipe to the right to reply, as in WhatsApp: an arrow comes in, a tick at the point where letting go replies.
+    val canReply = windowOpen && message.wamid != null && info.unsent == null
+    val swipe = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val trigger = with(density) { 64.dp.toPx() }
+    val armed = swipe.value >= trigger
+    Box(Modifier.fillMaxWidth()) {
+    if (swipe.value > 0f) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 8.dp)
+                .size(32.dp)
+                .graphicsLayer {
+                    val p = (swipe.value / trigger).coerceIn(0f, 1f)
+                    alpha = p; scaleX = if (armed) 1.1f else p; scaleY = scaleX
+                }
+                .clip(CircleShape)
+                .background(if (armed) ChatGreen else colors.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.Reply, null, modifier = Modifier.size(18.dp),
+                tint = if (armed) Color.White else colors.onSurfaceVariant,
+            )
+        }
+    }
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { translationX = swipe.value }
+            .then(
+                if (!canReply) Modifier else Modifier.pointerInput(message.id) {
+                    var wasArmed = false
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (swipe.value >= trigger) actions.onReply(message)
+                            wasArmed = false
+                            scope.launch { swipe.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.6f)) }
+                        },
+                        onDragCancel = { scope.launch { swipe.animateTo(0f) } },
+                    ) { change, dx ->
+                        val next = swipe.value + if (swipe.value > trigger) dx * 0.3f else dx
+                        if (next <= 0f && swipe.value <= 0f) return@detectHorizontalDragGestures
+                        change.consume()
+                        scope.launch { swipe.snapTo(next.coerceIn(0f, trigger * 1.6f)) }
+                        val nowArmed = next >= trigger
+                        if (nowArmed && !wasArmed) haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        wasArmed = nowArmed
+                    }
+                },
+            )
+            .padding(vertical = 1.dp),
         horizontalAlignment = if (own) Alignment.End else Alignment.Start,
     ) {
         Box(Modifier.fillMaxWidth(0.85f), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
@@ -225,6 +285,7 @@ fun MessageBubble(
         if (state == DeliveryState.FAILED || state == DeliveryState.UNKNOWN) {
             Problem(message, state, info.unsent, windowOpen, busy, actions)
         }
+    }
     }
 }
 

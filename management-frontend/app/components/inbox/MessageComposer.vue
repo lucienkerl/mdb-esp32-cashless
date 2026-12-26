@@ -140,7 +140,7 @@ defineExpose({ add, putBack, focus: () => input.value?.focus() })
 
 <template>
   <div class="border-t bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-2">
-    <div v-if="replyLabel" class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-emerald-600 bg-muted px-3 py-1.5 text-sm">
+    <div v-if="replyLabel" data-testid="reply-bar" class="mb-2 flex items-start gap-2 rounded-md border-l-4 border-emerald-600 bg-muted px-3 py-1.5 text-sm">
       <div class="min-w-0 flex-1">
         <p class="text-xs font-medium text-emerald-700 dark:text-emerald-400">{{ replyLabel }}</p>
         <p class="truncate text-muted-foreground">{{ replyPreview }}</p>

@@ -177,6 +177,26 @@ describe('WhatsApp chat', () => {
     expect(sends.at(-1)).toMatchObject({ action: 'reaction', emoji: '' })
   })
 
+  it('replies when a message is swiped to the right on a phone', async () => {
+    const w = open()
+    await flushPromises()
+    const bubble = w.find('#wa-hallo [data-testid=bubble]')
+    const at = (x: number, y = 100) => ({ pointerType: 'touch', pointerId: 1, clientX: x, clientY: y })
+    // Mostly downwards: that is scrolling, not a reply.
+    await bubble.trigger('pointerdown', at(10))
+    await bubble.trigger('pointermove', at(30, 140))
+    await bubble.trigger('pointerup', at(30, 140))
+    expect(w.text()).not.toContain('Antwort an')
+    expect(w.find('[data-testid=reply-bar]').exists()).toBe(false)
+    await bubble.trigger('pointerdown', at(10))
+    await bubble.trigger('pointermove', at(40))
+    await bubble.trigger('pointermove', at(90))
+    await bubble.trigger('pointerup', at(90))
+    await bubble.trigger('click')
+    expect(w.find('[data-testid=reply-bar]').exists()).toBe(true)
+    expect(w.find('[data-testid=reaction-bar]').exists()).toBe(false)
+  })
+
   it('repeats a lost send with the same client_id and shows it once', async () => {
     vi.useFakeTimers()
     const w = open()

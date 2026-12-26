@@ -307,6 +307,7 @@ fun ChatScreen(
                 viewModel.react(message, emoji)
             },
             onReactions = { reactionsOf = it.id },
+            onReply = { viewModel.reply(it) },
         )
     }
 
