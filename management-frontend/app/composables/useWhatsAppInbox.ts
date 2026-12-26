@@ -22,7 +22,7 @@ export async function callWhatsApp<T>(
     typeof answer?.message === 'string' ? answer.message : null, answer)
 }
 
-const COLUMNS = 'id, channel_id, wa_user_id, wa_id, username, profile_name, custom_name, machine_id, status, unread_count, '
+const COLUMNS = 'id, channel_id, wa_user_id, wa_id, username, profile_name, custom_name, machine_id, status, unread_count, marked_unread, '
   + 'last_message_at, last_message_preview, last_message_type, last_message_direction, last_inbound_at'
 const PAGE = 1000
 
@@ -74,7 +74,7 @@ export function useWhatsAppInbox() {
   }
 
   /** Changes shown at once, taken back if the server refuses. */
-  async function update(id: string, patch: Partial<Pick<WhatsAppConversation, 'status' | 'machine_id' | 'custom_name'>>) {
+  async function update(id: string, patch: Partial<Pick<WhatsAppConversation, 'status' | 'machine_id' | 'custom_name' | 'marked_unread'>>) {
     const before = conversations.value.find(c => c.id === id)
     if (!before) return
     upsert({ ...before, ...patch })

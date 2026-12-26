@@ -212,7 +212,9 @@ describe('WhatsApp chat', () => {
   it('offers no input when the window is closed or WhatsApp is off', async () => {
     expect(open(iso(25 * 60)).find('textarea').exists()).toBe(false)
     expect(open(iso(5), false).find('textarea').exists()).toBe(false)
-    expect(open(iso(21 * 60)).text()).toMatch(/Noch (3 Std\. 0|2 Std\. 59) Min\. Zeit zum Antworten/)
+    // The exact closing time, not only how long is left.
+    const closes = new Date(Date.parse(iso(21 * 60)) + 24 * 3600_000).toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' })
+    expect(open(iso(21 * 60)).text()).toMatch(new RegExp(`Fenster schließt um (.*, )?${closes} \\(noch (3 Std\\. 0|2 Std\\. 59) Min\\.\\)`))
   })
 
   it('writes again after 24 hours only with a template, and says it costs money', async () => {
@@ -227,8 +229,9 @@ describe('WhatsApp chat', () => {
         : { data: { ok: true }, error: null })
     const w = open(iso(30 * 60))
     await flushPromises()
-    expect(w.text()).toContain('kostenpflichtig')
-    await w.findAll('button').find(b => b.text().includes('Vorlage senden'))!.trigger('click')
+    expect(w.text()).toContain('kostet bei Meta Geld')
+    expect(w.text()).toMatch(/Maria hat zuletzt am .+ geschrieben/)
+    await w.findAll('button').find(b => b.text() === 'Vorlage wählen')!.trigger('click')
     await flushPromises()
     const dialog = w.find('[role=dialog]')
     expect(dialog.text()).toContain('etwa 5 Cent')

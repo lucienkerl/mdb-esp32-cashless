@@ -2188,7 +2188,7 @@
     "typeWish": "Produktwunsch",
     "showOpen": "Nur offene",
     "showAll": "Alle Status",
-    "empty": "Der Posteingang ist leer.",
+    "empty": "Noch nichts da. Chats und Meldungen von der Automatenseite erscheinen hier.",
     "emptyHint": "Sobald Kunden ein Problem, Feedback oder einen Produktwunsch auf einer Automatenseite einreichen, erscheint es hier.",
     "unknownMachine": "Unbekannter Automat",
     "noReplyAddress": "Keine Antwortadresse angegeben",
@@ -2198,7 +2198,25 @@
     "status_new": "Neu",
     "status_reviewed": "Erledigt",
     "status_dismissed": "Abgelehnt",
-    "confirmDelete": "Diesen Eintrag endgültig löschen?"
+    "confirmDelete": "Diesen Eintrag endgültig löschen?",
+    "search": "Name, Nummer oder Text suchen",
+    "statusFilter": "Status",
+    "kindFilter": "Art",
+    "kind": {
+      "problem": "Störung",
+      "feedback": "Feedback",
+      "wish": "Wunsch"
+    },
+    "noMatches": "Hier ist nichts.",
+    "choose": "Wähle einen Chat oder eine Meldung aus.",
+    "fromMachinePage": "Von der Automatenseite",
+    "markedUnread": "Als ungelesen markiert",
+    "markUnread": "Als ungelesen markieren",
+    "markRead": "Als gelesen markieren",
+    "more": "Mehr zu {name}",
+    "moreActions": "Weitere Aktionen",
+    "toMachine": "Zum Automaten",
+    "replyByEmail": "Per E-Mail antworten ({email})"
   },
   "cashBook": {
     "title": "Kassenbuch",
@@ -3137,7 +3155,7 @@
     "machine": "Automat",
     "noMachine": "Kein Automat",
     "call": "{phone} anrufen",
-    "markDone": "Erledigt",
+    "markDone": "Als erledigt markieren",
     "reopen": "Wieder öffnen",
     "placeholder": "Nachricht",
     "captionPlaceholder": "Bildunterschrift (optional)",
@@ -3259,6 +3277,13 @@
         "network": "Keine Verbindung zum Server.",
         "other": "Senden hat nicht geklappt."
       }
-    }
+    },
+    "placeholderTo": "Nachricht an {name}",
+    "closesAt": "Fenster schließt um {time} (noch {left})",
+    "closedSince": "{name} hat zuletzt am {time} geschrieben",
+    "closedNever": "{name} hat noch nicht geschrieben",
+    "closedHint": "Das 24-Stunden-Fenster ist zu. Erneut kontaktieren geht nur mit einer Vorlage und kostet bei Meta Geld (ca. 5 Cent).",
+    "chooseTemplate": "Vorlage wählen",
+    "you": "Du"
   }
 }

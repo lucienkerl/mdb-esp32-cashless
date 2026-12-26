@@ -23,6 +23,8 @@ export interface WhatsAppConversation {
   machine_id: string | null
   status: 'open' | 'done'
   unread_count: number
+  /** Put back on unread by a member; cleared when somebody opens the chat. */
+  marked_unread?: boolean
   last_message_at: string | null
   last_message_preview: string | null
   last_message_type: MessageType | null
@@ -100,8 +102,8 @@ export function filterConversations(
   const digits = q.replace(/\D/g, '')
   return list
     .filter((c) => {
-      if (filter === 'open' && c.status !== 'open' && c.unread_count === 0) return false
-      if (filter === 'unread' && c.unread_count === 0) return false
+      if (filter === 'open' && c.status !== 'open' && !isUnread(c)) return false
+      if (filter === 'unread' && !isUnread(c)) return false
       if (filter === 'done' && c.status !== 'done') return false
       if (!q) return true
       return [c.custom_name, c.profile_name, c.username, c.last_message_preview]
@@ -113,8 +115,12 @@ export function filterConversations(
       || a.id.localeCompare(b.id))
 }
 
-export function unreadChats(list: readonly Pick<WhatsAppConversation, 'unread_count'>[]): number {
-  return list.filter(c => c.unread_count > 0).length
+/** A chat counts as unread with unread messages or when somebody put it back on unread. */
+export const isUnread = (c: Pick<WhatsAppConversation, 'unread_count' | 'marked_unread'>) =>
+  c.unread_count > 0 || !!c.marked_unread
+
+export function unreadChats(list: readonly Pick<WhatsAppConversation, 'unread_count' | 'marked_unread'>[]): number {
+  return list.filter(isUnread).length
 }
 
 // ── Messages ────────────────────────────────────────────────────────────────

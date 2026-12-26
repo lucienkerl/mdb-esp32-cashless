@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { formatBytes, MAX_CAPTION, MAX_TEXT, MAX_UPLOAD_BYTES, mediaKind } from '~/lib/whatsapp'
 import VoiceRecorder from './VoiceRecorder.vue'
 
-const props = defineProps<{ conversationId: string, replyLabel: string | null, replyPreview: string | null, newestId: string | null }>()
+const props = defineProps<{ conversationId: string, replyLabel: string | null, replyPreview: string | null, newestId: string | null, recipient?: string }>()
 const emit = defineEmits<{
   text: [text: string, seenId: string | null]
   files: [files: File[], caption: string, seenId: string | null]
@@ -180,7 +180,7 @@ defineExpose({ add, putBack, focus: () => input.value?.focus() })
         <textarea
           ref="input" v-model="text" rows="1"
           class="max-h-40 min-h-10 flex-1 resize-none rounded-2xl border border-input bg-background px-4 py-2 text-base focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
-          :placeholder="files.length ? t('whatsapp.captionPlaceholder') : t('whatsapp.placeholder')"
+          :placeholder="files.length ? t('whatsapp.captionPlaceholder') : recipient ? t('whatsapp.placeholderTo', { name: recipient }) : t('whatsapp.placeholder')"
           :aria-label="t('whatsapp.placeholder')"
           @keydown.enter="enter" @paste="paste"
         />

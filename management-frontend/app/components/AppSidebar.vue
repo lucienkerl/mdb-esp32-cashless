@@ -40,6 +40,12 @@ const { t } = useI18n()
 const { organization, role } = useOrganization()
 const { unread: whatsappUnread, start: startWhatsApp } = useWhatsAppInbox()
 if (import.meta.client) startWhatsApp()
+// One counter for everything open in the inbox: unread chats + new tickets.
+const { openTickets, load: loadTickets } = useInboxTickets()
+if (import.meta.client) {
+  watch(() => organization.value?.id, (id) => { if (id) loadTickets() }, { immediate: true })
+  useAppResume().onResume(loadTickets)
+}
 const { isPlatformAdmin, checkIsPlatformAdmin } = usePlatformAdmin()
 onMounted(() => { checkIsPlatformAdmin().catch(() => {}) })
 const config = useRuntimeConfig()
@@ -111,7 +117,7 @@ const navGroups = computed(() => {
           title: t('nav.inbox'),
           url: "/inbox",
           icon: IconInbox,
-          badge: whatsappUnread.value,
+          badge: whatsappUnread.value + openTickets.value,
         },
       ],
     },

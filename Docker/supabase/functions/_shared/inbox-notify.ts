@@ -53,7 +53,7 @@ export async function getInboxBadges(
         .from('whatsapp_conversations')
         .select('id', { count: 'exact', head: true })
         .eq('company_id', companyId)
-        .gt('unread_count', 0),
+        .or('unread_count.gt.0,marked_unread.is.true'),
     ])
     if (fbRes.error || wishRes.error) throw fbRes.error ?? wishRes.error
     const tickets = (fbRes.count ?? 0) + (wishRes.count ?? 0)

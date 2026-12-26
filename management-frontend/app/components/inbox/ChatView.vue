@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { IconArrowDown, IconArrowLeft, IconCheck, IconEye, IconLoader2, IconPencil, IconPhone, IconRotate, IconX } from '@tabler/icons-vue'
+import { IconArrowDown, IconArrowLeft, IconBuildingStore, IconCheck, IconClock, IconDots, IconEye, IconLoader2, IconMail, IconPencil, IconPhone, IconRotate, IconX } from '@tabler/icons-vue'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { avatarClass, initials } from '~/lib/inbox'
 import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
 import { activeColleagues, conversationName, presenceLabel, windowLeftMs, windowNotice, type Presence, type WhatsAppConversation, type WhatsAppTemplate } from '~/lib/whatsapp'
 import type { ChatMessage } from '~/composables/useWhatsAppChat'
@@ -19,7 +21,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   back: []
   typing: [active: boolean]
-  update: [patch: Partial<Pick<WhatsAppConversation, 'status' | 'machine_id' | 'custom_name'>>]
+  update: [patch: Partial<Pick<WhatsAppConversation, 'status' | 'machine_id' | 'custom_name' | 'marked_unread'>>]
 }>()
 const { t, te, locale } = useI18n()
 const user = useSupabaseUser() as any
@@ -51,6 +53,17 @@ const timeLeft = computed(() => {
   const minutes = Math.ceil(left.value / 60_000)
   return t('whatsapp.timeLeft', { h: Math.floor(minutes / 60), m: minutes % 60 })
 })
+/** "23:41" today, "Sa., 27.12., 09:12" on another day. */
+function exactTime(ms: number): string {
+  const d = new Date(ms)
+  const time = d.toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === new Date(now.value).toDateString()) return time
+  return `${d.toLocaleDateString(locale.value, { weekday: 'short', day: 'numeric', month: 'numeric' })}, ${time}`
+}
+const lastInbound = computed(() => Date.parse(props.conversation.last_inbound_at ?? '') || 0)
+const closesAt = computed(() => exactTime(lastInbound.value + 24 * 60 * 60 * 1000))
+const lastWrote = computed(() => (lastInbound.value ? exactTime(lastInbound.value) : null))
+const machineName = computed(() => props.machines.find(x => x.id === props.conversation.machine_id)?.name ?? null)
 
 // ── Rows ────────────────────────────────────────────────────────────────────
 const day = (iso: string) => new Date(iso).toDateString()
@@ -69,8 +82,8 @@ const rows = computed(() => {
   const byWamid = new Map(messages.value.filter(m => m.wamid).map(m => [m.wamid!, m]))
   return messages.value.map((m, i) => {
     const before = messages.value[i - 1]
+    const after = messages.value[i + 1]
     const target = m.reply_to_wamid ? byWamid.get(m.reply_to_wamid) : undefined
-    const colleague = m.direction === 'out' && m.sent_by && m.sent_by !== me.value
     return {
       m,
       // Survives the switch from the local copy to the server's row.
@@ -78,7 +91,12 @@ const rows = computed(() => {
       day: !before || day(before.wa_timestamp) !== day(m.wa_timestamp) ? dayLabel(m.wa_timestamp) : null,
       quoted: !m.reply_to_wamid ? undefined : target ? { name: author(target), preview: describe(target) } : null,
       quotedKey: target ? target.client_id ?? target.id : null,
-      sender: colleague && before?.sent_by !== m.sent_by ? names.get(m.sent_by!) || null : null,
+      // Who in the team wrote it, once per run of replies.
+      sender: m.direction === 'out' && m.sent_by && (before?.direction !== 'out' || before.sent_by !== m.sent_by)
+        ? names.get(m.sent_by) || (m.sent_by === me.value ? t('whatsapp.you') : null) : null,
+      // Messages in a row from the same side sit closer together.
+      tight: !!after && after.direction === m.direction && after.sent_by === m.sent_by
+        && day(after.wa_timestamp) === day(m.wa_timestamp),
     }
   })
 })
@@ -230,30 +248,58 @@ function drop(e: DragEvent) {
         <button type="submit" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('common.save')"><IconCheck class="size-5" /></button>
         <button type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('common.cancel')" @click="renaming = false"><IconX class="size-5" /></button>
       </form>
-      <div v-else class="min-w-0 flex-1">
-        <button type="button" class="group flex max-w-full items-center gap-1.5" :title="t('whatsapp.rename')" @click="newName = conversation.custom_name ?? ''; renaming = true">
-          <span class="truncate font-semibold">{{ name }}</span>
-          <IconPencil class="size-3.5 shrink-0 text-muted-foreground" />
-        </button>
-        <select
-          :value="conversation.machine_id ?? ''" :aria-label="t('whatsapp.machine')"
-          class="max-w-full truncate bg-transparent text-xs text-muted-foreground"
-          @change="emit('update', { machine_id: ($event.target as HTMLSelectElement).value || null })"
-        >
-          <option value="">{{ t('whatsapp.noMachine') }}</option>
-          <option v-for="x in machines" :key="x.id" :value="x.id">{{ x.name }}</option>
-        </select>
-      </div>
-      <a v-if="phone" :href="`tel:${phone}`" class="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.call', { phone })" :title="phone">
+      <template v-else>
+        <span class="hidden size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold sm:flex" :class="avatarClass(conversation.id)" aria-hidden="true">
+          {{ initials(conversation) }}
+        </span>
+        <div class="min-w-0 flex-1">
+          <p class="truncate font-semibold">{{ name }}</p>
+          <div class="flex min-w-0 items-center gap-2">
+            <label
+              class="relative inline-flex min-w-0 max-w-[60%] items-center rounded border px-1.5 py-px text-[11px] font-semibold"
+              :class="conversation.machine_id ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'border-dashed text-muted-foreground'"
+            >
+              <span class="truncate">{{ machineName ?? t('whatsapp.noMachine') }}</span><span aria-hidden="true" class="ml-1">▾</span>
+              <select
+                :value="conversation.machine_id ?? ''" :aria-label="t('whatsapp.machine')" class="absolute inset-0 cursor-pointer opacity-0"
+                @change="emit('update', { machine_id: ($event.target as HTMLSelectElement).value || null })"
+              >
+                <option value="">{{ t('whatsapp.noMachine') }}</option>
+                <option v-for="x in machines" :key="x.id" :value="x.id">{{ x.name }}</option>
+              </select>
+            </label>
+            <span v-if="phone" class="hidden truncate text-[11px] text-muted-foreground sm:inline">{{ phone }}</span>
+          </div>
+        </div>
+      </template>
+      <a v-if="phone && !renaming" :href="`tel:${phone}`" class="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.call', { phone })" :title="phone">
         <IconPhone class="size-5" />
       </a>
       <button
-        type="button" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-3 text-xs font-medium hover:bg-muted"
+        v-if="!renaming" type="button" class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border px-3 text-xs font-medium hover:bg-muted"
         @click="emit('update', { status: conversation.status === 'open' ? 'done' : 'open' })"
       >
         <component :is="conversation.status === 'open' ? IconCheck : IconRotate" class="size-4" />
-        {{ conversation.status === 'open' ? t('whatsapp.markDone') : t('whatsapp.reopen') }}
+        <span class="hidden sm:inline">{{ conversation.status === 'open' ? t('whatsapp.markDone') : t('whatsapp.reopen') }}</span>
       </button>
+      <DropdownMenu v-if="!renaming">
+        <DropdownMenuTrigger as-child>
+          <button type="button" class="flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-muted data-[state=open]:bg-muted" :aria-label="t('inbox.moreActions')">
+            <IconDots class="size-5" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="z-[70] w-56">
+          <DropdownMenuItem @select="emit('update', { marked_unread: true })">
+            <IconMail class="size-4" /> {{ t('inbox.markUnread') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="newName = conversation.custom_name ?? ''; renaming = true">
+            <IconPencil class="size-4" /> {{ t('whatsapp.rename') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem v-if="conversation.machine_id" as-child>
+            <NuxtLink :to="`/machines/${conversation.machine_id}`"><IconBuildingStore class="size-4" /> {{ t('inbox.toMachine') }}</NuxtLink>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </header>
 
     <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/30 px-3 py-4 md:px-6" @scroll.passive="scrolled">
@@ -265,7 +311,7 @@ function drop(e: DragEvent) {
       <template v-for="r in rows" :key="r.key">
         <p v-if="r.day" class="my-3 text-center text-xs text-muted-foreground"><span class="rounded-full bg-background px-3 py-1 shadow-sm">{{ r.day }}</span></p>
         <MessageBubble
-          :id="`wa-${r.key}`" class="mb-2" :message="r.m" :quoted="r.quoted" :sender="r.sender"
+          :id="`wa-${r.key}`" :class="r.tight ? 'mb-0.5' : 'mb-3'" :message="r.m" :quoted="r.quoted" :sender="r.sender"
           :window-open="notice !== 'closed' && channelEnabled" :selected="selected === r.key" :file-url="chat.fileUrl"
           @select="selected = selected === r.key ? null : r.key"
           @reply="reply(r.m)" @react="react(r.m, $event)" @retry="retry(r.m)" @discard="chat.discard(r.m)"
@@ -285,14 +331,19 @@ function drop(e: DragEvent) {
 
     <p v-if="problem" class="border-t bg-destructive/10 px-4 py-2 text-sm text-destructive" role="alert">{{ problem }}</p>
     <p v-if="!channelEnabled" class="border-t px-4 py-4 text-center text-sm text-muted-foreground">{{ t('whatsapp.errors.channel_disabled') }}</p>
-    <div v-else-if="notice === 'closed'" class="border-t px-4 py-3 text-center text-sm text-muted-foreground">
-      <p>{{ t('whatsapp.windowClosed') }}</p>
-      <button type="button" class="mt-2 h-9 rounded-md border bg-background px-3 text-xs font-medium text-foreground hover:bg-muted" @click="templateOpen = true">
-        {{ t('whatsapp.openTemplate') }}
+    <div v-else-if="notice === 'closed'" class="flex flex-wrap items-center gap-3 border-t px-4 py-3">
+      <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100" aria-hidden="true">
+        <IconClock class="size-5" />
+      </span>
+      <div class="min-w-0 flex-1 text-sm">
+        <p class="font-medium">{{ lastWrote ? t('whatsapp.closedSince', { name, time: lastWrote }) : t('whatsapp.closedNever', { name }) }}</p>
+        <p class="text-xs text-muted-foreground">{{ t('whatsapp.closedHint') }}</p>
+      </div>
+      <button type="button" class="h-10 shrink-0 rounded-md bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700" @click="templateOpen = true">
+        {{ t('whatsapp.chooseTemplate') }}
       </button>
     </div>
     <template v-else>
-      <p v-if="notice === 'closing'" class="border-t bg-amber-500/10 px-4 py-1.5 text-center text-xs text-amber-800 dark:text-amber-300">{{ t('whatsapp.windowClosing', { time: timeLeft }) }}</p>
       <div v-if="fasterReply" class="border-t border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm" role="alertdialog" :aria-label="t('whatsapp.fasterReply', { name: fasterReply.name })">
         <p class="font-medium">{{ t('whatsapp.fasterReply', { name: fasterReply.name }) }}</p>
         <p class="line-clamp-3 text-muted-foreground [overflow-wrap:anywhere]">„{{ fasterReply.text }}“</p>
@@ -301,15 +352,21 @@ function drop(e: DragEvent) {
           <button type="button" class="h-9 rounded-md border bg-background px-3 text-xs font-medium hover:bg-muted" @click="sendHeld">{{ t('whatsapp.sendAnyway') }}</button>
         </div>
       </div>
-      <p
-        v-else-if="colleagues" class="flex items-center gap-2 border-t px-4 py-1.5 text-xs" role="status"
-        :class="colleagues.state === 'typing' ? 'bg-amber-500/10 font-medium text-amber-800 dark:text-amber-300' : 'text-muted-foreground'"
-      >
-        <component :is="colleagues.state === 'typing' ? IconPencil : IconEye" class="size-4 shrink-0" />
-        {{ t(`whatsapp.presence.${colleagues.state}`, { names: colleagues.names }) }}
-      </p>
+      <!-- One line above the field: when the window closes, who else is here. -->
+      <div v-else-if="notice === 'closing' || colleagues" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 pt-2 text-xs" role="status">
+        <span v-if="notice === 'closing'" class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+          <IconClock class="size-3.5" /> {{ t('whatsapp.closesAt', { time: closesAt, left: timeLeft }) }}
+        </span>
+        <span
+          v-if="colleagues" class="inline-flex items-center gap-1"
+          :class="colleagues.state === 'typing' ? 'font-medium text-amber-800 dark:text-amber-300' : 'text-muted-foreground'"
+        >
+          <component :is="colleagues.state === 'typing' ? IconPencil : IconEye" class="size-3.5 shrink-0" />
+          {{ t(`whatsapp.presence.${colleagues.state}`, { names: colleagues.names }) }}
+        </span>
+      </div>
       <MessageComposer
-        :key="conversation.id" ref="composer" :conversation-id="conversation.id" :newest-id="newestId"
+        :key="conversation.id" ref="composer" :conversation-id="conversation.id" :newest-id="newestId" :recipient="name"
         :reply-label="replyTo ? author(replyTo) : null" :reply-preview="replyTo ? describe(replyTo) : null"
         @text="sendText" @files="sendFiles" @voice="sendVoice" @typing="emit('typing', $event)" @cancel-reply="replyTo = null"
       />

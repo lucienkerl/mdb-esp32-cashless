@@ -2188,7 +2188,7 @@
     "typeWish": "Souhait de produit",
     "showOpen": "Ouverts uniquement",
     "showAll": "Tous les statuts",
-    "empty": "Votre boîte de réception est vide.",
+    "empty": "Rien pour l’instant. Les chats et signalements de la page du distributeur apparaissent ici.",
     "emptyHint": "Quand des clients soumettent un problème, un retour ou un souhait de produit depuis une page de machine, cela apparaîtra ici.",
     "unknownMachine": "Machine inconnue",
     "noReplyAddress": "Aucune adresse de réponse fournie",
@@ -2198,7 +2198,25 @@
     "status_new": "Nouveau",
     "status_reviewed": "Examiné",
     "status_dismissed": "Rejeté",
-    "confirmDelete": "Supprimer définitivement cette entrée ?"
+    "confirmDelete": "Supprimer définitivement cette entrée ?",
+    "search": "Rechercher nom, numéro ou texte",
+    "statusFilter": "Statut",
+    "kindFilter": "Type",
+    "kind": {
+      "problem": "Panne",
+      "feedback": "Avis",
+      "wish": "Souhait"
+    },
+    "noMatches": "Rien ici.",
+    "choose": "Choisissez un chat ou un signalement.",
+    "fromMachinePage": "Depuis la page du distributeur",
+    "markedUnread": "Marqué comme non lu",
+    "markUnread": "Marquer comme non lu",
+    "markRead": "Marquer comme lu",
+    "more": "Plus pour {name}",
+    "moreActions": "Autres actions",
+    "toMachine": "Vers le distributeur",
+    "replyByEmail": "Répondre par e-mail ({email})"
   },
   "cashBook": {
     "title": "Caisse",
@@ -3137,7 +3155,7 @@
     "machine": "Machine",
     "noMachine": "Aucune machine",
     "call": "Appeler {phone}",
-    "markDone": "Terminé",
+    "markDone": "Marquer comme traité",
     "reopen": "Rouvrir",
     "placeholder": "Message",
     "captionPlaceholder": "Légende (facultatif)",
@@ -3259,6 +3277,13 @@
         "network": "Pas de connexion au serveur.",
         "other": "L’envoi a échoué."
       }
-    }
+    },
+    "placeholderTo": "Message à {name}",
+    "closesAt": "La fenêtre se ferme à {time} (encore {left})",
+    "closedSince": "{name} a écrit pour la dernière fois le {time}",
+    "closedNever": "{name} n’a pas encore écrit",
+    "closedHint": "La fenêtre de 24 heures est fermée. Recontacter cette personne nécessite un modèle et est facturé par Meta (environ 5 centimes).",
+    "chooseTemplate": "Choisir un modèle",
+    "you": "Vous"
   }
 }

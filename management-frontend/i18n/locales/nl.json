@@ -2188,7 +2188,7 @@
     "typeWish": "Productwens",
     "showOpen": "Enkel open",
     "showAll": "Alle statussen",
-    "empty": "Uw inbox is leeg.",
+    "empty": "Nog niets. Chats en meldingen van de automaatpagina verschijnen hier.",
     "emptyHint": "Wanneer klanten een probleem, feedback of productwens indienen vanaf een machinepagina, verschijnt dit hier.",
     "unknownMachine": "Onbekende machine",
     "noReplyAddress": "Geen antwoordadres opgegeven",
@@ -2198,7 +2198,25 @@
     "status_new": "Nieuw",
     "status_reviewed": "Bekeken",
     "status_dismissed": "Afgewezen",
-    "confirmDelete": "Deze vermelding definitief verwijderen?"
+    "confirmDelete": "Deze vermelding definitief verwijderen?",
+    "search": "Zoek naam, nummer of tekst",
+    "statusFilter": "Status",
+    "kindFilter": "Soort",
+    "kind": {
+      "problem": "Storing",
+      "feedback": "Feedback",
+      "wish": "Wens"
+    },
+    "noMatches": "Hier staat niets.",
+    "choose": "Kies een chat of een melding.",
+    "fromMachinePage": "Van de automaatpagina",
+    "markedUnread": "Als ongelezen gemarkeerd",
+    "markUnread": "Als ongelezen markeren",
+    "markRead": "Als gelezen markeren",
+    "more": "Meer voor {name}",
+    "moreActions": "Meer acties",
+    "toMachine": "Naar de automaat",
+    "replyByEmail": "Antwoorden per e-mail ({email})"
   },
   "cashBook": {
     "title": "Kasboek",
@@ -3137,7 +3155,7 @@
     "machine": "Automaat",
     "noMachine": "Geen automaat",
     "call": "{phone} bellen",
-    "markDone": "Afgerond",
+    "markDone": "Als afgehandeld markeren",
     "reopen": "Heropenen",
     "placeholder": "Bericht",
     "captionPlaceholder": "Bijschrift (optioneel)",
@@ -3259,6 +3277,13 @@
         "network": "Geen verbinding met de server.",
         "other": "Versturen is niet gelukt."
       }
-    }
+    },
+    "placeholderTo": "Bericht aan {name}",
+    "closesAt": "Venster sluit om {time} (nog {left})",
+    "closedSince": "{name} schreef laatst op {time}",
+    "closedNever": "{name} heeft nog niet geschreven",
+    "closedHint": "Het 24-uursvenster is dicht. Opnieuw contact opnemen kan alleen met een sjabloon en Meta rekent daarvoor (ca. 5 cent).",
+    "chooseTemplate": "Sjabloon kiezen",
+    "you": "Jij"
   }
 }

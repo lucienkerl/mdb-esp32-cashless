@@ -2188,7 +2188,7 @@
     "typeWish": "Product wish",
     "showOpen": "Open only",
     "showAll": "All statuses",
-    "empty": "Your inbox is empty.",
+    "empty": "Nothing yet. Chats and reports from the machine page show up here.",
     "emptyHint": "When customers submit a problem, feedback or product wish from a machine page, it will appear here.",
     "unknownMachine": "Unknown machine",
     "noReplyAddress": "No reply address provided",
@@ -2198,7 +2198,25 @@
     "status_new": "New",
     "status_reviewed": "Reviewed",
     "status_dismissed": "Dismissed",
-    "confirmDelete": "Delete this entry permanently?"
+    "confirmDelete": "Delete this entry permanently?",
+    "search": "Search name, number or text",
+    "statusFilter": "Status",
+    "kindFilter": "Kind",
+    "kind": {
+      "problem": "Fault",
+      "feedback": "Feedback",
+      "wish": "Wish"
+    },
+    "noMatches": "Nothing here.",
+    "choose": "Pick a chat or a report.",
+    "fromMachinePage": "From the machine page",
+    "markedUnread": "Marked as unread",
+    "markUnread": "Mark as unread",
+    "markRead": "Mark as read",
+    "more": "More for {name}",
+    "moreActions": "More actions",
+    "toMachine": "Go to machine",
+    "replyByEmail": "Reply by email ({email})"
   },
   "cashBook": {
     "title": "Cash Book",
@@ -3137,7 +3155,7 @@
     "machine": "Machine",
     "noMachine": "No machine",
     "call": "Call {phone}",
-    "markDone": "Done",
+    "markDone": "Mark as done",
     "reopen": "Reopen",
     "placeholder": "Message",
     "captionPlaceholder": "Caption (optional)",
@@ -3259,6 +3277,13 @@
         "network": "No connection to the server.",
         "other": "Sending did not work."
       }
-    }
+    },
+    "placeholderTo": "Message to {name}",
+    "closesAt": "Window closes at {time} ({left} left)",
+    "closedSince": "{name} last wrote on {time}",
+    "closedNever": "{name} has not written yet",
+    "closedHint": "The 24-hour window is closed. Contacting them again needs a template and is charged by Meta (about 5 cents).",
+    "chooseTemplate": "Choose template",
+    "you": "You"
   }
 }
