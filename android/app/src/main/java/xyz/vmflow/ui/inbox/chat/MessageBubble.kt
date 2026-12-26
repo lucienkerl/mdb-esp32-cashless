@@ -131,15 +131,6 @@ fun MessageBubble(
         modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
         horizontalAlignment = if (own) Alignment.End else Alignment.Start,
     ) {
-        info.sender?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Medium,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-            )
-        }
         Box(Modifier.fillMaxWidth(0.85f), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
             Column(
                 modifier = Modifier
@@ -156,6 +147,16 @@ fun MessageBubble(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                // Who in the team wrote it, inside the bubble like on the web.
+                info.sender?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF6EE7B7) else Color(0xFF047857),
+                        maxLines = 1,
+                    )
+                }
                 info.quote?.let { quote ->
                     QuoteBox(
                         name = quote.name,
