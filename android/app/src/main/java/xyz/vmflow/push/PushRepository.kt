@@ -14,8 +14,10 @@ import io.ktor.http.contentType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import xyz.vmflow.BuildConfig
 import xyz.vmflow.VMflowApp
 import xyz.vmflow.data.AuthRepository
@@ -31,6 +33,13 @@ import kotlin.coroutines.resumeWithException
 // server sends to the classic token.
 @Suppress("DEPRECATION")
 object PushRepository {
+    /**
+     * Push types beyond the original ones that this app can show and open.
+     * Sent with every registration; the server sends a newer type only to
+     * phones that list it (functions/_shared/push-capabilities.ts).
+     */
+    val PUSH_CAPABILITIES = listOf("whatsapp")
+
     private val prefs get() = VMflowApp.instance.getSharedPreferences("vmflow_push", Context.MODE_PRIVATE)
 
     var isConfigured = false
@@ -98,6 +107,7 @@ object PushRepository {
                 buildJsonObject {
                     put("fcm_token", token)
                     put("platform", "android")
+                    putJsonArray("capabilities") { PUSH_CAPABILITIES.forEach { add(it) } }
                 }.toString(),
             )
         }

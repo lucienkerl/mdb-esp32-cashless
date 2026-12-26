@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { parseCapabilities } from '../_shared/push-capabilities.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -32,6 +33,9 @@ Deno.serve(async (req) => {
 
     if (req.method === 'POST') {
       const userAgent = req.headers.get('User-Agent') ?? null
+      // Which push types the app understands; missing = an app from before
+      // that, which only gets the old types (_shared/push-capabilities.ts).
+      const capabilities = parseCapabilities(body.capabilities)
 
       if (body.fcm_token) {
         // Native registration (iOS/Android via APNs/FCM).
@@ -63,6 +67,7 @@ Deno.serve(async (req) => {
             platform,
             user_agent: userAgent,
             apns_topic: body.bundle_id ?? null,
+            capabilities,
           })
 
         if (error) throw error
@@ -94,6 +99,7 @@ Deno.serve(async (req) => {
               auth: keys.auth,
               platform: 'web',
               user_agent: userAgent,
+              capabilities,
             },
             { onConflict: 'user_id,endpoint' },
           )

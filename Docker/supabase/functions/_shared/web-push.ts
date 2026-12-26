@@ -11,6 +11,7 @@
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normalizeLocale, type Locale } from './notification-i18n.ts'
 import { loadRecipientIds } from './notification-recipients.ts'
+import { badgeFor, subscriptionAccepts } from './push-capabilities.ts'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -23,6 +24,8 @@ interface PushSubscription {
   platform: 'web' | 'android' | 'ios'
   fcm_token: string | null
   apns_topic: string | null
+  /** What the app said it understands (push-capabilities.ts); null = app from before that. */
+  capabilities: string[] | null
 }
 
 interface VapidConfig {
@@ -54,6 +57,12 @@ export interface PushPayload {
    * (browsers don't surface a badge count we can drive from server-side).
    */
   badge?: number
+  /**
+   * The badge for an app without the WhatsApp inbox, which can neither show
+   * nor clear unread chats (push-capabilities.ts `badgeFor`). Unset = `badge`.
+   * Never sent to the device itself.
+   */
+  badgeWithoutWhatsapp?: number
 }
 
 // ─── Base64url helpers ──────────────────────────────────────────────────────
@@ -702,14 +711,17 @@ export async function sendPushToUsers(
 
   const { data: allSubs, error: subsError } = await adminClient
     .from('push_subscriptions')
-    .select('id, endpoint, p256dh, auth, user_id, platform, fcm_token, apns_topic')
+    .select('id, endpoint, p256dh, auth, user_id, platform, fcm_token, apns_topic, capabilities')
     .in('user_id', [...recipientIds])
 
   if (subsError || !allSubs || allSubs.length === 0) {
     return { sent: 0, expired: 0 }
   }
 
-  const subscriptions = allSubs as PushSubscription[]
+  // A type newer than the app on a device never reaches that device: an old
+  // app would show it without being able to open it (push-capabilities.ts).
+  const subscriptions = (allSubs as PushSubscription[])
+    .filter((s) => subscriptionAccepts(s, notificationType))
 
   if (subscriptions.length === 0) {
     return { sent: 0, expired: 0 }
@@ -746,7 +758,12 @@ export async function sendPushToUsers(
   // Dispatch per locale group — each group sees a freshly-built payload
   // in its language.
   for (const [locale, groupSubs] of groupedByLocale) {
-    const payload = buildPayload(locale)
+    const built = buildPayload(locale)
+    // The badge can differ per device (push-capabilities.ts `badgeFor`).
+    const payloadFor = (sub: PushSubscription): PushPayload => {
+      const { badgeWithoutWhatsapp: _drop, ...rest } = built
+      return { ...rest, badge: badgeFor(built, sub) }
+    }
 
     const webSubs = groupSubs.filter(
       (s) => s.platform === 'web' && s.endpoint && s.p256dh && s.auth,
@@ -761,7 +778,7 @@ export async function sendPushToUsers(
           try {
             const response = await sendPushNotification(
               { endpoint: sub.endpoint!, p256dh: sub.p256dh!, auth: sub.auth! },
-              payload,
+              payloadFor(sub),
               vapid,
             )
             if (response.ok || response.status === 201) {
@@ -788,7 +805,7 @@ export async function sendPushToUsers(
             const perSubConfig = sub.apns_topic
               ? { ...apnsConfig!, topic: sub.apns_topic }
               : apnsConfig!
-            const result = await sendApnsNotification(sub.fcm_token!, payload, perSubConfig)
+            const result = await sendApnsNotification(sub.fcm_token!, payloadFor(sub), perSubConfig)
             if (result.ok) {
               sent++
             } else if (result.expired) {
@@ -810,7 +827,7 @@ export async function sendPushToUsers(
             const result = await sendFcmNotification(
               sub.fcm_token!,
               'android',
-              payload,
+              payloadFor(sub),
               fcmServiceAccount!,
             )
             if (result.ok) {

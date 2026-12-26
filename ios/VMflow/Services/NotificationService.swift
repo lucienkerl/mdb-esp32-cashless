@@ -135,6 +135,17 @@ final class NotificationService: ObservableObject {
         client.auth.currentUser.map { "\(SupabaseService.shared.supabaseURL.absoluteString)|\($0.id.uuidString)" }
     }
 
+    /// Push types beyond the original ones that this app can show and open.
+    /// Sent with every registration; the server sends a newer type only to
+    /// devices that list it (`functions/_shared/push-capabilities.ts`).
+    static let pushCapabilities = ["whatsapp"]
+
+    /// What a registration covered: owner plus capabilities, so an update that
+    /// learns a new push type registers again even though the token is the same.
+    private static func registrationStamp(_ owner: String) -> String {
+        "\(owner)|\(Self.pushCapabilities.joined(separator: ","))"
+    }
+
     private init() {}
 
     // MARK: - Permission
@@ -170,7 +181,7 @@ final class NotificationService: ObservableObject {
         self.deviceToken = token
 
         // Only re-register if token or user changed, or never registered
-        if token != previousToken || UserDefaults.standard.string(forKey: registeredForKey) != currentOwner {
+        if token != previousToken || UserDefaults.standard.string(forKey: registeredForKey) != currentOwner.map(Self.registrationStamp) {
             Task { await registerWithBackend(token: token) }
         }
     }
@@ -195,6 +206,7 @@ final class NotificationService: ObservableObject {
                 let fcm_token: String
                 let platform: String
                 let bundle_id: String?
+                let capabilities: [String]
             }
 
             try await client.functions.invoke(
@@ -202,12 +214,13 @@ final class NotificationService: ObservableObject {
                 options: .init(body: RegisterBody(
                     fcm_token: token,
                     platform: "ios",
-                    bundle_id: Bundle.main.bundleIdentifier
+                    bundle_id: Bundle.main.bundleIdentifier,
+                    capabilities: Self.pushCapabilities
                 ))
             )
 
             UserDefaults.standard.set(token, forKey: tokenKey)
-            UserDefaults.standard.set(owner, forKey: registeredForKey)
+            UserDefaults.standard.set(Self.registrationStamp(owner), forKey: registeredForKey)
             print("[Push] Registered device token with backend")
         } catch {
             print("[Push] Backend registration failed: \(error)")

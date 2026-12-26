@@ -9,7 +9,7 @@
  * when the database failed. Redelivery is harmless, the RPCs are idempotent.
  */
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { getOpenInboxCount } from '../_shared/inbox-notify.ts'
+import { getInboxBadges } from '../_shared/inbox-notify.ts'
 import { notifyUsers } from '../_shared/notify.ts'
 import { parseWebhook, type MessageEvent, type WhatsAppEvent } from '../_shared/whatsapp/parse.ts'
 import { whatsappEnabled } from '../_shared/whatsapp/caller.ts'
@@ -100,12 +100,12 @@ async function push(
   event: MessageEvent,
   row: { message_id: string; conversation_id: string; display_name: string | null },
 ) {
-  const badge = await getOpenInboxCount(db, channel.company_id)
+  const badges = await getInboxBadges(db, channel.company_id)
   return notifyUsers(db, channel.company_id, 'whatsapp', (locale) => ({
     title: row.display_name ?? 'WhatsApp',
     // Without preview the lock screen only says who wrote and what kind it is.
     body: pushBody(channel.push_preview ? event : { type: event.type === 'text' ? 'unsupported' : event.type, body: null, fileName: null }, locale),
-    badge,
+    ...badges,
     group: row.conversation_id,
     tag: row.message_id,
     link: `/inbox?conversation=${row.conversation_id}`,
