@@ -57,6 +57,15 @@ export interface PosterCompany {
   logo_path?: string | null
 }
 
+/**
+ * Machine code at the end of the prefilled WhatsApp text: the first eight hex
+ * digits of the machine id. The inbox reads it (`whatsapp_machine_ref`) and
+ * assigns the chat to the machine, whatever the customer writes before it.
+ */
+export function whatsappMachineRef(machineId: string): string {
+  return '#' + machineId.slice(0, 8).toLowerCase()
+}
+
 export interface PosterMachine {
   id: string
   name?: string | null
@@ -584,10 +593,9 @@ export function buildPrintSheetBase(input: BuildPrintSheetInput): PrintSheetBase
   let whatsappTarget: string | null = null
   if (waNumber) {
     const template = input.whatsappTemplate?.trim()
-    const text = template ? template.replaceAll('%machine%', machineName) : ''
-    whatsappTarget = text
-      ? `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`
-      : `https://wa.me/${waNumber}`
+    const text = [template?.replaceAll('%machine%', machineName), whatsappMachineRef(machine.id)]
+      .filter(Boolean).join(' ')
+    whatsappTarget = `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`
   }
 
   const slots: Record<string, ResolvedSlot> = {}

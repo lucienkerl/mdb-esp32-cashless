@@ -15,6 +15,8 @@ Customers write to a company's WhatsApp number, the team reads and answers toget
 
 Per company, in Settings: on/off, how long chats are kept, read receipts, message text in notifications, automatic machine assignment. Per person: the notification matrix.
 
+**Machine assignment.** The WhatsApp QR on posters prefills the message with the machine code `#<first 8 hex digits of the machine id>` (`whatsappMachineRef` in `app/lib/printSheet.ts`). `whatsapp_machine_ref` reads it at ingest: a code that names exactly one machine of the company assigns the chat to it, also when automatic assignment is off and also over an earlier assignment (the customer is now at that machine). Without a code, the name match applies when automatic assignment is on, and only to a chat that has no machine yet. Old posters have no code; reprint them to get it.
+
 Not covered: credentials are stored unencrypted in the database, like the Stripe and Anthropic keys. Protect database backups accordingly.
 
 ## Setting it up (admin)
