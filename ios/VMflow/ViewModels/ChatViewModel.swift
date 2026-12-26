@@ -95,6 +95,8 @@ final class ChatViewModel: ObservableObject {
         guard isVisible, isAtBottom, let id = WhatsApp.newestId(loaded), id != seenId else { return }
         seenId = id
         service.noteSeen(id, in: conversationId)
+        let conversationId = conversationId
+        Task { await service.memberSeen(id, in: conversationId) }
     }
 
     private func handle(_ change: WhatsAppService.MessageChange) {

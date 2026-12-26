@@ -6,6 +6,7 @@ import type { ChatMessage } from '~/composables/useWhatsAppChat'
 import { WhatsAppError } from '~/composables/useWhatsAppInbox'
 import MessageBubble from './MessageBubble.vue'
 import MessageComposer from './MessageComposer.vue'
+import MessageInfoDialog from './MessageInfoDialog.vue'
 
 const props = defineProps<{
   conversation: WhatsAppConversation
@@ -149,6 +150,7 @@ const composer = ref<InstanceType<typeof MessageComposer> | null>(null)
 const replyTo = ref<ChatMessage | null>(null)
 const selected = ref<string | null>(null)
 const image = ref<string | null>(null)
+const infoFor = ref<string | null>(null)
 const renaming = ref(false)
 const newName = ref('')
 const dragging = ref(false)
@@ -262,7 +264,7 @@ function drop(e: DragEvent) {
           :window-open="notice !== 'closed' && channelEnabled" :selected="selected === r.key" :file-url="chat.fileUrl"
           @select="selected = selected === r.key ? null : r.key"
           @reply="reply(r.m)" @react="react(r.m, $event)" @retry="retry(r.m)" @discard="chat.discard(r.m)"
-          @retry-media="attempt(() => chat.retryMedia(r.m))" @open-image="image = $event" @jump="jump(r.quotedKey)"
+          @retry-media="attempt(() => chat.retryMedia(r.m))" @open-image="image = $event" @jump="jump(r.quotedKey)" @info="infoFor = r.m.id"
           @sized="atBottom && toBottom()"
         />
       </template>
@@ -306,6 +308,8 @@ function drop(e: DragEvent) {
     <div v-if="dragging" class="pointer-events-none absolute inset-2 flex items-center justify-center rounded-xl border-2 border-dashed border-emerald-600 bg-background/80 font-medium">
       {{ t('whatsapp.dropHere') }}
     </div>
+
+    <MessageInfoDialog :message-id="infoFor" :load="chat.messageInfo" :me="me ?? null" @close="infoFor = null" />
 
     <Teleport to="body">
       <div v-if="image" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-2" role="dialog" aria-modal="true" @click="image = null" @keydown.esc="image = null">

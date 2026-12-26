@@ -287,6 +287,24 @@ class ChatViewModel(private val conversationId: String) : ViewModel() {
     /** The newest message is really visible, not hidden below while the user reads further up. */
     fun newestShown() {
         shown = WhatsAppLogic.newestId(_uiState.value.messages)
+        reportSeen(shown)
+    }
+
+    private var reportedSeen: String? = null
+
+    /** Read position for the colleagues' message info; only a trace, so failures stay silent. */
+    private fun reportSeen(id: String?) {
+        if (id == null || id == reportedSeen) return
+        reportedSeen = id
+        viewModelScope.launch {
+            try {
+                WhatsAppRepository.memberSeen(conversationId, id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (reportedSeen == id) reportedSeen = null
+            }
+        }
     }
 
     private fun onScreen(): String? = shown ?: WhatsAppLogic.newestId(_uiState.value.messages)

@@ -194,6 +194,14 @@ object WhatsAppRepository {
         postgrest.rpc("whatsapp_retry_media", buildJsonObject { put("p_message_id", messageId) })
     }
 
+    /** How far this member has read, in either direction, for the colleagues' message info. */
+    suspend fun memberSeen(conversationId: String, upToMessageId: String) {
+        postgrest.rpc("whatsapp_member_seen", buildJsonObject {
+            put("p_conversation_id", conversationId)
+            put("p_up_to_message_id", upToMessageId)
+        })
+    }
+
     // ── whatsapp-send ───────────────────────────────────────────────────────
 
     suspend fun send(m: OutgoingMessage, path: String?): WhatsAppMessage = message(

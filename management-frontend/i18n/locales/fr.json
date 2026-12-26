@@ -3210,6 +3210,26 @@
       "viewing": "{names} a aussi ouvert cette discussion",
       "typingShort": "{names} écrit…",
       "viewingShort": "{names} consulte"
+    },
+    "info": {
+      "title": "Infos",
+      "you": "Vous",
+      "failed": "Impossible de charger les infos.",
+      "writtenBy": "Écrit par {name}",
+      "readBy": "Lu dans l'équipe",
+      "notYet": "Pas encore lu",
+      "nobody": "Personne pour le moment",
+      "event": {
+        "customerSent": "Envoyé par le client",
+        "received": "Reçu chez nous",
+        "written": "Écrit",
+        "sent": "Transmis à WhatsApp",
+        "delivered": "Distribué au client",
+        "read": "Lu par le client",
+        "played": "Écouté par le client",
+        "failed": "Non envoyé",
+        "unknown": "Envoi incertain"
+      }
     }
   }
 }

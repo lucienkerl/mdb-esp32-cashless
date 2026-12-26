@@ -142,6 +142,8 @@ final class WhatsAppService: ObservableObject {
         var presenceChannel: RealtimeChannelV2?
         /// An older server knows nothing about who is here.
         var hasPresence = true
+        /// An older server keeps no read position per member.
+        var hasReadMarks = true
         var tasks: [Task<Void, Never>] = []
 
         init(client: SupabaseClient, companyId: String, userId: String, owner: String) {
@@ -577,6 +579,19 @@ final class WhatsAppService: ObservableObject {
     func markRead(_ conversationId: String, upTo messageId: String) async throws {
         struct Body: Encodable { let action = "read", conversation_id: String, up_to_message_id: String }
         try await callSend(Body(conversation_id: conversationId, up_to_message_id: messageId))
+    }
+
+    /// How far this member has read, in either direction, for the colleagues'
+    /// message info. Only a trace, so failures stay silent.
+    func memberSeen(_ messageId: String, in conversationId: String) async {
+        guard let s = session, s.hasReadMarks else { return }
+        do {
+            _ = try await s.client.rpc("whatsapp_member_seen", params: [
+                "p_conversation_id": conversationId, "p_up_to_message_id": messageId,
+            ]).execute()
+        } catch {
+            if (error as? PostgrestError)?.code == "PGRST202" { s.hasReadMarks = false }
+        }
     }
 
     func react(_ message: WAMessage, _ emoji: String) async throws {

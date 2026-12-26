@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import {
-  lastInboundId, mediaKind, mergeMessages, uploadPath, type MediaKind, type MessageType, type WhatsAppMessage,
+  lastArrivedId, lastInboundId, mediaKind, mergeMessages, uploadPath, type MediaKind, type MessageInfo, type MessageType, type WhatsAppMessage,
 } from '~/lib/whatsapp'
 import { callWhatsApp, WhatsAppError } from './useWhatsAppInbox'
 
@@ -116,6 +116,7 @@ export function useWhatsAppChat(conversationId: Ref<string>) {
   }
 
   let readUpTo: string | null = null
+  let seenUpTo: string | null = null
   let channel: any = null
   function unsubscribe() {
     if (channel) supabase.removeChannel(channel)
@@ -128,6 +129,7 @@ export function useWhatsAppChat(conversationId: Ref<string>) {
     failed.value = false
     hasOlder.value = false
     readUpTo = null
+    seenUpTo = null
     if (!id) return
     load()
     channel = supabase
@@ -154,6 +156,28 @@ export function useWhatsAppChat(conversationId: Ref<string>) {
     }
   }
   watch(() => lastInboundId(stored.value), () => { markRead() })
+
+  /** How far this member has read, for the message info of the others. */
+  async function markSeen() {
+    const last = lastArrivedId(stored.value)
+    if (!last || last === seenUpTo || document.visibilityState !== 'visible' || !document.hasFocus()) return
+    seenUpTo = last
+    let ok = false
+    try {
+      const { error } = await supabase.rpc('whatsapp_member_seen', { p_conversation_id: conversationId.value, p_up_to_message_id: last })
+      ok = !error
+    } catch { /* offline */ }
+    if (!ok && seenUpTo === last) seenUpTo = null // the next message or focus tries again
+  }
+  watch(() => lastArrivedId(stored.value), () => { markSeen() })
+  const attention = () => { markRead(); markSeen() }
+
+  /** Exact times, statuses and who in the team read it (`whatsapp_message_info`). */
+  async function messageInfo(messageId: string): Promise<MessageInfo> {
+    const { data, error } = await supabase.rpc('whatsapp_message_info', { p_message_id: messageId })
+    if (error) throw error
+    return data as MessageInfo
+  }
 
   // ── Sending ───────────────────────────────────────────────────────────────
 
@@ -308,15 +332,15 @@ export function useWhatsAppChat(conversationId: Ref<string>) {
   }
   const leaving = (e: BeforeUnloadEvent) => { if (outbox.size) e.preventDefault() }
   onMounted(() => {
-    window.addEventListener('focus', markRead)
-    document.addEventListener('visibilitychange', markRead)
+    window.addEventListener('focus', attention)
+    document.addEventListener('visibilitychange', attention)
     window.addEventListener('online', online)
     window.addEventListener('beforeunload', leaving)
   })
   onUnmounted(() => {
     unsubscribe()
-    window.removeEventListener('focus', markRead)
-    document.removeEventListener('visibilitychange', markRead)
+    window.removeEventListener('focus', attention)
+    document.removeEventListener('visibilitychange', attention)
     window.removeEventListener('online', online)
     window.removeEventListener('beforeunload', leaving)
   })
@@ -324,7 +348,7 @@ export function useWhatsAppChat(conversationId: Ref<string>) {
 
   return {
     messages, names, held, newestId, takeBack, loading, loadingOlder, hasOlder, failed, load, loadOlder,
-    sendText, sendFile, sendVoice, retry, discard, react, retryMedia, fileUrl,
+    sendText, sendFile, sendVoice, retry, discard, react, retryMedia, fileUrl, messageInfo,
   }
 }
 

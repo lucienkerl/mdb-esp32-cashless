@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-  IconAlertCircle, IconArrowBackUp, IconCheck, IconChecks, IconClock, IconCopy, IconDownload, IconFile, IconHelpCircle,
+  IconAlertCircle, IconArrowBackUp, IconCheck, IconChecks, IconClock, IconCopy, IconDownload, IconFile, IconHelpCircle, IconInfoCircle,
   IconLoader2, IconMapPin, IconPlayerPlayFilled, IconUser,
 } from '@tabler/icons-vue'
 import { computed, ref, watch } from 'vue'
@@ -20,7 +20,7 @@ const props = defineProps<{
   fileUrl: (path: string, downloadAs?: string) => Promise<string | null>
 }>()
 const emit = defineEmits<{
-  select: [], reply: [], react: [emoji: string], retry: [], discard: [], retryMedia: [], openImage: [url: string], jump: [], sized: []
+  select: [], reply: [], react: [emoji: string], retry: [], discard: [], retryMedia: [], openImage: [url: string], jump: [], sized: [], info: []
 }>()
 const { t, te, locale } = useI18n()
 
@@ -214,6 +214,9 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
       </button>
       <button v-if="m.media_path" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.download')" @click="download">
         <IconDownload class="size-5" />
+      </button>
+      <button type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.info.title')" :title="t('whatsapp.info.title')" @click="emit('info'); emit('select')">
+        <IconInfoCircle class="size-5" />
       </button>
     </div>
   </div>

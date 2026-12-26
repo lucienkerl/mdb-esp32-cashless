@@ -3210,6 +3210,26 @@
       "viewing": "{names} has this chat open too",
       "typingShort": "{names} is typing…",
       "viewingShort": "{names} is looking at this"
+    },
+    "info": {
+      "title": "Info",
+      "you": "You",
+      "failed": "Could not load the info.",
+      "writtenBy": "Written by {name}",
+      "readBy": "Read in the team",
+      "notYet": "Not read yet",
+      "nobody": "Nobody yet",
+      "event": {
+        "customerSent": "Sent by the customer",
+        "received": "Received by us",
+        "written": "Written",
+        "sent": "Handed to WhatsApp",
+        "delivered": "Delivered to the customer",
+        "read": "Read by the customer",
+        "played": "Played by the customer",
+        "failed": "Not sent",
+        "unknown": "Unclear whether sent"
+      }
     }
   }
 }

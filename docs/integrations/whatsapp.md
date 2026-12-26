@@ -39,6 +39,8 @@ RPCs, for every member:
 | `whatsapp_retry_media(p_message_id)` | fetch failed media again |
 | `whatsapp_presence_update(p_conversation_id, p_state)` | `viewing` / `typing` / `left`; answers what all *others* are doing: `[{conversation_id, user_id, name, state, age_ms}]`. Both NULL = only ask |
 | `whatsapp_month_usage()` | `[{channel_id, sent}]` this month |
+| `whatsapp_member_seen(p_conversation_id, p_up_to_message_id)` | how far this member has read (newest message on screen, either direction); nothing goes to the customer |
+| `whatsapp_message_info(p_message_id)` | the "Info" of a message: `wa_timestamp`, `created_at`, `status_times` (first time each delivery status came), `sent_by`, `team_read_at`, `members: [{user_id, name, read_at}]` (every member; `read_at` null = not read yet; the sender counts from `created_at`) |
 
 `POST /functions/v1/whatsapp-send` with the user's token:
 
@@ -60,6 +62,7 @@ Rules every client follows:
 - **Media**: upload first to bucket `whatsapp-media`, path `{company_id}/outgoing/{client_id}/file.<ext>` (`uploadPath`), no upsert. "Already exists" on a repeat means the upload is done. Then call `media`. Voice recordings: any common format (AAC/M4A, WebM/Opus); the worker makes a real WhatsApp voice message of it.
 - **Files** are private: use signed URLs (1 h), create new ones when they expired. Play `playback_path ?? media_path`. `media_status`: `pending` → spinner, `failed` → "load again" (incoming only). Documents: download/share, never show inline as HTML.
 - **Read**: when a chat is visible in the foreground, send `read` with the newest received message (`lastInboundId`), and again when new ones arrive. Not in the background.
+- **How far I have read**: while a chat is visible in the foreground and scrolled to the newest message, call `whatsapp_member_seen` with the message that arrived last in either direction (`lastArrivedId`, by `created_at`), and again when a newer one arrives. `read` records the position too, so older apps still leave a trace.
 - **Realtime** misses everything while the app is in the background or offline: reload list and open chat on resume and on reconnect.
 - Load messages in pages of 50, newest first by `wa_timestamp`, older ones when scrolling up.
 - A quoted message is found by `reply_to_wamid` = `wamid`; it may not be loaded or no longer exist → show "Message" as placeholder.

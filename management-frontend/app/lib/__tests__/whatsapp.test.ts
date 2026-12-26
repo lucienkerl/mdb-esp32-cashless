@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  activeColleagues, presenceLabel, type Presence,
+  activeColleagues, presenceLabel, type Presence, infoReaders, infoTimeline, lastArrivedId, type MessageInfo,
   canRetry, conversationName, deliveryState, filterConversations, formatBytes, formatDuration, lastInboundId,
   linkParts, mediaKind, mergeMessages, messageContacts, messageLocation, playablePath, unreadChats, uploadPath,
   windowLeftMs, windowNotice, type WhatsAppConversation, type WhatsAppMessage,
@@ -163,5 +163,44 @@ describe('who else is here', () => {
     expect(presenceLabel([p('ben', 'typing', now), p('cem', 'typing', now), p('anna', 'viewing', now)])).toEqual({ state: 'typing', names: 'ben, cem' })
     expect(presenceLabel([p('anna', 'viewing', now)])).toEqual({ state: 'viewing', names: 'anna' })
     expect(presenceLabel([])).toBeNull()
+  })
+})
+
+describe('message info', () => {
+  const base: MessageInfo = {
+    id: 'm', direction: 'out', type: 'text', wa_timestamp: '2026-12-26T10:00:00Z', created_at: '2026-12-26T10:00:00Z',
+    status: 'read', status_times: { read: '2026-12-26T10:05:00Z', sent: '2026-12-26T10:00:01Z', delivered: '2026-12-26T10:00:03Z' },
+    error_text: null, sent_by: 'anna', team_read_at: null,
+    members: [
+      { user_id: 'carl', name: 'Carl', read_at: null },
+      { user_id: 'ben', name: 'Ben', read_at: '2026-12-26T10:07:00Z' },
+      { user_id: 'anna', name: 'Anna', read_at: '2026-12-26T10:00:00Z' },
+      { user_id: 'me', name: 'Zoe', read_at: null },
+    ],
+  }
+
+  it('lists the outgoing times in order, without statuses that never came', () => {
+    expect(infoTimeline(base).map(r => r.event)).toEqual(['written', 'sent', 'delivered', 'read'])
+  })
+
+  it('lists customer and arrival time for incoming messages', () => {
+    const rows = infoTimeline({ ...base, direction: 'in', status: null, status_times: {}, wa_timestamp: '2026-12-26T09:59:00Z' })
+    expect(rows.map(r => r.event)).toEqual(['customerSent', 'received'])
+  })
+
+  it('splits readers (earliest first) from those who have not read yet (me first)', () => {
+    const { read, notYet } = infoReaders(base, 'me')
+    expect(read.map(m => m.name)).toEqual(['Anna', 'Ben'])
+    expect(notYet.map(m => m.name)).toEqual(['Zoe', 'Carl'])
+  })
+
+  it('finds the message that arrived last in either direction', () => {
+    const msgs = [
+      { id: 'a', direction: 'in', created_at: '2026-12-26T10:00:00Z' },
+      { id: 'b', direction: 'out', created_at: '2026-12-26T10:02:00Z' },
+      { id: 'c', direction: 'in', created_at: '2026-12-26T10:01:00Z' },
+    ] as WhatsAppMessage[]
+    expect(lastArrivedId(msgs)).toBe('b')
+    expect(lastArrivedId([])).toBeNull()
   })
 })

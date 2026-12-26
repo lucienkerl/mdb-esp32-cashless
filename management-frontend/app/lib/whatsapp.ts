@@ -161,6 +161,18 @@ export function lastInboundId(messages: readonly WhatsAppMessage[]): string | nu
   return last?.id ?? null
 }
 
+/**
+ * The message that arrived last, in either direction: how far a member has
+ * read (`whatsapp_member_seen`). By arrival (`created_at`), like the server.
+ */
+export function lastArrivedId(messages: readonly WhatsAppMessage[]): string | null {
+  let last: WhatsAppMessage | null = null
+  for (const m of messages) {
+    if (!last || Date.parse(m.created_at) >= Date.parse(last.created_at)) last = m
+  }
+  return last?.id ?? null
+}
+
 /** The file to play or show: the converted one when there is one. */
 export function playablePath(m: Pick<WhatsAppMessage, 'playback_path' | 'media_path'>): string | null {
   return m.playback_path ?? m.media_path
@@ -269,4 +281,50 @@ export function linkParts(text: string): { text: string, href: string | null }[]
   }
   if (at < text.length) out.push({ text: text.slice(at), href: null })
   return out
+}
+
+// ── Message info ────────────────────────────────────────────────────────────
+
+/** Answer of `whatsapp_message_info`. */
+export interface MessageInfo {
+  id: string
+  direction: 'in' | 'out'
+  type: string
+  wa_timestamp: string
+  created_at: string
+  status: string | null
+  /** First time each delivery status came, outgoing only. */
+  status_times: Partial<Record<'sent' | 'delivered' | 'read' | 'played' | 'failed' | 'unknown', string>>
+  error_text: string | null
+  sent_by: string | null
+  /** Incoming: when someone in the team first saw it. */
+  team_read_at: string | null
+  /** Every member of the company; read_at null = not on screen yet. */
+  members: { user_id: string, name: string, read_at: string | null }[]
+}
+
+export type InfoEvent = 'customerSent' | 'received' | 'written' | 'sent' | 'delivered' | 'read' | 'played' | 'failed' | 'unknown'
+
+/** The times to list, oldest first. Statuses without a time (sent before times were kept) are left out. */
+export function infoTimeline(info: MessageInfo): { event: InfoEvent, at: string }[] {
+  const rows: { event: InfoEvent, at: string }[] = []
+  if (info.direction === 'in') {
+    rows.push({ event: 'customerSent', at: info.wa_timestamp }, { event: 'received', at: info.created_at })
+  } else {
+    rows.push({ event: 'written', at: info.created_at })
+    for (const event of ['sent', 'delivered', 'read', 'played', 'failed', 'unknown'] as const) {
+      const at = info.status_times?.[event]
+      if (at) rows.push({ event, at })
+    }
+  }
+  return rows.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+}
+
+/** Who in the team has read it (earliest first) and who not yet; `me` goes first in each group. */
+export function infoReaders(info: MessageInfo, me: string | null) {
+  const mine = (a: { user_id: string }, b: { user_id: string }) => Number(b.user_id === me) - Number(a.user_id === me)
+  const read = info.members.filter(m => m.read_at)
+    .sort((a, b) => Date.parse(a.read_at!) - Date.parse(b.read_at!))
+  const notYet = info.members.filter(m => !m.read_at).sort((a, b) => mine(a, b) || a.name.localeCompare(b.name))
+  return { read, notYet }
 }

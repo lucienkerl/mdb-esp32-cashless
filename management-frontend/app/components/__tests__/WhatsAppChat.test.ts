@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { config, flushPromises, mount } from '@vue/test-utils'
+import { computed, defineComponent, h, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import de from '@/../i18n/locales/de.json'
 import type { WhatsAppMessage } from '@/lib/whatsapp'
 
@@ -25,6 +25,15 @@ let answer: (body: any) => any = () => ({ data: { ok: true }, error: null })
 let uploads: string[] = []
 let uploadError: any = null
 let presence: any[] = []
+let rpcs: { fn: string, args: any }[] = []
+const info = {
+  id: 'hallo', direction: 'in', type: 'text', wa_timestamp: '2026-12-26T10:00:00Z', created_at: '2026-12-26T10:00:02Z',
+  status: null, status_times: {}, error_text: null, sent_by: null, team_read_at: '2026-12-26T10:01:00Z',
+  members: [{ user_id: 'ben', name: 'Ben', read_at: '2026-12-26T10:01:00Z' }, { user_id: 'me', name: 'Ich', read_at: null }],
+}
+config.global.stubs = {
+  AppModal: defineComponent({ props: { open: Boolean, title: String }, setup: (p, { slots }) => () => (p.open ? h('div', { role: 'dialog' }, [p.title, slots.default?.()]) : null) }),
+}
 const query = () => {
   const q: any = { then: (r: any) => Promise.resolve({ data: rows, error: null }).then(r) }
   for (const k of ['select', 'eq', 'order', 'limit', 'lte', 'in']) q[k] = () => q
@@ -35,6 +44,10 @@ vi.stubGlobal('useSupabaseClient', () => ({
   from: query,
   channel: () => channel,
   removeChannel: () => {},
+  rpc: (fn: string, args: any) => {
+    rpcs.push({ fn, args })
+    return Promise.resolve({ data: fn === 'whatsapp_message_info' ? info : null, error: null })
+  },
   functions: { invoke: (_: string, o: any) => { sends.push(o.body); return Promise.resolve(answer(o.body)) } },
   storage: { from: () => ({
     upload: (p: string) => { uploads.push(p); return Promise.resolve({ error: uploadError }) },
@@ -83,6 +96,7 @@ beforeEach(() => {
   sends = []
   uploads = []
   presence = []
+  rpcs = []
   uploadError = null
   answer = () => ({ data: { ok: true }, error: null })
   document.hasFocus = () => true
@@ -108,6 +122,34 @@ describe('WhatsApp chat', () => {
     await flushPromises()
     expect(sends).toEqual([{ action: 'read', conversation_id: 'c', up_to_message_id: 'hallo' }])
     w.unmount()
+  })
+
+  it('reports how far I have read, in either direction, only while I am looking', async () => {
+    rows = [message('hallo'), message('antwort', { direction: 'out', status: 'sent', created_at: iso(1), wa_timestamp: iso(1) })]
+    document.hasFocus = () => false
+    const w = open()
+    await flushPromises()
+    expect(rpcs.filter(r => r.fn === 'whatsapp_member_seen')).toEqual([])
+    document.hasFocus = () => true
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(rpcs.filter(r => r.fn === 'whatsapp_member_seen'))
+      .toEqual([{ fn: 'whatsapp_member_seen', args: { p_conversation_id: 'c', p_up_to_message_id: 'antwort' } }])
+    w.unmount()
+  })
+
+  it('shows the message info: times and who in the team read it', async () => {
+    const w = open()
+    await flushPromises()
+    await w.find('#wa-hallo [role=button], #wa-hallo button, #wa-hallo > div').trigger('click')
+    await w.find('[aria-label="Info"]').trigger('click')
+    await flushPromises()
+    expect(rpcs).toContainEqual({ fn: 'whatsapp_message_info', args: { p_message_id: 'hallo' } })
+    const dialog = w.find('[role=dialog]')
+    expect(dialog.text()).toContain('Vom Kunden gesendet')
+    expect(dialog.text()).toContain('Ben')
+    expect(dialog.text()).toContain('Noch nicht gelesen')
+    expect(dialog.text()).toContain('Du')
   })
 
   it('repeats a lost send with the same client_id and shows it once', async () => {

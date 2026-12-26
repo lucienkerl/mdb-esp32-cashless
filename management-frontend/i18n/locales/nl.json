@@ -3210,6 +3210,26 @@
       "viewing": "{names} heeft deze chat ook open",
       "typingShort": "{names} schrijft…",
       "viewingShort": "{names} kijkt mee"
+    },
+    "info": {
+      "title": "Info",
+      "you": "Jij",
+      "failed": "De info kon niet worden geladen.",
+      "writtenBy": "Geschreven door {name}",
+      "readBy": "Gelezen in het team",
+      "notYet": "Nog niet gelezen",
+      "nobody": "Nog door niemand",
+      "event": {
+        "customerSent": "Verstuurd door de klant",
+        "received": "Bij ons binnengekomen",
+        "written": "Geschreven",
+        "sent": "Aan WhatsApp overgedragen",
+        "delivered": "Afgeleverd bij de klant",
+        "read": "Gelezen door de klant",
+        "played": "Afgespeeld door de klant",
+        "failed": "Niet verstuurd",
+        "unknown": "Onduidelijk of verstuurd"
+      }
     }
   }
 }
