@@ -463,6 +463,8 @@ enum ChatColors {
     static let own = Color(light: Color(red: 0.843, green: 0.961, blue: 0.890), dark: Color(red: 0.043, green: 0.310, blue: 0.227))
     static let send = Color(red: 0.114, green: 0.498, blue: 0.306)
     static let unread = Color(red: 0.114, green: 0.498, blue: 0.306)
+    /// Tailwind emerald-700 / emerald-300, the web's sender name.
+    static let senderName = Color(light: Color(red: 0.016, green: 0.471, blue: 0.341), dark: Color(red: 0.431, green: 0.906, blue: 0.718))
 }
 
 private extension Color {

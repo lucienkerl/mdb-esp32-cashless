@@ -79,9 +79,6 @@ struct MessageBubble: View {
         HStack(spacing: 0) {
             if isOwn { Spacer(minLength: 48) }
             VStack(alignment: isOwn ? .trailing : .leading, spacing: 2) {
-                if let sender {
-                    Text(verbatim: sender).font(.caption2.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 8)
-                }
                 bubble
                     .contentShape(.contextMenuPreview, shape)
                     .contextMenu { actions }
@@ -100,6 +97,14 @@ struct MessageBubble: View {
     private var bubble: some View {
         VStack(alignment: .trailing, spacing: 4) {
             VStack(alignment: .leading, spacing: 6) {
+                // Who in the team wrote it, inside the bubble like on the web.
+                if let sender {
+                    Text(verbatim: sender)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(ChatColors.senderName)
+                        .lineLimit(1)
+                        .padding(.bottom, -3)
+                }
                 if let quote {
                     Button(action: onQuote) {
                         quote

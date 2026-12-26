@@ -81,7 +81,7 @@
   "status": "read",
   "error_code": null,
   "error_text": null,
-  "sent_by": null,
+  "sent_by": "33333333-3333-3333-3333-333333333333",
   "wa_timestamp": "__NOW-23H__",
   "created_at": "__NOW-23H__",
   "payload": null
@@ -168,7 +168,7 @@
   "status": "delivered",
   "error_code": null,
   "error_text": null,
-  "sent_by": null,
+  "sent_by": "33333333-3333-3333-3333-333333333333",
   "wa_timestamp": "__NOW-4H__",
   "created_at": "__NOW-4H__",
   "payload": null
@@ -360,7 +360,7 @@
   "status": "failed",
   "error_code": 131026,
   "error_text": "Message undeliverable",
-  "sent_by": null,
+  "sent_by": "33333333-3333-3333-3333-333333333333",
   "wa_timestamp": "__NOW-90M__",
   "created_at": "__NOW-90M__",
   "payload": null
@@ -389,7 +389,7 @@
   "status": "unknown",
   "error_code": null,
   "error_text": null,
-  "sent_by": null,
+  "sent_by": "33333333-3333-3333-3333-333333333333",
   "wa_timestamp": "__NOW-60M__",
   "created_at": "__NOW-60M__",
   "payload": null
@@ -418,7 +418,7 @@
   "status": "sent",
   "error_code": null,
   "error_text": null,
-  "sent_by": null,
+  "sent_by": "22222222-2222-2222-2222-222222222222",
   "wa_timestamp": "__NOW-30M__",
   "created_at": "__NOW-30M__",
   "payload": null
