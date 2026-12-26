@@ -3228,7 +3228,9 @@
       "typing": "{names} schrijft een antwoord…",
       "viewing": "{names} heeft deze chat ook open",
       "typingShort": "{names} schrijft…",
-      "viewingShort": "{names} kijkt mee"
+      "viewingShort": "{names} kijkt mee",
+      "typingBubble": "{names} typt … | {names} typen …",
+      "readingAlong": "{names} leest mee | {names} lezen mee"
     },
     "info": {
       "title": "Info",

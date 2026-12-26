@@ -3,7 +3,7 @@ import { IconArrowDown, IconArrowLeft, IconBuildingStore, IconCheck, IconClock, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { avatarClass, initials } from '~/lib/inbox'
 import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
-import { activeColleagues, conversationName, presenceLabel, windowLeftMs, windowNotice, type Presence, type WhatsAppConversation, type WhatsAppTemplate } from '~/lib/whatsapp'
+import { activeColleagues, conversationName, windowLeftMs, windowNotice, type Presence, type WhatsAppConversation, type WhatsAppTemplate } from '~/lib/whatsapp'
 import type { ChatMessage } from '~/composables/useWhatsAppChat'
 import { WhatsAppError } from '~/composables/useWhatsAppInbox'
 import MessageBubble from './MessageBubble.vue'
@@ -35,7 +35,11 @@ const phone = computed(() => (props.conversation.wa_id ? `+${props.conversation.
 const problem = ref('')
 
 // ── Colleagues ──────────────────────────────────────────────────────────────
-const colleagues = computed(() => presenceLabel(activeColleagues(props.presence, props.conversation.id, me.value ?? null, props.presenceNow)))
+const active = computed(() => activeColleagues(props.presence, props.conversation.id, me.value ?? null, props.presenceNow))
+const firstNames = (state: 'typing' | 'viewing') => active.value.filter(p => p.state === state).map(p => p.name.split(' ')[0] || p.name)
+/** Typing shows as a bubble at the end of the history, reading along as a line above the field. */
+const typing = computed(() => firstNames('typing'))
+const readers = computed(() => firstNames('viewing'))
 const fasterReply = computed(() => {
   if (!held.value.length) return null
   const m = messages.value.filter(x => x.direction === 'out' && !x.local && x.sent_by !== me.value && x.status !== 'failed').at(-1)
@@ -130,6 +134,12 @@ watch(() => rows.value.at(-1)?.key, async () => {
   await nextTick()
   if (follow) toBottom()
   else missed.value = true
+})
+// The typing bubble must not appear below the visible end.
+watch(() => typing.value.length > 0, async () => {
+  if (!atBottom.value) return
+  await nextTick()
+  toBottom()
 })
 watch(id, () => {
   atBottom.value = true
@@ -319,6 +329,12 @@ function drop(e: DragEvent) {
           @sized="atBottom && toBottom()"
         />
       </template>
+      <div v-if="typing.length" class="mt-1 flex flex-col items-end gap-0.5" role="status" data-testid="typing-bubble">
+        <span class="px-2 text-[11px] font-medium text-muted-foreground">{{ t('whatsapp.presence.typingBubble', { names: typing.join(', ') }, typing.length) }}</span>
+        <span class="flex gap-1 rounded-2xl border border-dashed border-emerald-600/60 bg-emerald-50/60 px-3.5 py-3 dark:bg-emerald-950/30" aria-hidden="true">
+          <span v-for="i in 3" :key="i" class="size-1.5 animate-bounce rounded-full bg-emerald-700 motion-reduce:animate-none dark:bg-emerald-400" :style="{ animationDelay: `${(i - 1) * 150}ms` }" />
+        </span>
+      </div>
     </div>
 
     <div class="relative"><button
@@ -353,16 +369,14 @@ function drop(e: DragEvent) {
         </div>
       </div>
       <!-- One line above the field: when the window closes, who else is here. -->
-      <div v-else-if="notice === 'closing' || colleagues" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 pt-2 text-xs" role="status">
+      <div v-else-if="notice === 'closing' || readers.length" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-4 pt-2 text-xs" role="status">
         <span v-if="notice === 'closing'" class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
           <IconClock class="size-3.5" /> {{ t('whatsapp.closesAt', { time: closesAt, left: timeLeft }) }}
         </span>
-        <span
-          v-if="colleagues" class="inline-flex items-center gap-1"
-          :class="colleagues.state === 'typing' ? 'font-medium text-amber-800 dark:text-amber-300' : 'text-muted-foreground'"
-        >
-          <component :is="colleagues.state === 'typing' ? IconPencil : IconEye" class="size-3.5 shrink-0" />
-          {{ t(`whatsapp.presence.${colleagues.state}`, { names: colleagues.names }) }}
+        <span v-else />
+        <span v-if="readers.length" class="inline-flex items-center gap-1 text-muted-foreground" data-testid="readers">
+          <IconEye class="size-3.5 shrink-0" />
+          {{ t('whatsapp.presence.readingAlong', { names: readers.join(', ') }, readers.length) }}
         </span>
       </div>
       <MessageComposer

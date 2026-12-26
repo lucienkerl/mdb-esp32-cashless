@@ -3228,7 +3228,9 @@
       "typing": "{names} is typing a reply…",
       "viewing": "{names} has this chat open too",
       "typingShort": "{names} is typing…",
-      "viewingShort": "{names} is looking at this"
+      "viewingShort": "{names} is looking at this",
+      "typingBubble": "{names} is typing … | {names} are typing …",
+      "readingAlong": "{names} is reading along | {names} are reading along"
     },
     "info": {
       "title": "Info",

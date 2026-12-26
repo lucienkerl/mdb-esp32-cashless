@@ -245,11 +245,16 @@ describe('WhatsApp chat', () => {
     expect(w.text()).toContain('Hallo Maria, wir melden uns.')
   })
 
-  it('says who else is here', () => {
-    presence = [{ conversation_id: 'c', user_id: 'ben', name: 'Ben', state: 'typing', at: 900 }]
-    expect(open().text()).toContain('Ben schreibt gerade eine Antwort…')
+  it('shows a typing colleague as a bubble and a reading one above the field', () => {
+    presence = [
+      { conversation_id: 'c', user_id: 'ben', name: 'Ben Beispiel', state: 'typing', at: 900 },
+      { conversation_id: 'c', user_id: 'steven', name: 'Steven', state: 'viewing', at: 900 },
+    ]
+    const w = open()
+    expect(w.find('[data-testid=typing-bubble]').text()).toContain('Ben schreibt …')
+    expect(w.find('[data-testid=readers]').text()).toContain('Steven liest mit')
     presence = [{ conversation_id: 'c', user_id: 'me', name: 'Ich', state: 'typing', at: 900 }]
-    expect(open().text()).not.toContain('schreibt gerade')
+    expect(open().find('[data-testid=typing-bubble]').exists()).toBe(false)
   })
 
   describe('a colleague replies while I am writing', () => {

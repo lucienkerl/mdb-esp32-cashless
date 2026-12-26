@@ -3228,7 +3228,9 @@
       "typing": "{names} écrit une réponse…",
       "viewing": "{names} a aussi ouvert cette discussion",
       "typingShort": "{names} écrit…",
-      "viewingShort": "{names} consulte"
+      "viewingShort": "{names} consulte",
+      "typingBubble": "{names} écrit … | {names} écrivent …",
+      "readingAlong": "{names} suit la discussion | {names} suivent la discussion"
     },
     "info": {
       "title": "Infos",
