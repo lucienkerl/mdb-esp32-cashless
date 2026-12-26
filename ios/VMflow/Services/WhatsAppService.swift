@@ -86,6 +86,9 @@ struct WAError: LocalizedError {
         case "file_not_found": String(localized: "This file could not be read.")
         case "text_too_long": String(localized: "This text is too long.")
         case "send_failed": String(localized: "WhatsApp did not accept this.")
+        case "templates_unavailable": String(localized: "Meta's templates could not be loaded. Please try again later.")
+        case "template_not_found": String(localized: "This template is no longer approved. Please choose another one.")
+        case "invalid_params": String(localized: "Please fill in every value of the template.")
         case nil: String(localized: "The server did not answer. Please try again.")
         default: String(localized: "That did not work. Please try again.")
         }
@@ -612,6 +615,29 @@ final class WhatsAppService: ObservableObject {
     func retry(_ message: WAMessage, seenId: String) async throws {
         struct Body: Encodable { let action = "retry", message_id: String, seen_message_id: String }
         messageChanges.send(.upsert(try await callSendForMessage(Body(message_id: message.id, seen_message_id: seenId))))
+    }
+
+    /// Meta's approved templates for this chat's number (web `TemplateDialog.vue`).
+    func templates(_ conversationId: String) async throws -> [WATemplate] {
+        struct Body: Encodable { let action = "templates", conversation_id: String }
+        struct List: Decodable { let templates: [WATemplate] }
+        return try JSONDecoder().decode(List.self, from: try await callSend(Body(conversation_id: conversationId))).templates
+    }
+
+    /// Writes again after the 24 hours; Meta charges it. `seenId`: refused with
+    /// `newer_reply` when a colleague wrote after it.
+    func sendTemplate(_ template: WATemplate, params: [String], in conversationId: String, seenId: String?) async throws {
+        struct Body: Encodable {
+            let action = "template"
+            let conversation_id: String, client_id: String, name: String, language: String
+            let params: [String]
+            let seen_message_id: String?
+        }
+        let message = try await callSendForMessage(Body(
+            conversation_id: conversationId, client_id: Self.newId(), name: template.name,
+            language: template.language, params: params, seen_message_id: seenId
+        ))
+        messageChanges.send(.upsert(message))
     }
 
     func reloadMedia(_ message: WAMessage) async throws {

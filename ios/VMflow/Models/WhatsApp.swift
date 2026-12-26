@@ -7,7 +7,7 @@ import Foundation
 // MARK: - Models
 
 enum WAMessageType: String, Codable {
-    case text, image, video, audio, voice, document, sticker, location, contacts, unsupported
+    case text, image, video, audio, voice, document, sticker, location, contacts, template, unsupported
 
     /// A type a newer server knows must not break the whole chat.
     init(from decoder: Decoder) throws {
@@ -181,6 +181,21 @@ extension WAMessage {
 }
 
 /// Who in the team has a chat open or is typing.
+/// An approved message template, as `whatsapp-send` `templates` lists it.
+struct WATemplate: Decodable, Identifiable, Equatable {
+    let name: String
+    let language: String
+    let category: String
+    let params: [String]
+    let header: String?
+    let body: String
+    let footer: String?
+    let buttons: [String]
+    let supported: Bool
+
+    var id: String { "\(name)/\(language)" }
+}
+
 struct WAPresence: Equatable {
     enum State: String, Decodable { case viewing, typing, left }
 
@@ -255,7 +270,7 @@ enum WhatsApp {
     static func conversationName(_ c: WAConversation) -> String {
         func filled(_ s: String?) -> String? { s.flatMap { $0.isEmpty ? nil : $0 } }
         return filled(c.customName) ?? filled(c.profileName) ?? filled(c.username).map { "@\($0)" }
-            ?? filled(c.waId).map { "+\($0)" } ?? "WhatsApp"
+            ?? filled(c.waId).map(formatPhone) ?? "WhatsApp"
     }
 
     enum Filter: String, CaseIterable, Identifiable {
@@ -324,9 +339,61 @@ enum WhatsApp {
         }
     }
 
-    /// Outside the window trying again cannot help.
+    /// Outside the window trying again cannot help; a template needs no window.
     static func canRetry(_ m: WAMessage, windowOpen: Bool) -> Bool {
-        m.direction == .outbound && windowOpen && (m.status == .failed || m.status == .unknown)
+        m.direction == .outbound && (windowOpen || m.type == .template) && (m.status == .failed || m.status == .unknown)
+    }
+
+    // MARK: Chat layout
+
+    /// Messages of one side close together form a run: tight spacing, one
+    /// corner, the colleague's name only above the first.
+    static func continuesRun(_ previous: WAMessage?, _ message: WAMessage) -> Bool {
+        guard let previous, previous.direction == message.direction,
+              Calendar.current.isDate(previous.waTimestamp, inSameDayAs: message.waTimestamp),
+              message.waTimestamp.timeIntervalSince(previous.waTimestamp) < 5 * 60 else { return false }
+        return message.direction == .inbound || previous.sentBy == message.sentBy
+    }
+
+    /// "+49 170 0000004": WhatsApp sends the number as digits only.
+    static func formatPhone(_ waId: String) -> String {
+        let digits = waId.filter(\.isNumber)
+        guard digits.count > 6 else { return "+" + digits }
+        let ccLength = digits.hasPrefix("1") || digits.hasPrefix("7") ? 1 : 2
+        let cc = digits.prefix(ccLength)
+        let rest = digits.dropFirst(ccLength)
+        return "+\(cc) \(rest.prefix(3)) \(rest.dropFirst(3))"
+    }
+
+    // MARK: Templates
+
+    /// Meta's category decides the price: marketing costs about twice as much.
+    enum CostTier { case utility, marketing, authentication }
+
+    static func templateCostTier(_ category: String) -> CostTier {
+        switch category {
+        case "marketing": .marketing
+        case "authentication": .authentication
+        default: .utility
+        }
+    }
+
+    /// The text the customer will see, with the values filled in (empty ones left as {{…}}).
+    static func templatePreview(_ t: WATemplate, _ values: [String]) -> String {
+        let regex = try! NSRegularExpression(pattern: #"\{\{\s*([A-Za-z0-9_]+)\s*\}\}"#)
+        let ns = t.body as NSString
+        var body = ""
+        var last = 0
+        for match in regex.matches(in: t.body, range: NSRange(location: 0, length: ns.length)) {
+            body += ns.substring(with: NSRange(location: last, length: match.range.location - last))
+            let key = ns.substring(with: match.range(at: 1))
+            let value = t.params.firstIndex(of: key).flatMap { $0 < values.count ? values[$0] : nil }?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            body += value.isEmpty ? ns.substring(with: match.range) : value
+            last = match.range.location + match.range.length
+        }
+        body += ns.substring(from: last)
+        return [t.header, body, t.footer].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n\n")
     }
 
     /// Newest message of the customer: what "read up to here" refers to.

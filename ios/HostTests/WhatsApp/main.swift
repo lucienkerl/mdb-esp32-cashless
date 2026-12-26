@@ -53,6 +53,8 @@ expect(WhatsApp.conversationName(conv(username: "u", profile: "P")), "P", "profi
 expect(WhatsApp.conversationName(conv(waId: "49", username: "u")), "@u", "username")
 expect(WhatsApp.conversationName(conv(waId: "49170")), "+49170", "number")
 expect(WhatsApp.conversationName(conv()), "WhatsApp", "nothing known")
+expect(WhatsApp.conversationName(conv(waId: "491700000004")), "+49 170 0000004", "number grouped")
+expect(WhatsApp.formatPhone("14155550100"), "+1 415 5550100", "one-digit country code")
 
 let list = [
     conv("old", profile: "Erika", at: ago(5 * H)),
@@ -99,6 +101,28 @@ expect(WhatsApp.canRetry(msg("m", .outbound, status: .failed), windowOpen: true)
 expect(WhatsApp.canRetry(msg("m", .outbound, status: .unknown), windowOpen: true), true, "retry unknown")
 expect(WhatsApp.canRetry(msg("m", .outbound, status: .failed), windowOpen: false), false, "window closed")
 expect(WhatsApp.canRetry(msg("m", .outbound, status: .sent), windowOpen: true), false, "sent")
+var tpl = msg("m", .outbound, status: .failed); tpl.type = .template
+expect(WhatsApp.canRetry(tpl, windowOpen: false), true, "a template needs no window")
+
+// ── runs ─────────────────────────────────────────────────────────────────────
+
+var ben1 = msg("b1", .outbound, at: ago(10 * 60)); ben1.sentBy = "ben"
+var ben2 = msg("b2", .outbound, at: ago(8 * 60)); ben2.sentBy = "ben"
+var eva = msg("e1", .outbound, at: ago(7 * 60)); eva.sentBy = "eva"
+expect(WhatsApp.continuesRun(nil, ben1), false, "first message starts a run")
+expect(WhatsApp.continuesRun(ben1, ben2), true, "same colleague, close together")
+expect(WhatsApp.continuesRun(ben2, eva), false, "another colleague")
+expect(WhatsApp.continuesRun(msg("c1", at: ago(2 * H)), msg("c2", at: now)), false, "too far apart")
+expect(WhatsApp.continuesRun(msg("c1", at: ago(60)), msg("c2", at: now)), true, "customer run")
+expect(WhatsApp.continuesRun(msg("c1", at: ago(60)), ben2), false, "other side")
+
+// ── templates ────────────────────────────────────────────────────────────────
+
+let template = WATemplate(name: "hallo", language: "de", category: "utility", params: ["1", "2"], header: "Kopf",
+                          body: "Hallo {{1}}, {{ 2 }}!", footer: nil, buttons: [], supported: true)
+expect(WhatsApp.templatePreview(template, ["Erika", " "]), "Kopf\n\nHallo Erika, {{ 2 }}!", "preview keeps empty values")
+expect(WhatsApp.templateCostTier("marketing"), .marketing, "marketing")
+expect(WhatsApp.templateCostTier("UTILITY"), .utility, "anything else is utility")
 
 expect(WhatsApp.lastInboundId([]), nil, "no message")
 expect(WhatsApp.lastInboundId([

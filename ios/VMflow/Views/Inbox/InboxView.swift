@@ -158,7 +158,8 @@ struct TicketRow: View {
         Button { showDetail = true } label: {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
-                    Circle().fill(item.kind.color.opacity(0.18))
+                    // Square: a report, not a person.
+                    RoundedRectangle(cornerRadius: 10).fill(item.kind.color.opacity(0.18))
                     Image(systemName: item.kind.icon).foregroundStyle(item.kind.color)
                 }
                 .frame(width: 40, height: 40)

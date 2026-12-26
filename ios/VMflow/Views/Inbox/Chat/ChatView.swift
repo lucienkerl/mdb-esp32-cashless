@@ -11,7 +11,10 @@ struct ChatView: View {
     @Environment(\.dismiss) private var dismissChat
     @State private var isOnScreen = false
     @State private var isAtBottom = true
-    @State private var hasNewBelow = false
+    @State private var newBelow = 0
+    /// Where "2 new messages" goes: the first message unread when the chat opened.
+    @State private var firstUnreadId: String?
+    @State private var unreadAtOpen: Int?
     @State private var confirmRetry: WAMessage?
     @State private var viewedMedia: WAMessage?
     @State private var machineSheet: MachineSheet?
@@ -30,11 +33,11 @@ struct ChatView: View {
 
     private var conversation: WAConversation? { service.conversation(viewModel.conversationId) }
     private var name: String { conversation.map(WhatsApp.conversationName) ?? "WhatsApp" }
-    private var subtitle: String? {
-        guard let conversation else { return nil }
-        let number = conversation.waId.map { "+\($0)" }
-        let parts = [service.machineName(conversation.machineId), number == name ? nil : number].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    /// The number under the name, unless the name is the number.
+    private var number: String? {
+        guard let waId = conversation?.waId else { return nil }
+        let formatted = WhatsApp.formatPhone(waId)
+        return name.filter(\.isNumber) == waId ? nil : formatted
     }
 
     var body: some View {
@@ -59,7 +62,11 @@ struct ChatView: View {
             }
         }
         .modifier(PushedChatChrome(isPushed: !isInline))
-        .task { await viewModel.load() }
+        .task {
+            unreadAtOpen = unreadAtOpen ?? conversation?.unreadCount
+            await viewModel.load()
+            placeDivider()
+        }
         .onAppear { isOnScreen = true; updateVisible() }
         .onDisappear {
             isOnScreen = false
@@ -113,13 +120,39 @@ struct ChatView: View {
     // MARK: - Header
 
     private func title(alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 0) {
-            Text(verbatim: name).font(.headline).lineLimit(1)
-            if let subtitle {
-                Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 8) {
+            if !isInline { ChatAvatar(name: name, size: 30) }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: name).font(.headline).lineLimit(1)
+                HStack(spacing: 6) {
+                    machinePill
+                    if let number, conversation?.machineId == nil {
+                        Text(verbatim: number).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
             }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    /// Which machine the chat is about; tapping it changes it.
+    private var machinePill: some View {
+        let machine = service.machineName(conversation?.machineId)
+        return Button { machineSheet = .assign } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "storefront")
+                Text(verbatim: machine ?? String(localized: "Assign machine")).lineLimit(1)
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(machine == nil ? Color.secondary : Color.primary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(machine.map { Text("Machine: \($0)") } ?? Text("Assign machine"))
+        .accessibilityHint(Text("Change machine"))
+        .accessibilityIdentifier("chat-machine")
     }
 
     private var menu: some View {
@@ -162,7 +195,7 @@ struct ChatView: View {
     private var messageList: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 4) {
+                LazyVStack(spacing: 0) {
                     if viewModel.hasOlder {
                         ProgressView()
                             .padding(8)
@@ -179,10 +212,15 @@ struct ChatView: View {
                                 .padding(.vertical, 8)
                                 .accessibilityAddTraits(.isHeader)
                         }
-                        bubble(row.message, proxy)
+                        if row.message.id == firstUnreadId, let count = unreadAtOpen, count > 0 {
+                            newDivider(count)
+                        }
+                        bubble(row, proxy)
+                            .padding(.top, row.continues ? 2 : (row.day == nil ? 8 : 0))
                     }
+                    TypingBubble(conversationId: viewModel.conversationId)
                     Color.clear.frame(height: 1).id(bottomId)
-                        .onAppear { isAtBottom = true; viewModel.isAtBottom = true; hasNewBelow = false }
+                        .onAppear { isAtBottom = true; viewModel.isAtBottom = true; newBelow = 0 }
                         .onDisappear { isAtBottom = false; viewModel.isAtBottom = false }
                 }
                 .padding(.horizontal, 12)
@@ -201,8 +239,8 @@ struct ChatView: View {
                 guard let last = viewModel.messages.last else { return }
                 if isAtBottom || viewModel.pending(last) != nil {
                     scrollToBottom(proxy)
-                } else {
-                    hasNewBelow = true
+                } else if last.direction == .inbound {
+                    newBelow += 1
                 }
             }
         }
@@ -228,13 +266,46 @@ struct ChatView: View {
         Button { scrollToBottom(proxy) } label: {
             Image(systemName: "chevron.down")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(hasNewBelow ? Color.white : Color.primary)
+                .foregroundStyle(Color.primary)
                 .frame(width: 40, height: 40)
-                .background(hasNewBelow ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.regularMaterial), in: Circle())
+                .background(.regularMaterial, in: Circle())
+                .overlay(Circle().stroke(Color(.separator), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+                .overlay(alignment: .topTrailing) {
+                    if newBelow > 0 {
+                        Text(verbatim: "\(newBelow)")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(ChatColors.unread, in: Capsule())
+                            .offset(x: 4, y: -4)
+                    }
+                }
         }
         .padding(12)
-        .accessibilityLabel(hasNewBelow ? Text("New messages") : Text("To the newest message"))
+        .accessibilityLabel(newBelow > 0 ? Text("\(newBelow) new messages") : Text("To the newest message"))
+    }
+
+    private func newDivider(_ count: Int) -> some View {
+        HStack(spacing: 8) {
+            Rectangle().fill(ChatColors.send.opacity(0.35)).frame(height: 1)
+            Text(count == 1 ? "1 new message" : "\(count) new messages")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(ChatColors.send)
+                .fixedSize()
+            Rectangle().fill(ChatColors.send.opacity(0.35)).frame(height: 1)
+        }
+        .padding(.vertical, 10)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Once, when the chat opens: before the oldest of the unread customer messages.
+    private func placeDivider() {
+        guard firstUnreadId == nil, let count = unreadAtOpen, count > 0 else { return }
+        let inbound = viewModel.messages.filter { $0.direction == .inbound }
+        guard inbound.count >= count else { return }
+        firstUnreadId = inbound[inbound.count - count].id
     }
 
     @ViewBuilder
@@ -256,28 +327,40 @@ struct ChatView: View {
         let message: WAMessage
         /// Set on the first message of a day.
         let day: Date?
+        /// Same run as the message before / after (`WhatsApp.continuesRun`).
+        let continues: Bool
+        var continued: Bool
         var id: String { message.id }
     }
 
     private var rows: [Row] {
-        var last: Date?
-        return viewModel.messages.map { message in
-            let isNew = last.map { !Calendar.current.isDate($0, inSameDayAs: message.waTimestamp) } ?? true
-            last = message.waTimestamp
-            return Row(message: message, day: isNew ? message.waTimestamp : nil)
+        let list = viewModel.messages
+        var rows: [Row] = []
+        for (index, message) in list.enumerated() {
+            let previous = index > 0 ? list[index - 1] : nil
+            let isNewDay = previous.map { !Calendar.current.isDate($0.waTimestamp, inSameDayAs: message.waTimestamp) } ?? true
+            // The divider breaks a run.
+            let continues = WhatsApp.continuesRun(previous, message) && message.id != firstUnreadId
+            if continues, !rows.isEmpty { rows[rows.count - 1].continued = true }
+            rows.append(Row(message: message, day: isNewDay ? message.waTimestamp : nil, continues: continues, continued: false))
         }
+        return rows
     }
 
-    private func bubble(_ message: WAMessage, _ proxy: ScrollViewProxy) -> some View {
+    private func bubble(_ row: Row, _ proxy: ScrollViewProxy) -> some View {
+        let message = row.message
         let windowOpen = WhatsApp.windowLeft(conversation?.lastInboundAt) > 0
             && conversation.map(service.isChannelEnabled) ?? false
         let quoted = message.replyToWamid.map { viewModel.quoted($0) }
         return MessageBubble(
             message: message,
             pending: viewModel.pending(message),
-            sender: message.sentBy.flatMap { service.names[$0] },
+            // A colleague's name above the first of their run; one's own stays unnamed.
+            sender: row.continues || message.sentBy == service.userId ? nil : message.sentBy.flatMap { service.names[$0] },
             quote: quoted.map { MessageQuote(message: $0, customerName: name) },
             windowOpen: windowOpen,
+            isFirstInRun: !row.continues,
+            isLastInRun: !row.continued,
             file: { try await viewModel.file(message) },
             onQuote: { if let id = quoted??.id { withAnimation { proxy.scrollTo(id, anchor: .center) } } },
             onReply: { viewModel.replyTo = message },

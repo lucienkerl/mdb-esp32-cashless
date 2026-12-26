@@ -210,6 +210,25 @@ enum FixtureRouter {
                 ["conversation_id": chat + id, "user_id": "ben", "name": "Ben Beispiel", "state": state, "age_ms": 1000]
             })
         }
+        if path == "/functions/v1/whatsapp-send", body["action"] as? String == "templates" {
+            let templates: [[String: Any]] = [
+                ["name": "erneut_melden", "language": "de", "category": "utility", "params": ["1"], "named": false,
+                 "header": NSNull(), "body": "Hallo {{1}}, hier ist das Team von VMflow. Ist Ihr Anliegen noch offen?",
+                 "footer": NSNull(), "buttons": ["Ja", "Nein"], "supported": true],
+                ["name": "angebot_bild", "language": "de", "category": "marketing", "params": [], "named": false,
+                 "header": NSNull(), "body": "Neu im Automaten!", "footer": NSNull(), "buttons": [], "supported": false],
+            ]
+            return jsonObject(["templates": templates])
+        }
+        if path == "/functions/v1/whatsapp-send", body["action"] as? String == "template", let id = body["conversation_id"] as? String {
+            let now = ISO8601DateFormatter().string(from: Date())
+            let name = (body["params"] as? [String])?.first ?? ""
+            return jsonObject(["message": [
+                "id": UUID().uuidString.lowercased(), "conversation_id": id, "direction": "out", "type": "template",
+                "body": "Hallo \(name), hier ist das Team von VMflow. Ist Ihr Anliegen noch offen?", "status": "sent",
+                "client_id": body["client_id"] ?? NSNull(), "sent_by": NSNull(), "wa_timestamp": now, "created_at": now,
+            ]])
+        }
         guard path == "/functions/v1/whatsapp-send", let text = body["text"] as? String,
               body["conversation_id"] as? String == chat + "1" else { return nil }
         let isHeldBack = body["seen_message_id"] as? String != "reply"

@@ -43,6 +43,9 @@ struct MessageBubble: View {
     let quote: MessageQuote?
     /// The customer can be written to right now.
     let windowOpen: Bool
+    /// Place in a run of messages of one side (`WhatsApp.continuesRun`).
+    var isFirstInRun = true
+    var isLastInRun = true
     let file: () async throws -> URL
     let onQuote: () -> Void
     let onReply: () -> Void
@@ -57,6 +60,7 @@ struct MessageBubble: View {
     @State private var previewFile: URL?
     @State private var isFetching = false
     @State private var showInfo = false
+    @State private var showProblem = false
 
     private static let emojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
@@ -76,10 +80,10 @@ struct MessageBubble: View {
             if isOwn { Spacer(minLength: 48) }
             VStack(alignment: isOwn ? .trailing : .leading, spacing: 2) {
                 if let sender {
-                    Text(verbatim: sender).font(.caption2).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 8)
+                    Text(verbatim: sender).font(.caption2.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 8)
                 }
                 bubble
-                    .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
+                    .contentShape(.contextMenuPreview, shape)
                     .contextMenu { actions }
                     .sheet(isPresented: $showInfo) { MessageInfoSheet(messageId: message.id).presentationDetents([.medium, .large]) }
                 reactions
@@ -110,10 +114,17 @@ struct MessageBubble: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .background(
-            isOwn ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground),
-            in: RoundedRectangle(cornerRadius: 16)
-        )
+        .background(isOwn ? ChatColors.own : Color(.secondarySystemBackground), in: shape)
+    }
+
+    /// Round, except on the sender's side where it meets the next bubble of
+    /// the run; the last one gets the corner.
+    private var shape: UnevenRoundedRectangle {
+        let top: CGFloat = isFirstInRun ? 16 : 6
+        let bottom: CGFloat = isLastInRun ? 4 : 6
+        return isOwn
+            ? UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: bottom, topTrailingRadius: top)
+            : UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: 16, topTrailingRadius: 16)
     }
 
     // MARK: - Content
@@ -145,6 +156,11 @@ struct MessageBubble: View {
         case .contacts:
             let contacts = WhatsApp.messageContacts(message.payload)
             if contacts.isEmpty { unsupported } else { ContactCards(contacts: contacts) }
+        case .template:
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Template", systemImage: "text.badge.checkmark").font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+                caption
+            }
         case .unsupported:
             if message.body == nil { unsupported } else { caption }
         }
@@ -303,33 +319,43 @@ struct MessageBubble: View {
         }
     }
 
+    /// One line under the bubble; what can be done comes on tap.
     @ViewBuilder
     private var problem: some View {
         let state = WhatsApp.deliveryState(message.status)
         if state == .failed || state == .unknown {
-            VStack(alignment: .trailing, spacing: 4) {
-                if state == .unknown {
-                    Text("Unclear whether it was sent").foregroundStyle(.orange)
-                } else {
-                    Text("Not sent").foregroundStyle(.red)
-                }
-                if let detail {
-                    Text(verbatim: detail).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
-                }
-                // Held back: the card above the composer asks.
-                if !(pending?.needsDecision ?? false) { HStack(spacing: 8) {
-                    if pending != nil {
-                        Button("Delete", role: .destructive, action: onDiscard)
+            // Held back: the card above the composer asks.
+            let canAct = !(pending?.needsDecision ?? false) && (pending != nil || WhatsApp.canRetry(message, windowOpen: windowOpen))
+            Button { showProblem = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: state == .unknown ? "questionmark.circle.fill" : "exclamationmark.circle.fill")
+                    Group {
+                        if state == .unknown { Text("Unclear whether it was sent") } else { Text("Not sent") }
                     }
-                    if pending != nil || WhatsApp.canRetry(message, windowOpen: windowOpen) {
-                        Button("Send again", action: onRetry)
-                    }
+                    .fontWeight(.semibold)
+                    if canAct || detail != nil { Text(verbatim: "·"); Text("Tap for options") }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small) }
+                .font(.caption)
+                .foregroundStyle(state == .unknown ? .orange : .red)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
             }
-            .font(.caption)
-            .padding(.vertical, 2)
+            .buttonStyle(.plain)
+            .disabled(!canAct && detail == nil)
+            .accessibilityIdentifier("message-problem")
+            .confirmationDialog(
+                state == .unknown ? Text("Unclear whether it was sent") : Text("Not sent"),
+                isPresented: $showProblem,
+                titleVisibility: .visible
+            ) {
+                if canAct {
+                    Button("Send again", action: onRetry)
+                    if pending != nil { Button("Discard", role: .destructive, action: onDiscard) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                if let detail { Text(verbatim: detail) }
+            }
         }
     }
 

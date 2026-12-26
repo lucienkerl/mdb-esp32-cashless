@@ -167,19 +167,22 @@ private struct ConversationListView: View {
         }
     }
 
+    /// Open, unread, done, all: one control, counts where they help.
     private var filterPills: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(WhatsApp.Filter.allCases) { item in
-                    InboxPill(
-                        label: item.label,
-                        count: item == .unread ? WhatsApp.unreadChats(service.conversations) : 0,
-                        isSelected: filter == item, color: .blue
-                    ) { filter = item }
-                }
+        Picker("Show", selection: $filter) {
+            ForEach(WhatsApp.Filter.allCases) { item in
+                let count = statusCount(item)
+                (count > 0 ? Text(item.label) + Text(verbatim: " \(count)") : Text(item.label)).tag(item)
             }
-            .padding(.vertical, 4)
         }
+        .pickerStyle(.segmented)
+        .padding(.vertical, 6)
+        .accessibilityIdentifier("inbox-status")
+    }
+
+    private func statusCount(_ item: WhatsApp.Filter) -> Int {
+        guard item == .open || item == .unread else { return 0 }
+        return InboxEntry.list(chats: service.conversations, tickets: tickets.items, status: item, kind: kind, query: "").count
     }
 
     @ViewBuilder
@@ -188,7 +191,7 @@ private struct ConversationListView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(kinds) { k in
-                        InboxPill(label: k.label, count: kindCount(k), isSelected: kind == k, color: .indigo) { kind = k }
+                        InboxPill(label: k.label, count: kindCount(k), isSelected: kind == k, color: ChatColors.send) { kind = k }
                     }
                 }
                 .padding(.bottom, 4)
@@ -258,6 +261,7 @@ private struct ConversationRow: View {
 
     private var name: String { WhatsApp.conversationName(conversation) }
 
+    /// Three lines at most: who and when, what was written, what it is about.
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             ChatAvatar(name: name)
@@ -276,14 +280,14 @@ private struct ConversationRow: View {
                     if let date = conversation.lastMessageAt {
                         Text(verbatim: ChatDates.short(date))
                             .font(.caption)
-                            .foregroundStyle(conversation.isUnread ? Color.accentColor : .secondary)
+                            .foregroundStyle(conversation.isUnread ? ChatColors.unread : .secondary)
                     }
                 }
-                HStack(alignment: .top) {
+                HStack(alignment: .firstTextBaseline) {
                     preview
                         .font(.subheadline)
                         .foregroundStyle(conversation.isUnread ? .primary : .secondary)
-                        .lineLimit(2)
+                        .lineLimit(1)
                     Spacer(minLength: 8)
                     if conversation.unreadCount > 0 {
                         Text(verbatim: "\(conversation.unreadCount)")
@@ -292,39 +296,58 @@ private struct ConversationRow: View {
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .frame(minWidth: 20)
-                            .background(Color.accentColor, in: Capsule())
+                            .background(ChatColors.unread, in: Capsule())
                             .accessibilityLabel(Text("\(conversation.unreadCount) unread"))
                     } else if conversation.markedUnread {
                         Circle()
-                            .fill(Color.accentColor)
+                            .fill(ChatColors.unread)
                             .frame(width: 10, height: 10)
-                            .padding(.top, 4)
                             .accessibilityLabel(Text("Marked as unread"))
                     }
                 }
-                if hasUnsent {
-                    HStack(spacing: 4) {
-                        Image(systemName: "exclamationmark.circle.fill")
-                        Text("Not sent")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                }
-                PresenceHint(conversationId: conversation.id, isShort: true)
-                if let machineName {
-                    HStack(spacing: 4) {
-                        Image(systemName: "storefront")
-                        Text(verbatim: machineName).lineLimit(1)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
+                details
             }
         }
         .padding(.vertical, 4)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 52 }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    /// Third line: the machine, then whatever matters most right now.
+    @ViewBuilder
+    private var details: some View {
+        let isClosed = WhatsApp.windowLeft(conversation.lastInboundAt) <= 0
+        if machineName != nil || hasUnsent || isClosed || conversation.status == .open {
+            HStack(spacing: 6) {
+                if let machineName {
+                    HStack(spacing: 3) {
+                        Image(systemName: "storefront")
+                        Text(verbatim: machineName).lineLimit(1)
+                    }
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color(.tertiarySystemFill), in: Capsule())
+                    .layoutPriority(-1)
+                }
+                if hasUnsent {
+                    Label("Not sent", systemImage: "exclamationmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                } else {
+                    PresenceHint(conversationId: conversation.id, isShort: true)
+                    if isClosed, conversation.lastInboundAt != nil {
+                        Label("Window closed", systemImage: "lock.fill")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .labelStyle(TightLabel())
+            .lineLimit(1)
+        }
     }
 
     private var preview: Text {
@@ -339,6 +362,12 @@ private struct ConversationRow: View {
         guard let type = conversation.lastMessageType, type != .text else { return text + Text(verbatim: body) }
         text = text + Text(Image(systemName: type.icon)).font(.caption) + Text(verbatim: " ")
         return text + (body.isEmpty ? Text(type.label) : Text(verbatim: body))
+    }
+}
+
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) { configuration.icon; configuration.title }
     }
 }
 
@@ -383,6 +412,7 @@ extension WAMessageType {
         case .sticker: "Sticker"
         case .location: "Location"
         case .contacts: "Contact"
+        case .template: "Template"
         case .unsupported: "New message"
         }
     }
@@ -398,6 +428,7 @@ extension WAMessageType {
         case .sticker: "face.smiling"
         case .location: "mappin.and.ellipse"
         case .contacts: "person.fill"
+        case .template: "text.badge.checkmark"
         }
     }
 }
