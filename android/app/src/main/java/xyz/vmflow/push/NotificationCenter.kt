@@ -38,29 +38,34 @@ object NotificationCenter {
     /** Android shows a push by itself only while the app is in the background. */
     fun show(message: RemoteMessage) {
         val content = message.notification ?: return
-        val data = message.data
+        val tag = content.tag ?: message.messageId ?: return
+        showPlain(content.channelId ?: "sales", content.title, content.body, tag, message.data)
+    }
+
+    /** A notification from its parts; also used for decrypted relay pushes. */
+    fun showPlain(channelId: String, title: String?, body: String?, tag: String?, data: Map<String, String>) {
         val conversation = PushTarget.uuid(data["conversation_id"])
         if (conversation != null && conversation == visibleConversation) return
-        val tag = content.tag ?: message.messageId ?: return
+        val notificationTag = tag ?: "vmflow-${System.currentTimeMillis()}"
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         data.forEach { (key, value) -> intent.putExtra(key, value) }
-        val notification = NotificationCompat.Builder(context, content.channelId ?: "sales")
+        val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(content.title)
-            .setContentText(content.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(content.body))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setAutoCancel(true)
             .setGroup(conversation?.let { "whatsapp:$it" })
             .setContentIntent(
                 PendingIntent.getActivity(
-                    context, tag.hashCode(), intent,
+                    context, notificationTag.hashCode(), intent,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
             )
             .build()
         // Without the permission Android drops it silently.
-        manager.notify(tag, 0, notification)
+        manager.notify(notificationTag, 0, notification)
     }
 
     /** The tag of a WhatsApp push is its message id: what was read needs no reminder. */

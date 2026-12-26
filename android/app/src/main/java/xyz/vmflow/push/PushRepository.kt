@@ -18,9 +18,11 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import xyz.vmflow.BuildConfig
 import xyz.vmflow.VMflowApp
 import xyz.vmflow.data.AuthRepository
+import xyz.vmflow.data.ServerStoreHolder
 import xyz.vmflow.data.SupabaseService
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -77,13 +79,34 @@ object PushRepository {
         if (!isConfigured || !AuthRepository.isLoggedIn) return@quietly
         val token = newToken ?: FirebaseMessaging.getInstance().token.await()
         prefs.edit { putBoolean("has_token", true) }
-        call(HttpMethod.Post, token)
+        val relay = RelayPush.relayOfServer()
+        if (relay != null) {
+            // The server has no Firebase key of its own: through the relay.
+            val owner = "${ServerStoreHolder.instance.selectedServer.value.sanitizedUrl}|${AuthRepository.currentUserId}"
+            val binding = RelayPush.ensureBinding(owner, relay.first, relay.second, token)
+            callRelay(HttpMethod.Post, binding)
+            RelayPush.sync(binding.relayUrl, token, binding)
+        } else {
+            RelayPush.binding?.let { old ->
+                RelayPush.forget()
+                RelayPush.sync(old.relayUrl, token, null)
+            }
+            call(HttpMethod.Post, token)
+        }
     }
 
     /** Before signing out: afterwards the server no longer accepts it. */
     suspend fun unregister() = quietly {
         if (!isConfigured || !AuthRepository.isLoggedIn) return@quietly
-        withTimeout(5_000) { call(HttpMethod.Delete, FirebaseMessaging.getInstance().token.await()) }
+        withTimeout(5_000) {
+            val binding = RelayPush.binding
+            if (binding != null) {
+                callRelay(HttpMethod.Delete, binding)
+                RelayPush.forget()
+            } else {
+                call(HttpMethod.Delete, FirebaseMessaging.getInstance().token.await())
+            }
+        }
     }
 
     /**
@@ -93,6 +116,11 @@ object PushRepository {
      */
     suspend fun dropToken() = quietly {
         if (!isConfigured || !prefs.getBoolean("has_token", false)) return@quietly
+        // No relay binding of this token may outlive the sign-out either.
+        RelayPush.binding?.let { old ->
+            runCatching { RelayPush.sync(old.relayUrl, old.token, null) }
+            RelayPush.forget()
+        }
         FirebaseMessaging.getInstance().deleteToken().await()
         prefs.edit { putBoolean("has_token", false) }
         // Someone signed in meanwhile and may have registered the deleted token.
@@ -107,6 +135,25 @@ object PushRepository {
                 buildJsonObject {
                     put("fcm_token", token)
                     put("platform", "android")
+                    putJsonArray("capabilities") { PUSH_CAPABILITIES.forEach { add(it) } }
+                }.toString(),
+            )
+        }
+    }
+
+    private suspend fun callRelay(method: HttpMethod, binding: RelayPush.Binding) {
+        SupabaseService.client.functions.invoke("register-push") {
+            this.method = method
+            contentType(ContentType.Application.Json)
+            setBody(
+                buildJsonObject {
+                    put("relay_device_id", binding.deviceId)
+                    put("platform", "android")
+                    put("bundle_id", VMflowApp.instance.packageName)
+                    putJsonObject("keys") {
+                        put("p256dh", binding.keys.p256dh)
+                        put("auth", binding.keys.auth)
+                    }
                     putJsonArray("capabilities") { PUSH_CAPABILITIES.forEach { add(it) } }
                 }.toString(),
             )

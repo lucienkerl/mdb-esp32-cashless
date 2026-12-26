@@ -34,6 +34,7 @@ targets:
     platform: iOS
     sources:
       - VMflow
+      - Shared
     settings:
       base:
         INFOPLIST_FILE: VMflow/Resources/Info.plist
@@ -60,12 +61,13 @@ targets:
     platform: iOS
     sources:
       - NotificationService
+      - Shared
     settings:
       base:
         INFOPLIST_FILE: NotificationService/Info.plist
         PRODUCT_BUNDLE_IDENTIFIER: $(EXTENSION_BUNDLE_IDENTIFIER)
         CODE_SIGN_STYLE: Automatic
-        CODE_SIGN_ENTITLEMENTS: ""
+        CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
         DEVELOPMENT_TEAM: 4JT3V7XVXM
         SKIP_INSTALL: NO
     preBuildScripts:

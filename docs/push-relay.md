@@ -25,7 +25,7 @@ The script shows the relay's terms, asks for a contact email (the relay operator
 3. signs the server up; the relay immediately calls `https://<your API>/functions/v1/push-relay-challenge` to check that the key really belongs to this URL,
 4. writes the server id to `.env` (`PUSH_RELAY_SERVER_ID`) and restarts the functions again.
 
-Nothing has to be done on the phones: the apps ask the server how to register (`notification-channels` → `native`) the next time they start and switch to the relay by themselves.
+Nothing has to be done on the phones, apart from having an app version that knows the relay (the first iOS and Android releases after this change): the apps ask the server how to register (`notification-channels` → `native`) whenever they start and switch to the relay, or back to direct, by themselves. Older app versions keep registering their token directly and get no pushes from a server without keys.
 
 `update.sh` offers the same registration once when the server has no Apple/Firebase keys (interactive runs only). `bash update.sh --push-relay=yes` registers without questions (terms accepted, contact email from `VAPID_SUBJECT`), `--push-relay=no` turns the relay off for good and stops the question. `setup.sh` points to the command at the end, because DNS and the reverse proxy are usually not ready at that moment.
 
@@ -76,4 +76,20 @@ A phone only gets pushes from the server it is signed in to:
 - `push-relay-challenge` (public) signs `vmflow-push-relay-challenge\n<server_id>\n<nonce>`; `push-relay-status` (admin) backs the settings card.
 - `notification-channels` GET answers `native: {ios, android: 'direct' | 'relay' | 'none', relay: {url, server_id} | null}` so the apps know how to register.
 - Tests: `Docker/supabase/functions/_shared/push-relay.test.ts`.
+
+### In the apps
+
+Both apps do the same thing:
+
+1. Read `native.ios` / `native.android` from `notification-channels`. `relay` → step 2, anything else → register the token directly as before (and drop an old relay binding).
+2. `POST <relay>/v1/devices {server_id, platform, token, bundle_id, apns_env}` → `device_id` + `device_secret`; create a P-256 key pair and 16 random auth bytes on the phone. A new token later is `PUT /v1/devices/:id`.
+3. `register-push` with `relay_device_id` and the public keys, then `POST /v1/devices/sync` keeping only this binding.
+4. On logout: `register-push` DELETE, `DELETE /v1/devices/:id`, sync with an empty keep list.
+
+Decryption is RFC 8291 (aes128gcm), the same scheme as web push. The plaintext is the JSON of the server's `PushPayload` (`title`, `subtitle`, `body`, `image`, `group`, `tag`, `data`, `type`).
+
+- **iOS**: the relay sends a visible alert with the localized placeholder `VMF_PUSH_TITLE` / `VMF_PUSH_BODY` (`Localizable.xcstrings`) and `vmf: {v, s, c}` with `mutable-content`; the Notification Service Extension decrypts `c` and puts in the real text, `userInfo` and image. Binding and private key are in the keychain group `<team>.de.kerl-handel.app.push`, shared by app and extension (`keychain-access-groups` in both entitlements, `VMFRelayKeychainGroup` in both Info.plists). Code: `ios/Shared/RelayCrypto.swift`, `ios/Shared/RelayBindingStore.swift` (also the relay calls), `NotificationService` (app and extension). Debug builds register with `apns_env: sandbox`. Test: `ios/HostTests/RelayCrypto/run.sh` (macOS).
+- **Android**: the relay sends a data-only FCM message (`vmf_v`, `vmf_s`, `vmf_c`, `vmf_group`, `vmf_channel`, `vmf_badge`); `VMflowMessagingService` decrypts it and shows it like a direct push. Code: `push/RelayCrypto.kt`, `RelayPayload.kt`, `RelayPush.kt`, `PushRepository.kt`. Test: `RelayCryptoTest.kt`.
+- A push for a server the phone is not bound to (`s` differs) is never decrypted; iOS leaves the placeholder, Android shows a generic one and registers again on the next start.
+- Both test vectors are the RFC 8291 example and a push encrypted by this server's `encryptPayload`, so all three sides are checked against each other.
 - The relay itself (API contract, admin UI, limits) lives in a separate private repository.

@@ -195,29 +195,41 @@ final class NotificationService: ObservableObject {
         #endif
     }
 
-    /// Register this device's APNs token with the backend.
+    /// Register this device's APNs token with the backend: directly, or
+    /// through the VMflow Push Relay when the server has no APNs key of its
+    /// own (`notification-channels` → `native.ios`, docs/push-relay.md).
     private func registerWithBackend(token: String) async {
         guard let owner = currentOwner else { return }
         isRegistering = true
         defer { isRegistering = false }
 
         do {
-            struct RegisterBody: Encodable {
-                let fcm_token: String
-                let platform: String
-                let bundle_id: String?
-                let capabilities: [String]
+            if let relay = await relayOfServer() {
+                let binding = try await RelayClient.ensureBinding(
+                    owner: owner, relayURL: relay.url, serverId: relay.serverId, token: token
+                )
+                try await registerRelayDevice(binding)
+                try? await RelayClient.sync(relayURL: binding.relayURL, token: token, keep: binding)
+            } else {
+                // Direct (again): a binding from an earlier server must not
+                // keep delivering that server's pushes.
+                await dropRelayBinding()
+                struct RegisterBody: Encodable {
+                    let fcm_token: String
+                    let platform: String
+                    let bundle_id: String?
+                    let capabilities: [String]
+                }
+                try await client.functions.invoke(
+                    "register-push",
+                    options: .init(body: RegisterBody(
+                        fcm_token: token,
+                        platform: "ios",
+                        bundle_id: Bundle.main.bundleIdentifier,
+                        capabilities: Self.pushCapabilities
+                    ))
+                )
             }
-
-            try await client.functions.invoke(
-                "register-push",
-                options: .init(body: RegisterBody(
-                    fcm_token: token,
-                    platform: "ios",
-                    bundle_id: Bundle.main.bundleIdentifier,
-                    capabilities: Self.pushCapabilities
-                ))
-            )
 
             UserDefaults.standard.set(token, forKey: tokenKey)
             UserDefaults.standard.set(Self.registrationStamp(owner), forKey: registeredForKey)
@@ -228,29 +240,88 @@ final class NotificationService: ObservableObject {
         }
     }
 
+    /// The relay the signed-in server wants iOS pushes to go through, or nil
+    /// for direct APNs (also when the server is too old to say).
+    private func relayOfServer() async -> (url: String, serverId: String)? {
+        struct Answer: Decodable {
+            struct Native: Decodable {
+                struct Relay: Decodable { let url: String; let server_id: String }
+                let ios: String?
+                let relay: Relay?
+            }
+            let native: Native?
+        }
+        guard let answer: Answer = try? await client.functions.invoke(
+            "notification-channels", options: .init(method: .get)
+        ), answer.native?.ios == "relay", let relay = answer.native?.relay else { return nil }
+        var url = relay.url
+        while url.hasSuffix("/") { url.removeLast() }
+        return (url, relay.server_id)
+    }
+
+    /// Tells the server this phone's relay device id and the keys it
+    /// encrypts each push with.
+    private func registerRelayDevice(_ binding: RelayBinding) async throws {
+        struct Keys: Encodable { let p256dh: String; let auth: String }
+        struct RelayBody: Encodable {
+            let relay_device_id: String
+            let platform: String
+            let bundle_id: String?
+            let keys: Keys
+            let capabilities: [String]
+        }
+        try await client.functions.invoke(
+            "register-push",
+            options: .init(body: RelayBody(
+                relay_device_id: binding.deviceId,
+                platform: "ios",
+                bundle_id: Bundle.main.bundleIdentifier,
+                keys: Keys(p256dh: binding.keys.p256dh, auth: binding.keys.auth),
+                capabilities: Self.pushCapabilities
+            ))
+        )
+    }
+
+    /// Signs this phone off at the relay and has it delete every binding of
+    /// the token, so no server it was bound to can reach it any more.
+    private func dropRelayBinding() async {
+        guard let old = RelayBindingStore.load() else { return }
+        await RelayClient.forget()
+        try? await RelayClient.sync(relayURL: old.relayURL, token: old.token, keep: nil)
+    }
+
     /// Unregister this device from push notifications.
     /// Best-effort: if the user is already logged out (401), we still clean up locally.
     /// The server-side subscription becomes stale but is auto-cleaned on next failed push.
     func unregisterDevice() async {
-        guard let token = deviceToken ?? UserDefaults.standard.string(forKey: tokenKey) else { return }
+        let binding = RelayBindingStore.load()
+        let token = deviceToken ?? UserDefaults.standard.string(forKey: tokenKey)
+        guard binding != nil || token != nil else { return }
 
         // Only attempt server-side removal if we have a valid session
         if let _ = try? await client.auth.session {
             do {
-                struct UnregisterBody: Encodable {
-                    let fcm_token: String
+                if let binding {
+                    struct RelayUnregister: Encodable { let relay_device_id: String }
+                    try await client.functions.invoke(
+                        "register-push",
+                        options: .init(method: .delete, body: RelayUnregister(relay_device_id: binding.deviceId))
+                    )
+                } else if let token {
+                    struct UnregisterBody: Encodable { let fcm_token: String }
+                    try await client.functions.invoke(
+                        "register-push",
+                        options: .init(method: .delete, body: UnregisterBody(fcm_token: token))
+                    )
                 }
-
-                try await client.functions.invoke(
-                    "register-push",
-                    options: .init(method: .delete, body: UnregisterBody(fcm_token: token))
-                )
                 print("[Push] Unregistered device from server")
             } catch {
                 // 401 is expected during logout — ignore silently
                 print("[Push] Server unregister skipped (session likely expired)")
             }
         }
+        // The relay needs no session: the binding goes even without one.
+        await dropRelayBinding()
 
         // Always clean up locally
         UserDefaults.standard.removeObject(forKey: tokenKey)
@@ -273,7 +344,15 @@ final class NotificationService: ObservableObject {
             print("[Push] Failed to fetch notification settings: \(error)")
         }
 
-        struct ChannelsResponse: Decodable { let channels: [NotificationChannelInfo] }
+        struct ChannelsResponse: Decodable {
+            struct Native: Decodable {
+                struct Relay: Decodable { let server_id: String }
+                let ios: String?
+                let relay: Relay?
+            }
+            let channels: [NotificationChannelInfo]
+            let native: Native?
+        }
         do {
             let response: ChannelsResponse = try await client.functions.invoke(
                 "notification-channels",
@@ -281,6 +360,16 @@ final class NotificationService: ObservableObject {
             )
             channels = Self.channelKeys.map { key in
                 response.channels.first { $0.key == key } ?? NotificationChannelInfo(key: key, available: false)
+            }
+            // The server moved to or away from the push relay since this phone
+            // registered (e.g. its admin ran push-relay.sh): register again.
+            let binding = RelayBindingStore.load()
+            let stale = response.native?.ios == "relay"
+                ? binding?.serverId != response.native?.relay?.server_id
+                : binding != nil
+            if stale {
+                UserDefaults.standard.removeObject(forKey: registeredForKey)
+                if let token = deviceToken { Task { await registerWithBackend(token: token) } }
             }
         } catch is CancellationError {
         } catch {
@@ -459,6 +548,8 @@ final class NotificationService: ObservableObject {
 
     /// The part that needs no session, for a login that ended by itself.
     func clearAccountState() async {
+        // A relay binding must not outlive the sign-in either.
+        await dropRelayBinding()
         UserDefaults.standard.removeObject(forKey: tokenKey)
         UserDefaults.standard.removeObject(forKey: registeredForKey)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()

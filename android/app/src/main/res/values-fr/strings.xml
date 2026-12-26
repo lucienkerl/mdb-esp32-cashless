@@ -1240,6 +1240,8 @@
     <string name="notif_error_load">Impossible de charger les paramètres.</string>
     <string name="notif_error_save">Impossible d’enregistrer la modification.</string>
     <string name="push_channel_messages">Messages des clients</string>
+    <string name="push_relay_fallback_title">Nouvelle notification</string>
+    <string name="push_relay_fallback_body">Ouvrez VMflow pour la voir.</string>
     <string name="push_channel_sales">Ventes</string>
     <string name="push_channel_stock">Stock</string>
     <string name="push_channel_machines">Distributeurs</string>
