@@ -661,6 +661,16 @@ Users configure their preferences in **Settings > Push Notifications**. All type
 - Site must be served over **HTTPS**
 - User must grant notification permission when prompted
 
+### Native apps without your own keys: VMflow Push Relay
+
+The store apps can only be reached with the publisher's Apple/Firebase keys. Without them, sign the server up at the VMflow Push Relay once (end-to-end encrypted, the relay cannot read the pushes):
+
+```bash
+cd Docker && bash push-relay.sh register
+```
+
+`update.sh` offers this too. Details, commands and troubleshooting: [docs/push-relay.md](docs/push-relay.md). The sections below are only needed if you build and publish your own apps.
+
 ### iOS Native App (APNs)
 
 The native iOS app uses Apple Push Notification service (APNs) instead of Web Push. To enable:
@@ -690,6 +700,7 @@ MIGTAgEA...your key contents...
 - [ ] All secrets in `.env` are unique, strong, and not the defaults
 - [ ] VAPID keys generated and present in both `Docker/.env` and `management-frontend/.env`
 - [ ] Push notifications tested (subscribe in Settings, trigger a sale, verify push arrives)
+- [ ] App push: own APNs/FCM keys, or `bash push-relay.sh status` shows `active`
 - [ ] APNs configured if using the native iOS app (`APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`)
 - [ ] `ENABLE_EMAIL_AUTOCONFIRM=false` -- users must verify email
 - [ ] SMTP configured with a real email provider (SendGrid, Mailgun, etc.)

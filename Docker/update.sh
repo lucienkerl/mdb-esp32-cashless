@@ -15,6 +15,7 @@ SKIP_FRONTEND=false
 REBUILD_ALL=false
 PULL_ALL=false
 BRANCH=""
+PUSH_RELAY=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --branch)
@@ -24,6 +25,7 @@ while [ $# -gt 0 ]; do
         --no-frontend)   SKIP_FRONTEND=true ;;
         --rebuild-all)   REBUILD_ALL=true ;;
         --pull-all)      PULL_ALL=true ;;
+        --push-relay=*)  PUSH_RELAY="${1#--push-relay=}" ;;
         -h|--help)
             echo "Usage: bash update.sh [OPTIONS]"
             echo "  --branch NAME    Switch to this branch first and stay on it (test servers)."
@@ -34,6 +36,9 @@ while [ $# -gt 0 ]; do
             echo "                   (Supabase, kong, mosquitto, …; forwarder is built"
             echo "                   locally so it's skipped). Use after bumping image"
             echo "                   tags in docker-compose.yml, or to refresh same-tag images."
+            echo "  --push-relay=yes Sign this server up at the VMflow Push Relay (app push"
+            echo "                   without own Apple/Firebase keys, docs/push-relay.md)."
+            echo "  --push-relay=no  Never use the relay and stop asking."
             echo "  MIN_FREE_MB=N    (environment) Free disk space required to start; 0 = no check."
             exit 0 ;;
         *)
@@ -400,6 +405,11 @@ if [ -z "${APNS_KEY_ID:-}" ]; then
     info "APNS_KEY_ID not set — iOS push notifications disabled"
 else
     success "APNs configured (Key ID: ${APNS_KEY_ID}, Team: ${APNS_TEAM_ID:-?}, Topic: ${APNS_TOPIC:-?})"
+fi
+
+# ─── Push relay (informational; set up after the restart below) ────────────
+if [ -n "${PUSH_RELAY_SERVER_ID:-}" ]; then
+    success "App push through the VMflow Push Relay (${PUSH_RELAY_SERVER_ID})"
 fi
 
 # ─── GITHUB_FIRMWARE_REPO (informational only) ───────────────────────────────
@@ -846,6 +856,42 @@ if docker compose ps functions | grep -q "Up\|running"; then
     success "Edge functions are running"
 else
     warn "Edge functions may not be healthy — check: docker compose logs functions"
+fi
+
+# ─── VMflow Push Relay ──────────────────────────────────────────────────────
+# The store apps can only be reached with the publisher's Apple/Firebase keys.
+# A server without its own keys can send through the relay instead (encrypted,
+# docs/push-relay.md). Needs the functions running, so it comes after the restart.
+push_relay_off() {
+    if grep -q '^PUSH_RELAY_DISABLED=' .env; then
+        sed -i 's/^PUSH_RELAY_DISABLED=.*/PUSH_RELAY_DISABLED=true/' .env
+    else
+        printf '\nPUSH_RELAY_DISABLED=true\n' >> .env
+    fi
+}
+if [ "$PUSH_RELAY" = "no" ]; then
+    push_relay_off
+    info "Push relay turned off (PUSH_RELAY_DISABLED=true) — update.sh will not ask again"
+elif ! command -v jq >/dev/null; then
+    [ -n "${PUSH_RELAY_SERVER_ID:-}" ] || info "App push via the VMflow Push Relay needs jq (apt install jq), then: bash push-relay.sh register"
+elif [ -n "${PUSH_RELAY_SERVER_ID:-}" ] && [ -n "${PUSH_RELAY_PRIVATE_KEY:-}" ]; then
+    # Registered: a server still waiting for the ownership check retries it now.
+    if bash push-relay.sh status 2>/dev/null | grep -q "Status:   pending"; then
+        info "Push relay registration is pending — retrying the ownership check..."
+        bash push-relay.sh verify || warn "Push relay check failed — see: bash push-relay.sh status"
+    fi
+elif [ "${PUSH_RELAY_DISABLED:-false}" != "true" ] && { [ -z "${APNS_KEY_ID:-}" ] || [ -z "${FCM_SERVICE_ACCOUNT_JSON:-}" ]; }; then
+    if [ "$PUSH_RELAY" = "yes" ]; then
+        bash push-relay.sh register --yes || warn "Push relay registration failed — retry: bash push-relay.sh register"
+    elif [ -t 0 ]; then
+        step "App push (iOS/Android)"
+        info "This server has no Apple/Firebase keys of its own, so the VMflow apps get no push."
+        info "The VMflow Push Relay can deliver them for you, end-to-end encrypted."
+        bash push-relay.sh register \
+            || info "Not set up. Later: bash push-relay.sh register — never ask again: bash update.sh --push-relay=no"
+    else
+        info "App push not set up. Run: bash push-relay.sh register (or bash update.sh --push-relay=yes)"
+    fi
 fi
 
 # Only now, with the new containers running, are the old images unused. The build

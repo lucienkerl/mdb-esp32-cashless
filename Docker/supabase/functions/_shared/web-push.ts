@@ -12,6 +12,7 @@ import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-
 import { normalizeLocale, type Locale } from './notification-i18n.ts'
 import { loadRecipientIds } from './notification-recipients.ts'
 import { badgeFor, subscriptionAccepts } from './push-capabilities.ts'
+import { relayConfigFromEnv, relayReady, sendRelayBatch, type RelayMessage } from './push-relay.ts'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -26,6 +27,9 @@ interface PushSubscription {
   apns_topic: string | null
   /** What the app said it understands (push-capabilities.ts); null = app from before that. */
   capabilities: string[] | null
+  /** 'relay': the app is reached through the VMflow Push Relay (push-relay.ts). */
+  delivery?: 'direct' | 'relay' | null
+  relay_device_id?: string | null
 }
 
 interface VapidConfig {
@@ -161,7 +165,7 @@ function derToRaw(der: Uint8Array): Uint8Array {
 
 // ─── Web Push Encryption (RFC 8291 aes128gcm) ──────────────────────────────
 
-async function encryptPayload(
+export async function encryptPayload(
   plaintext: Uint8Array,
   subscriptionPubKey: Uint8Array, // 65-byte uncompressed P-256 public key
   authSecret: Uint8Array,         // 16-byte auth secret
@@ -629,6 +633,54 @@ async function sendPushNotification(
   })
 }
 
+// ─── Push Relay (apps on servers without their own Apple/Firebase keys) ────
+
+function isRelaySubscription(s: PushSubscription): boolean {
+  return s.delivery === 'relay' && !!s.relay_device_id && !!s.p256dh && !!s.auth
+}
+
+/** Plaintext limit so the ciphertext stays under the relay's 3400 base64url characters. */
+const RELAY_PLAINTEXT_MAX = 2400
+
+/**
+ * What the app decrypts: the same fields as PushPayload. A body too long for
+ * one push is shortened (the app opens the full message anyway). Pure, tested.
+ */
+export function relayPlaintext(payload: PushPayload): Uint8Array {
+  const { badgeWithoutWhatsapp: _drop, badge: _badge, ...rest } = payload
+  const obj: Record<string, unknown> = { ...rest, type: payload.data?.type }
+  const enc = new TextEncoder()
+  let bytes = enc.encode(JSON.stringify(obj))
+  if (bytes.length > RELAY_PLAINTEXT_MAX) {
+    delete obj.image
+    let body = String(payload.body ?? '')
+    while (bytes.length > RELAY_PLAINTEXT_MAX && body.length > 0) {
+      body = body.slice(0, Math.max(0, body.length - Math.ceil((bytes.length - RELAY_PLAINTEXT_MAX) / 2) - 8))
+      obj.body = body + '…'
+      bytes = enc.encode(JSON.stringify(obj))
+    }
+  }
+  return bytes
+}
+
+async function buildRelayMessage(sub: PushSubscription, payload: PushPayload): Promise<RelayMessage> {
+  const { body } = await encryptPayload(
+    relayPlaintext(payload),
+    base64urlToUint8Array(sub.p256dh!),
+    base64urlToUint8Array(sub.auth!),
+  )
+  const msg: RelayMessage = {
+    device_id: sub.relay_device_id!,
+    ciphertext: uint8ArrayToBase64url(body),
+    priority: 'high',
+  }
+  if (typeof payload.badge === 'number') msg.badge = payload.badge
+  if (payload.group) msg.group = payload.group.slice(0, 64)
+  if (payload.tag) msg.collapse_id = payload.tag.slice(0, 64)
+  if (sub.platform === 'android') msg.channel = androidChannelId(payload.data?.type)
+  return msg
+}
+
 // ─── Main helper: send to all users in a company ────────────────────────────
 
 export async function sendPushToUsers(
@@ -687,8 +739,12 @@ export async function sendPushToUsers(
     }
   }
 
+  // Push Relay for the apps when this server has no Apple/Firebase keys of its own
+  const relay = relayConfigFromEnv()
+  const hasRelay = relayReady(relay)
+
   // If nothing is configured, skip entirely
-  if (!hasVapid && !apnsConfig && !fcmServiceAccount) {
+  if (!hasVapid && !apnsConfig && !fcmServiceAccount && !hasRelay) {
     return { sent: 0, expired: 0 }
   }
 
@@ -711,7 +767,7 @@ export async function sendPushToUsers(
 
   const { data: allSubs, error: subsError } = await adminClient
     .from('push_subscriptions')
-    .select('id, endpoint, p256dh, auth, user_id, platform, fcm_token, apns_topic, capabilities')
+    .select('id, endpoint, p256dh, auth, user_id, platform, fcm_token, apns_topic, capabilities, delivery, relay_device_id')
     .in('user_id', [...recipientIds])
 
   if (subsError || !allSubs || allSubs.length === 0) {
@@ -768,8 +824,29 @@ export async function sendPushToUsers(
     const webSubs = groupSubs.filter(
       (s) => s.platform === 'web' && s.endpoint && s.p256dh && s.auth,
     )
-    const iosSubs = groupSubs.filter((s) => s.platform === 'ios' && s.fcm_token)
-    const androidSubs = groupSubs.filter((s) => s.platform === 'android' && s.fcm_token)
+    const relaySubs = groupSubs.filter(isRelaySubscription)
+    const direct = groupSubs.filter((s) => !isRelaySubscription(s))
+    const iosSubs = direct.filter((s) => s.platform === 'ios' && s.fcm_token)
+    const androidSubs = direct.filter((s) => s.platform === 'android' && s.fcm_token)
+
+    // Apps reached through the Push Relay: encrypted per device, the relay
+    // only forwards ciphertext (push-relay.ts).
+    if (hasRelay && relaySubs.length > 0) {
+      try {
+        const messages = await Promise.all(relaySubs.map((sub) => buildRelayMessage(sub, payloadFor(sub))))
+        const results = await sendRelayBatch(relay!, messages)
+        for (const sub of relaySubs) {
+          const status = results.get(sub.relay_device_id!)
+          if (status === 'ok') sent++
+          else if (status === 'gone') {
+            expired++
+            expiredIds.push(sub.id)
+          }
+        }
+      } catch (err) {
+        console.warn('Push relay error:', err)
+      }
+    }
 
     // Send web push notifications (VAPID)
     if (vapid && webSubs.length > 0) {

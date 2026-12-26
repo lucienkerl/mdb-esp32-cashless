@@ -1818,7 +1818,24 @@
         "credentials_required": "Toegangstoken en app-geheim zijn verplicht.",
         "not_available": "WhatsApp is op deze server uitgeschakeld."
       }
-    }
+    },
+    "pushRelayTitle": "Push voor de apps",
+    "pushRelayDescription": "Hoe deze server meldingen naar de VMflow-apps voor iPhone en Android stuurt.",
+    "pushRelayOwnKeys": "Eigen Apple-/Firebase-sleutels",
+    "pushRelayOwnKeysHint": "Deze server verstuurt app-pushes zelf.",
+    "pushRelayActive": "Via de VMflow Push Relay",
+    "pushRelayActiveHint": "Pushes worden op deze server versleuteld. De relay ziet alleen welk apparaat en wanneer.",
+    "pushRelayPending": "Aanmelding bij de relay nog niet bevestigd",
+    "pushRelayBlocked": "Geblokkeerd door de relay",
+    "pushRelayUnregistered": "Sleutel aanwezig, maar nog niet aangemeld bij de relay",
+    "pushRelayNone": "Geen app-pushes",
+    "pushRelayNoneHint": "De apps krijgen geen meldingen. Voer dit één keer uit op de server:",
+    "pushRelayError": "Relay niet bereikbaar",
+    "pushRelayUsage": "Vandaag {used} van {limit} pushes · {devices} apparaten",
+    "pushRelayRetry": "Opnieuw controleren",
+    "pushRelayReason": "Reden: {reason}",
+    "pushRelayLoadError": "Status kon niet worden geladen",
+    "pushRelayDocs": "Handleiding: docs/push-relay.md"
   },
   "softap": {
     "title": "WiFi-toegang (SoftAP)",
