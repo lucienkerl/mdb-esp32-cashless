@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { IconCreditCard, IconCopy, IconEye, IconEyeOff, IconTrash } from '@tabler/icons-vue'
+import StoredKey from './StoredKey.vue'
 
 const { t } = useI18n()
 const supabase = useSupabaseClient()
@@ -18,30 +19,18 @@ const stripeError = ref('')
 const stripeSuccess = ref('')
 const stripeSecretVisible = ref(false)
 
-function maskKey(key: string) {
-  if (!key || key.length < 14) return key
-  return key.substring(0, 10) + '...' + key.substring(key.length - 4)
-}
-
 async function loadStripeKeys() {
   if (!organization.value?.id) return
-  const { data } = await supabase
-    .from('companies')
-    .select('stripe_secret_key, stripe_publishable_key, stripe_webhook_secret')
-    .eq('id', organization.value.id)
-    .single()
-  const d = data as any
-  if (d?.stripe_secret_key) {
-    stripeHasKeys.value = true
-    stripeSecretMasked.value = maskKey(d.stripe_secret_key)
-    stripePubMasked.value = maskKey(d.stripe_publishable_key || '')
-    stripeWebhookMasked.value = maskKey(d.stripe_webhook_secret || '')
-  } else {
-    stripeHasKeys.value = false
-    stripeSecretMasked.value = ''
-    stripePubMasked.value = ''
-    stripeWebhookMasked.value = ''
+  // Only masked hints; StoredKey fetches a full key when asked to.
+  const { data, error } = await (supabase as any).rpc('get_company_key_status')
+  if (error) {
+    stripeError.value = error.message
+    return
   }
+  stripeSecretMasked.value = data?.stripe_secret_key ?? ''
+  stripePubMasked.value = data?.stripe_publishable_key ?? ''
+  stripeWebhookMasked.value = data?.stripe_webhook_secret ?? ''
+  stripeHasKeys.value = !!stripeSecretMasked.value
 }
 
 async function saveStripeKeys() {
@@ -127,9 +116,9 @@ watch(() => organization.value?.id, (id) => {
       <div class="flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
         <div class="min-w-0 flex-1">
           <p class="text-sm font-medium">{{ t('settings.stripeActive') }}</p>
-          <p class="text-xs font-mono text-muted-foreground truncate">Secret: {{ stripeSecretMasked }}</p>
-          <p class="text-xs font-mono text-muted-foreground truncate">Publishable: {{ stripePubMasked }}</p>
-          <p v-if="stripeWebhookMasked" class="text-xs font-mono text-muted-foreground truncate">Webhook: {{ stripeWebhookMasked }}</p>
+          <StoredKey name="stripe_secret_key" label="Secret" :masked="stripeSecretMasked" />
+          <StoredKey name="stripe_publishable_key" label="Publishable" :masked="stripePubMasked" />
+          <StoredKey v-if="stripeWebhookMasked" name="stripe_webhook_secret" label="Webhook" :masked="stripeWebhookMasked" />
         </div>
         <button
           :disabled="stripeLoading"
