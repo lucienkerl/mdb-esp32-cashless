@@ -62,7 +62,8 @@ struct MessageBubble: View {
     @State private var showInfo = false
     @State private var showProblem = false
 
-    private static let emojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+    @State private var showReactions = false
+    @State private var showMoreReactions = false
 
     private struct SharedFile: Identifiable {
         let url: URL
@@ -81,9 +82,13 @@ struct MessageBubble: View {
             VStack(alignment: isOwn ? .trailing : .leading, spacing: 2) {
                 bubble
                     .contentShape(.contextMenuPreview, shape)
+                    // A double tap gives a thumbs up or takes it back, as in Telegram.
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { if canAnswer { react(WhatsApp.quickReaction) } })
                     .contextMenu { actions }
+                    .sheet(isPresented: $showMoreReactions) { moreReactionsSheet }
                     .sheet(isPresented: $showInfo) { MessageInfoSheet(messageId: message.id).presentationDetents([.medium, .large]) }
                 reactions
+                    .animation(.spring(duration: 0.3, bounce: 0.4), value: (message.reactionIn ?? "") + (message.reactionOut ?? ""))
                 problem
             }
             .frame(maxWidth: 520, alignment: isOwn ? .trailing : .leading)
@@ -310,20 +315,80 @@ struct MessageBubble: View {
         .foregroundStyle(.secondary)
     }
 
+    private var customerReaction: String? { message.reactionIn.flatMap { $0.isEmpty ? nil : $0 } }
+    private var teamReaction: String? { message.reactionOut.flatMap { $0.isEmpty ? nil : $0 } }
+
+    /// The same one again takes it back.
+    private func react(_ emoji: String) {
+        onReact(teamReaction == emoji ? "" : emoji)
+    }
+
+    /// On the bubble's edge; tap shows who reacted, and the own one can be taken back there.
     @ViewBuilder
     private var reactions: some View {
-        let shown = [message.reactionIn, message.reactionOut].compactMap { $0 }.filter { !$0.isEmpty }
+        let shown = [customerReaction, teamReaction].compactMap { $0 }
         if !shown.isEmpty {
-            Text(verbatim: shown.joined(separator: " "))
+            Button { showReactions = true } label: {
+                HStack(spacing: 2) {
+                    Text(verbatim: shown.joined())
+                    if shown.count > 1 { Text(verbatim: "2").font(.caption2).foregroundStyle(.secondary) }
+                }
                 .font(.callout)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 7)
                 .padding(.vertical, 2)
                 .background(Color(.systemBackground), in: Capsule())
                 .overlay(Capsule().stroke(Color(.separator), lineWidth: 0.5))
-                .offset(y: -8)
-                .padding(.bottom, -6)
-                .padding(.horizontal, 8)
+            }
+            .buttonStyle(.plain)
+            .id(shown.joined())
+            .transition(.scale(scale: 0.4).combined(with: .opacity))
+            .offset(y: -8)
+            .padding(.bottom, -6)
+            .padding(.horizontal, 8)
+            .accessibilityLabel(Text("Reactions"))
+            .accessibilityIdentifier("reaction-chip")
+            .sensoryFeedback(.impact(weight: .light), trigger: teamReaction)
+            .confirmationDialog(Text("Reactions"), isPresented: $showReactions, titleVisibility: .visible) {
+                if let own = teamReaction, canAnswer {
+                    Button("Remove \(own)", role: .destructive) { onReact("") }
+                }
+                Button("Close", role: .cancel) {}
+            } message: {
+                Text(reactionSummary)
+            }
         }
+    }
+
+    private var reactionSummary: String {
+        var lines: [String] = []
+        if let r = customerReaction { lines.append("\(r)  " + String(localized: "Customer")) }
+        if let r = teamReaction { lines.append("\(r)  " + String(localized: "You (team)")) }
+        return lines.joined(separator: "\n")
+    }
+
+    private var moreReactionsSheet: some View {
+        NavigationStack {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
+                ForEach(WhatsApp.quickReactions + WhatsApp.moreReactions, id: \.self) { emoji in
+                    Button {
+                        showMoreReactions = false
+                        react(emoji)
+                    } label: {
+                        Text(verbatim: emoji)
+                            .font(.system(size: 30))
+                            .frame(width: 48, height: 48)
+                            .background(teamReaction == emoji ? ChatColors.send.opacity(0.2) : .clear, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("React with \(emoji)"))
+                }
+            }
+            .padding()
+            .navigationTitle("React")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { showMoreReactions = false } } }
+        }
+        .presentationDetents([.height(390)])
     }
 
     /// One line under the bubble; what can be done comes on tap.
@@ -376,14 +441,16 @@ struct MessageBubble: View {
     @ViewBuilder
     private var actions: some View {
         if canAnswer {
-            Menu {
-                ForEach(Self.emojis, id: \.self) { emoji in
-                    Button { onReact(emoji) } label: { Text(verbatim: emoji) }
+            // The reaction bar on top of the menu, as in iMessage and WhatsApp.
+            ControlGroup {
+                ForEach(WhatsApp.quickReactions, id: \.self) { emoji in
+                    Button { react(emoji) } label: { Text(verbatim: emoji) }
+                        .accessibilityLabel(Text("React with \(emoji)"))
                 }
-            } label: { Label("React", systemImage: "face.smiling") }
-            if let own = message.reactionOut, !own.isEmpty {
-                Button { onReact(own) } label: { Label("Remove reaction", systemImage: "face.dashed") }
             }
+            .controlGroupStyle(.palette)
+            // A palette holds six; the rest are one line below.
+            Button { showMoreReactions = true } label: { Label("More emojis", systemImage: "face.smiling") }
             Button(action: onReply) { Label("Reply", systemImage: "arrowshape.turn.up.left") }
         }
         if let body = message.body, !body.isEmpty {

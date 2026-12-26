@@ -141,7 +141,7 @@ describe('WhatsApp chat', () => {
   it('shows the message info: times and who in the team read it', async () => {
     const w = open()
     await flushPromises()
-    await w.find('#wa-hallo [role=button], #wa-hallo button, #wa-hallo > div').trigger('click')
+    await w.find('#wa-hallo [data-testid=bubble]').trigger('click')
     await w.find('[aria-label="Info"]').trigger('click')
     await flushPromises()
     expect(rpcs).toContainEqual({ fn: 'whatsapp_message_info', args: { p_message_id: 'hallo' } })
@@ -150,6 +150,31 @@ describe('WhatsApp chat', () => {
     expect(dialog.text()).toContain('Ben')
     expect(dialog.text()).toContain('Noch nicht gelesen')
     expect(dialog.text()).toContain('Du')
+  })
+
+  it('reacts from the bar, from more emojis and with a double tap, and takes it back from the chip', async () => {
+    const w = open()
+    await flushPromises()
+    const bubble = () => w.find('#wa-hallo [data-testid=bubble]')
+    await bubble().trigger('click')
+    await w.find('[aria-label="Mit 😂 reagieren"]').trigger('click')
+    expect(sends.at(-1)).toMatchObject({ action: 'reaction', emoji: '😂' })
+    await bubble().trigger('click')
+    await w.find('[aria-label="Weitere Emojis"]').trigger('click')
+    await w.find('[data-testid=more-reactions] [aria-label="Mit 🎉 reagieren"]').trigger('click')
+    expect(sends.at(-1)).toMatchObject({ action: 'reaction', emoji: '🎉' })
+    // Double tap on a phone: thumbs up, and the bar does not stay open.
+    await bubble().trigger('pointerdown', { pointerType: 'touch' })
+    await bubble().trigger('click')
+    await bubble().trigger('click')
+    expect(sends.at(-1)).toMatchObject({ action: 'reaction', emoji: '👍' })
+    expect(w.find('[data-testid=reaction-bar]').exists()).toBe(false)
+    await flushPromises()
+    await w.find('[data-testid=reaction-chip]').trigger('click')
+    const list = w.find('[data-testid=reaction-list]')
+    expect(list.text()).toContain('Ihr (Team)')
+    await list.findAll('button').find(b => b.text().includes('Tippen zum Entfernen'))!.trigger('click')
+    expect(sends.at(-1)).toMatchObject({ action: 'reaction', emoji: '' })
   })
 
   it('repeats a lost send with the same client_id and shows it once', async () => {

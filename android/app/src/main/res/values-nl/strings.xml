@@ -1066,6 +1066,11 @@
     <string name="chat_copy">Tekst kopiëren</string>
     <string name="chat_reply">Antwoorden</string>
     <string name="chat_cancel_reply">Niet citeren</string>
+    <string name="chat_reactions">Reacties</string>
+    <string name="chat_reaction_customer">Klant</string>
+    <string name="chat_reaction_team">Jullie (team)</string>
+    <string name="chat_tap_to_remove">Tik om te verwijderen</string>
+    <string name="chat_more_reactions">Meer emoji\'s</string>
     <string name="chat_react">Reageren met %1$s</string>
     <string name="chat_unsupported">Dit soort bericht is alleen in WhatsApp zelf te zien.</string>
     <string name="chat_failed">Niet verzonden.</string>

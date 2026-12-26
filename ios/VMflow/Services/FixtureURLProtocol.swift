@@ -210,6 +210,9 @@ enum FixtureRouter {
                 ["conversation_id": chat + id, "user_id": "ben", "name": "Ben Beispiel", "state": state, "age_ms": 1000]
             })
         }
+        if path == "/functions/v1/whatsapp-send", body["action"] as? String == "reaction" {
+            return jsonObject(["ok": true])
+        }
         if path == "/functions/v1/whatsapp-send", body["action"] as? String == "templates" {
             let templates: [[String: Any]] = [
                 ["name": "erneut_melden", "language": "de", "category": "utility", "params": ["1"], "named": false,

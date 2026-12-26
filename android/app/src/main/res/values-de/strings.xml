@@ -1066,6 +1066,11 @@
     <string name="chat_copy">Text kopieren</string>
     <string name="chat_reply">Antworten</string>
     <string name="chat_cancel_reply">Nicht zitieren</string>
+    <string name="chat_reactions">Reaktionen</string>
+    <string name="chat_reaction_customer">Kunde</string>
+    <string name="chat_reaction_team">Ihr (Team)</string>
+    <string name="chat_tap_to_remove">Tippen zum Entfernen</string>
+    <string name="chat_more_reactions">Weitere Emojis</string>
     <string name="chat_react">Mit %1$s reagieren</string>
     <string name="chat_unsupported">Diese Art von Nachricht lässt sich nur in WhatsApp selbst ansehen.</string>
     <string name="chat_failed">Nicht gesendet.</string>

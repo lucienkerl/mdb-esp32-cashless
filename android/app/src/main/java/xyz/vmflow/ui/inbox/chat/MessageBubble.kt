@@ -1,5 +1,9 @@
 package xyz.vmflow.ui.inbox.chat
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -102,6 +106,10 @@ class BubbleActions(
     val onSendAgain: (WhatsAppMessage) -> Unit,
     val onUnsentOptions: (Unsent) -> Unit,
     val onJump: (key: String) -> Unit,
+    /** "" takes the own reaction back. */
+    val onReact: (WhatsAppMessage, String) -> Unit = { _, _ -> },
+    /** Who reacted, from the chip on the bubble. */
+    val onReactions: (WhatsAppMessage) -> Unit = {},
 )
 
 @Composable
@@ -142,6 +150,13 @@ fun MessageBubble(
                         onClickLabel = null,
                         onLongClickLabel = stringResource(R.string.chat_message_options),
                         onLongClick = { actions.onMenu(message) },
+                        // A double tap gives a thumbs up or takes it back, as in Telegram.
+                        onDoubleClick = if (windowOpen && message.wamid != null && info.unsent == null) {
+                            {
+                                val q = WhatsAppLogic.QUICK_REACTION
+                                actions.onReact(message, if (message.reactionOut == q) "" else q)
+                            }
+                        } else null,
                         onClick = {},
                     )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -176,19 +191,34 @@ fun MessageBubble(
                     StateIcon(state)
                 }
             }
-            val reactions = listOfNotNull(message.reactionIn, message.reactionOut).joinToString("")
-            if (reactions.isNotEmpty()) {
-                Text(
-                    reactions,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier
-                        .align(if (own) Alignment.BottomEnd else Alignment.BottomStart)
-                        .offset(x = if (own) (-8).dp else 8.dp, y = 14.dp)
-                        .clip(CircleShape)
-                        .background(colors.surface)
-                        .border(1.dp, colors.outlineVariant, CircleShape)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                )
+            val shown = listOfNotNull(message.reactionIn, message.reactionOut).filter { it.isNotEmpty() }
+            if (shown.isNotEmpty()) {
+                // Pops in when it changes; tap shows who reacted.
+                androidx.compose.runtime.key(shown.joinToString("")) {
+                    val scale = remember { androidx.compose.animation.core.Animatable(0.4f) }
+                    LaunchedEffect(Unit) {
+                        scale.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.45f, stiffness = 500f))
+                    }
+                    val label = stringResource(R.string.chat_reactions)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .align(if (own) Alignment.BottomEnd else Alignment.BottomStart)
+                            .offset(x = if (own) (-8).dp else 8.dp, y = 14.dp)
+                            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+                            .clip(CircleShape)
+                            .background(colors.surface)
+                            .border(1.dp, colors.outlineVariant, CircleShape)
+                            .clickable { actions.onReactions(message) }
+                            .semantics { contentDescription = label }
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Text(shown.joinToString(""), style = MaterialTheme.typography.labelLarge)
+                        if (shown.size > 1) {
+                            Text(" 2", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         }
         if (message.reactionIn != null || message.reactionOut != null) Box(Modifier.height(14.dp))

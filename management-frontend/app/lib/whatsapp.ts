@@ -392,3 +392,13 @@ export function infoReaders(info: MessageInfo, me: string | null) {
   const notYet = info.members.filter(m => !m.read_at).sort((a, b) => mine(a, b) || a.name.localeCompare(b.name))
   return { read, notYet }
 }
+
+/** The reaction bar, as in WhatsApp itself. Same lists in iOS `WhatsApp.quickReactions` and Android `WhatsAppLogic.QUICK_REACTIONS`. */
+export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
+/** Behind the "+" of the reaction bar. */
+export const MORE_REACTIONS = [
+  '✅', '👌', '👏', '🙌', '🎉', '🔥', '💯', '💪', '😊', '😁', '😍', '🥳',
+  '😅', '🤔', '👀', '🤝', '👋', '🤷', '😴', '😡', '❌', '⚠️', '⭐', '💚',
+]
+/** A double tap gives this one, or takes it back. */
+export const QUICK_REACTION = '👍'

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import {
   IconAlertCircle, IconArrowBackUp, IconCheck, IconChecks, IconClock, IconCopy, IconDownload, IconFile, IconHelpCircle, IconInfoCircle,
-  IconLoader2, IconMapPin, IconPlayerPlayFilled, IconUser,
+  IconLoader2, IconMapPin, IconMoodSmile, IconPlayerPlayFilled, IconPlus, IconUser,
 } from '@tabler/icons-vue'
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import {
-  canRetry, deliveryState, formatBytes, formatDuration, linkParts, messageContacts, messageLocation, playablePath,
+  MORE_REACTIONS, QUICK_REACTION, QUICK_REACTIONS, canRetry, deliveryState, formatBytes, formatDuration, linkParts, messageContacts, messageLocation, playablePath,
 } from '~/lib/whatsapp'
 import type { ChatMessage } from '~/composables/useWhatsAppChat'
 import VoicePlayer from './VoicePlayer.vue'
@@ -24,7 +24,6 @@ const emit = defineEmits<{
 }>()
 const { t, te, locale } = useI18n()
 
-const EMOJIS = ['👍', '❤️', '😂', '😮', '🙏', '✅']
 const m = computed(() => props.message)
 const own = computed(() => m.value.direction === 'out')
 const state = computed(() => (m.value.local === 'stuck' ? 'failed' : deliveryState(m.value.status)))
@@ -35,6 +34,37 @@ const isVoice = computed(() => m.value.type === 'voice' || m.value.type === 'aud
 const hasFile = computed(() => !!(m.value.local_url || m.value.media_path))
 const loadingMedia = computed(() => m.value.media_status === 'pending' && !own.value)
 const problemOpen = ref(false)
+
+// ── Reactions, the way WhatsApp, iMessage and Telegram do them ──────────────
+const canReact = computed(() => props.windowOpen && !!m.value.wamid && !m.value.local)
+const moreEmojis = ref(false)
+const reactionsOpen = ref(false)
+const hasReactions = computed(() => !!(m.value.reaction_in || m.value.reaction_out))
+const menuEnd = ref<HTMLElement | null>(null)
+// What opens under the bubble is scrolled into sight, also at the bottom of the chat.
+const reveal = () => nextTick(() => menuEnd.value?.scrollIntoView?.({ block: 'nearest' }))
+watch(() => props.selected, (on) => { if (!on) moreEmojis.value = false; else reveal() })
+watch(moreEmojis, (on) => { if (on) reveal() })
+watch(reactionsOpen, (on) => { if (on) reveal() })
+function react(emoji: string) {
+  moreEmojis.value = false
+  reactionsOpen.value = false
+  emit('react', m.value.reaction_out === emoji ? '' : emoji)
+}
+// A double tap on a phone gives a thumbs up (or takes it back), as in Telegram.
+let lastPointer = ''
+let lastTap = 0
+function tap() {
+  const now = Date.now()
+  if (lastPointer === 'touch' && canReact.value && now - lastTap < 300) {
+    lastTap = 0
+    if (props.selected) emit('select')
+    react(QUICK_REACTION)
+    return
+  }
+  lastTap = lastPointer === 'touch' ? now : 0
+  emit('select')
+}
 const mayRetry = computed(() => m.value.local === 'stuck' || canRetry(m.value, props.windowOpen))
 
 const errorText = computed(() => {
@@ -85,10 +115,11 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
 
 <template>
   <div class="flex flex-col" :class="own ? 'items-end' : 'items-start'">
+    <div class="group/bubble flex max-w-[85%] items-center gap-1 md:max-w-[70%]" :class="own && 'flex-row-reverse'">
     <div
-      class="relative max-w-[85%] rounded-2xl px-3 py-2 text-sm shadow-sm md:max-w-[70%]"
+      class="relative min-w-0 rounded-2xl px-3 py-2 text-sm shadow-sm"
       :class="own ? 'rounded-br-sm bg-emerald-100 dark:bg-emerald-900/60' : 'rounded-bl-sm border bg-card'"
-      @click="emit('select')"
+      data-testid="bubble" @pointerdown="lastPointer = $event.pointerType" @click="tap"
     >
       <p v-if="sender" class="mb-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">{{ sender }}</p>
 
@@ -185,12 +216,43 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
         </span>
       </p>
 
-      <span v-if="m.reaction_in || m.reaction_out" class="absolute -bottom-3 rounded-full border bg-background px-1.5 text-sm shadow-sm" :class="own ? 'left-2' : 'right-2'">
-        {{ m.reaction_in }}{{ m.reaction_out }}
-      </span>
+      <!-- Who reacted opens on tap; the own one can be taken back there. -->
+      <button
+        v-if="hasReactions" :key="`${m.reaction_in}${m.reaction_out}`" type="button"
+        class="reaction-pop absolute -bottom-3.5 flex items-center gap-0.5 rounded-full border bg-background px-1.5 py-px text-sm shadow-sm hover:bg-muted"
+        :class="own ? 'right-2' : 'left-2'" :aria-label="t('whatsapp.reactions')" data-testid="reaction-chip"
+        @click.stop="reactionsOpen = !reactionsOpen"
+      >
+        <span v-if="m.reaction_in">{{ m.reaction_in }}</span><span v-if="m.reaction_out">{{ m.reaction_out }}</span>
+        <span v-if="m.reaction_in && m.reaction_out" class="ml-0.5 text-[11px] text-muted-foreground">2</span>
+      </button>
+    </div>
+    <!-- On a computer a smiley next to the bubble, as in WhatsApp Web. -->
+    <button
+      v-if="canReact && !selected" type="button"
+      class="hidden size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover/bubble:opacity-100 md:flex"
+      :aria-label="t('whatsapp.addReaction')" :title="t('whatsapp.addReaction')" data-testid="react-hover" @click.stop="emit('select')"
+    >
+      <IconMoodSmile class="size-5" />
+    </button>
     </div>
 
-    <div v-if="m.reaction_in || m.reaction_out" class="h-3" />
+    <div v-if="hasReactions" class="h-3.5" />
+
+    <div v-if="reactionsOpen && hasReactions" class="mt-1 w-64 max-w-[85%] rounded-xl border bg-popover p-1 text-sm shadow-md" data-testid="reaction-list">
+      <p class="px-2 py-1 text-xs font-medium text-muted-foreground">{{ t('whatsapp.reactions') }}</p>
+      <div v-if="m.reaction_in" class="flex items-center gap-3 rounded-lg px-2 py-1.5">
+        <span class="text-xl">{{ m.reaction_in }}</span><span>{{ t('whatsapp.reactionCustomer') }}</span>
+      </div>
+      <button
+        v-if="m.reaction_out" type="button" class="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left enabled:hover:bg-muted"
+        :disabled="!canReact" @click="react(m.reaction_out)"
+      >
+        <span class="text-xl">{{ m.reaction_out }}</span>
+        <span class="flex flex-col"><span>{{ t('whatsapp.reactionTeam') }}</span>
+          <span v-if="canReact" class="text-xs text-muted-foreground">{{ t('whatsapp.tapToRemove') }}</span></span>
+      </button>
+    </div>
 
     <!-- One short line like in the apps; the reason and what can be done open on tap. -->
     <div v-if="state === 'failed' || state === 'unknown'" class="mt-1 flex max-w-[85%] flex-col text-xs" :class="own ? 'items-end' : 'items-start'" role="alert">
@@ -215,26 +277,54 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
       </div>
     </div>
 
-    <div v-if="selected && !m.local" class="mt-1 flex flex-wrap items-center gap-1 rounded-full border bg-popover px-2 py-1 shadow-md">
-      <template v-if="windowOpen && m.wamid">
+    <template v-if="selected && !m.local">
+      <!-- The reaction bar on its own, the actions under it. -->
+      <div v-if="canReact" class="mt-1.5 flex items-center gap-0.5 rounded-full border bg-popover p-1 shadow-lg" data-testid="reaction-bar">
         <button
-          v-for="e in EMOJIS" :key="e" type="button" class="flex size-9 items-center justify-center rounded-full text-lg hover:bg-muted"
-          :class="m.reaction_out === e && 'bg-muted ring-1 ring-ring'" :aria-label="t('whatsapp.react', { emoji: e })"
-          @click="emit('react', m.reaction_out === e ? '' : e)"
+          v-for="e in QUICK_REACTIONS" :key="e" type="button"
+          class="flex size-10 items-center justify-center rounded-full text-2xl transition-transform hover:scale-125 hover:bg-muted active:scale-95"
+          :class="m.reaction_out === e && 'bg-emerald-100 dark:bg-emerald-900/60'" :aria-label="t('whatsapp.react', { emoji: e })" :aria-pressed="m.reaction_out === e"
+          @click.stop="react(e)"
         >{{ e }}</button>
-        <button type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.reply')" @click="emit('reply')">
-          <IconArrowBackUp class="size-5" />
+        <button
+          type="button" class="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground"
+          :aria-label="t('whatsapp.moreReactions')" :aria-expanded="moreEmojis" @click.stop="moreEmojis = !moreEmojis"
+        >
+          <IconPlus class="size-5" />
         </button>
-      </template>
-      <button v-if="canCopy" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.copy')" @click="copy(); emit('select')">
-        <IconCopy class="size-5" />
-      </button>
-      <button v-if="m.media_path" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.download')" @click="download">
-        <IconDownload class="size-5" />
-      </button>
-      <button type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.info.title')" :title="t('whatsapp.info.title')" @click="emit('info'); emit('select')">
-        <IconInfoCircle class="size-5" />
-      </button>
-    </div>
+      </div>
+      <div v-if="canReact && moreEmojis" class="mt-1 grid max-w-full grid-cols-6 gap-0.5 rounded-2xl border bg-popover p-1.5 shadow-lg" data-testid="more-reactions">
+        <button
+          v-for="e in MORE_REACTIONS" :key="e" type="button"
+          class="flex size-9 items-center justify-center rounded-full text-xl hover:bg-muted" :class="m.reaction_out === e && 'bg-emerald-100 dark:bg-emerald-900/60'"
+          :aria-label="t('whatsapp.react', { emoji: e })" @click.stop="react(e)"
+        >{{ e }}</button>
+      </div>
+      <div class="mt-1 flex flex-wrap items-center gap-1 rounded-full border bg-popover px-2 py-1 shadow-md">
+        <button v-if="canReact" type="button" class="flex h-9 items-center gap-1.5 rounded-full px-2.5 hover:bg-muted" @click="emit('reply')">
+          <IconArrowBackUp class="size-5" /><span class="text-xs">{{ t('whatsapp.reply') }}</span>
+        </button>
+        <button v-if="canCopy" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.copy')" :title="t('whatsapp.copy')" @click="copy(); emit('select')">
+          <IconCopy class="size-5" />
+        </button>
+        <button v-if="m.media_path" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.download')" :title="t('whatsapp.download')" @click="download">
+          <IconDownload class="size-5" />
+        </button>
+        <button type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.info.title')" :title="t('whatsapp.info.title')" @click="emit('info'); emit('select')">
+          <IconInfoCircle class="size-5" />
+        </button>
+      </div>
+    </template>
+    <div ref="menuEnd" aria-hidden="true" />
   </div>
 </template>
+
+<style scoped>
+.reaction-pop { animation: reaction-pop 0.25s ease-out; }
+@keyframes reaction-pop {
+  0% { transform: scale(0.4); }
+  70% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .reaction-pop { animation: none; } }
+</style>

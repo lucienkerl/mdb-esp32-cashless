@@ -242,6 +242,16 @@ private extension KeyedDecodingContainer {
 // MARK: - Rules
 
 enum WhatsApp {
+    /// The reaction bar, as in WhatsApp itself (web `QUICK_REACTIONS`, Android `WhatsAppLogic.QUICK_REACTIONS`).
+    static let quickReactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+    /// Behind the "+" of the reaction bar.
+    static let moreReactions = [
+        "✅", "👌", "👏", "🙌", "🎉", "🔥", "💯", "💪", "😊", "😁", "😍", "🥳",
+        "😅", "🤔", "👀", "🤝", "👋", "🤷", "😴", "😡", "❌", "⚠️", "⭐", "💚",
+    ]
+    /// A double tap gives this one, or takes it back.
+    static let quickReaction = "👍"
+
     static let window: TimeInterval = 24 * 60 * 60
     static let maxText = 4096
     static let maxCaption = 1024

@@ -1,5 +1,10 @@
 package xyz.vmflow.ui.inbox.chat
 
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
 import android.content.ClipData
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -122,7 +127,6 @@ import xyz.vmflow.ui.common.dayLabel
 import xyz.vmflow.ui.inbox.EmptyHint
 import xyz.vmflow.ui.theme.StockOrange
 
-private val EMOJIS = listOf("👍", "❤️", "😂", "😮", "🙏", "✅")
 
 private class ChatRow(val message: WhatsAppMessage, val info: BubbleInfo, val day: kotlinx.datetime.LocalDate?)
 
@@ -269,6 +273,8 @@ fun ChatScreen(
     var postponed by remember { mutableStateOf<OutgoingMessage?>(null) }
     val held = unsent.values.firstOrNull { !it.sending && it.message.error == WhatsAppSender.NEWER_REPLY }?.message
 
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var reactionsOf by remember { mutableStateOf<String?>(null) }
     val actions = remember(viewModel, rows, unsent, state.messages) {
         BubbleActions(
             onMenu = { menu = it },
@@ -296,6 +302,11 @@ fun ChatScreen(
                 val index = rows.indexOfFirst { it.info.key == key }
                 if (index >= 0) scope.launch { list.animateScrollToItem(index) }
             },
+            onReact = { message, emoji ->
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                viewModel.react(message, emoji)
+            },
+            onReactions = { reactionsOf = it.id },
         )
     }
 
@@ -422,7 +433,10 @@ fun ChatScreen(
             message = message,
             canAnswer = canWrite && message.wamid != null,
             onDismiss = close,
-            onReact = { viewModel.react(message, it); close() },
+            onReact = {
+                haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                viewModel.react(message, it); close()
+            },
             onReply = { viewModel.reply(message); close() },
             onCopy = {
                 scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", message.body.orEmpty()))) }
@@ -433,6 +447,14 @@ fun ChatScreen(
         )
     }
     infoFor?.let { id -> MessageInfoSheet(messageId = id, onDismiss = { infoFor = null }) }
+    reactionsOf?.let { id -> state.messages.firstOrNull { it.id == id } }?.let { message ->
+        ReactionsSheet(
+            message = message,
+            canRemove = canWrite && message.wamid != null,
+            onRemove = { viewModel.react(message, ""); reactionsOf = null },
+            onDismiss = { reactionsOf = null },
+        )
+    }
     unsentMenu?.let { entry ->
         ModalBottomSheet(onDismissRequest = { unsentMenu = null }) {
             if (entry.message.type == "text") {
@@ -744,26 +766,93 @@ private fun MessageMenu(
     val hasText = !message.body.isNullOrEmpty()
     ModalBottomSheet(onDismissRequest = onDismiss) {
         if (canAnswer) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                EMOJIS.forEach { emoji ->
-                    val chosen = message.reactionOut == emoji
-                    val label = stringResource(R.string.chat_react, emoji)
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(if (chosen) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                            .clickable { onReact(if (chosen) "" else emoji) }
-                            .semantics { contentDescription = label },
-                        contentAlignment = Alignment.Center,
-                    ) { Text(emoji, style = MaterialTheme.typography.headlineSmall) }
+            var more by remember { mutableStateOf(false) }
+            // The reaction bar on its own pill, "+" for more, as in WhatsApp.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                WhatsAppLogic.QUICK_REACTIONS.forEach { emoji -> EmojiButton(emoji, message.reactionOut == emoji, 46, onReact) }
+                val moreLabel = stringResource(R.string.chat_more_reactions)
+                Box(
+                    modifier = Modifier.size(46.dp).clip(CircleShape)
+                        .background(if (more) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
+                        .clickable { more = !more }
+                        .semantics { contentDescription = moreLabel },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(Icons.Default.Add, null) }
+            }
+            if (more) {
+                androidx.compose.foundation.layout.FlowRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    maxItemsInEachRow = 6,
+                ) {
+                    WhatsAppLogic.MORE_REACTIONS.forEach { emoji -> EmojiButton(emoji, message.reactionOut == emoji, 52, onReact) }
                 }
             }
+            Spacer(Modifier.height(8.dp))
             SheetItem(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.chat_reply), onClick = onReply)
         }
         if (hasText) SheetItem(Icons.Default.ContentCopy, stringResource(R.string.chat_copy), onClick = onCopy)
         if (message.mediaPath != null) SheetItem(Icons.Default.Share, stringResource(R.string.chat_share), onClick = onShare)
         SheetItem(Icons.Default.Info, stringResource(R.string.chat_info), onClick = onInfo)
+    }
+}
+
+@Composable
+private fun EmojiButton(emoji: String, chosen: Boolean, size: Int, onReact: (String) -> Unit) {
+    val label = stringResource(R.string.chat_react, emoji)
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(if (chosen) ChatGreen.copy(alpha = 0.2f) else Color.Transparent)
+            .clickable { onReact(if (chosen) "" else emoji) }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { Text(emoji, fontSize = (size * 0.55f).sp) }
+}
+
+/** Who reacted; the own reaction can be taken back here (WhatsApp's "tap to remove"). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReactionsSheet(message: WhatsAppMessage, canRemove: Boolean, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
+            Text(
+                stringResource(R.string.chat_reactions), style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+            message.reactionIn?.takeIf { it.isNotEmpty() }?.let { emoji ->
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(emoji, fontSize = 26.sp)
+                    Spacer(Modifier.width(16.dp))
+                    Text(stringResource(R.string.chat_reaction_customer), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
+            message.reactionOut?.takeIf { it.isNotEmpty() }?.let { emoji ->
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .then(if (canRemove) Modifier.clickable(onClick = onRemove) else Modifier).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(emoji, fontSize = 26.sp)
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text(stringResource(R.string.chat_reaction_team), style = MaterialTheme.typography.bodyLarge)
+                        if (canRemove) {
+                            Text(
+                                stringResource(R.string.chat_tap_to_remove), style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

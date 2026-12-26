@@ -28,6 +28,16 @@ data class TextPart(val text: String, val href: String?)
  * side of the contract: docs/integrations/whatsapp.md.
  */
 object WhatsAppLogic {
+    /** The reaction bar, as in WhatsApp itself (web `QUICK_REACTIONS`, iOS `WhatsApp.quickReactions`). */
+    val QUICK_REACTIONS = listOf("👍", "❤️", "😂", "😮", "😢", "🙏")
+    /** Behind the "+" of the reaction bar. */
+    val MORE_REACTIONS = listOf(
+        "✅", "👌", "👏", "🙌", "🎉", "🔥", "💯", "💪", "😊", "😁", "😍", "🥳",
+        "😅", "🤔", "👀", "🤝", "👋", "🤷", "😴", "😡", "❌", "⚠️", "⭐", "💚",
+    )
+    /** A double tap gives this one, or takes it back. */
+    const val QUICK_REACTION = "👍"
+
     const val WINDOW_MS = 24 * 60 * 60 * 1000L
     const val MAX_TEXT = 4096
     const val MAX_CAPTION = 1024
