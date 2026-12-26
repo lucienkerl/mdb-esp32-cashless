@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -61,6 +62,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import xyz.vmflow.R
 import xyz.vmflow.data.ConversationFilter
+import xyz.vmflow.data.InboxEntries
+import xyz.vmflow.data.InboxEntry
+import xyz.vmflow.data.InboxKindFilter
+import xyz.vmflow.models.InboxItem
+import xyz.vmflow.ui.inbox.InboxUiState
 import xyz.vmflow.data.PresenceState
 import xyz.vmflow.data.WhatsAppLogic
 import xyz.vmflow.models.WhatsAppConversation
@@ -74,15 +80,29 @@ import java.util.Date
 @Composable
 fun ConversationList(
     viewModel: ConversationsViewModel,
+    reports: InboxUiState,
+    showWhatsApp: Boolean,
+    kind: InboxKindFilter,
+    onKind: (InboxKindFilter) -> Unit,
     selectedId: String?,
     topBar: @Composable () -> Unit,
     onOpen: (String) -> Unit,
+    onRefreshReports: () -> Unit,
+    reportRow: @Composable (InboxItem) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
     val drafts by viewModel.drafts.collectAsState()
     val unsent by viewModel.unsent.collectAsState()
-    val visible = state.visible
+    val chats = if (showWhatsApp) state.conversations else emptyList()
+    val visible = InboxEntries.list(chats, reports.items, state.filter, kind, state.query)
     val machineNames = state.machineNames
+    val kinds = InboxKindFilter.entries.filter { k ->
+        when (k) {
+            InboxKindFilter.ALL -> true
+            InboxKindFilter.WHATSAPP -> showWhatsApp
+            else -> reports.items.any { it.kind == k.ticketKind }
+        }
+    }
 
     // The pane scaffold focuses the first thing that can take it, and that
     // would be the text field, with the keyboard popping up.
@@ -110,7 +130,7 @@ fun ConversationList(
             ) {
                 ConversationFilter.entries.forEach { filter ->
                     val label = stringResource(filterLabel(filter))
-                    val unread = WhatsAppLogic.unreadChats(state.conversations)
+                    val unread = WhatsAppLogic.unreadChats(chats)
                     FilterChip(
                         selected = state.filter == filter,
                         onClick = { viewModel.setFilter(filter) },
@@ -120,9 +140,28 @@ fun ConversationList(
                     )
                 }
             }
+            if (kinds.size > 2) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    kinds.forEach { k ->
+                        val label = if (k == InboxKindFilter.WHATSAPP) "WhatsApp" else stringResource(kindFilterLabel(k))
+                        val count = InboxEntries.count(chats, reports.items, k)
+                        FilterChip(
+                            selected = kind == k,
+                            onClick = { onKind(k) },
+                            label = { Text(if (count > 0) "$label · $count" else label) },
+                        )
+                    }
+                }
+            }
             PullToRefreshBox(
-                isRefreshing = state.refreshing,
-                onRefresh = viewModel::refresh,
+                isRefreshing = state.refreshing || (reports.isLoading && reports.items.isNotEmpty()),
+                onRefresh = {
+                    if (showWhatsApp) viewModel.refresh()
+                    onRefreshReports()
+                },
                 modifier = Modifier.fillMaxSize(),
             ) {
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -130,38 +169,56 @@ fun ConversationList(
                         item {
                             Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
                                 when {
-                                    state.loading -> CircularProgressIndicator()
-                                    state.failed -> EmptyHint(
+                                    (showWhatsApp && state.loading) || (reports.isLoading && reports.items.isEmpty()) ->
+                                        CircularProgressIndicator()
+                                    showWhatsApp && state.failed && reports.items.isEmpty() -> EmptyHint(
                                         Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.chat_error_load),
                                     )
                                     state.query.isNotBlank() || state.filter != ConversationFilter.OPEN -> EmptyHint(
                                         Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.chat_list_no_match),
                                     )
+                                    chats.isEmpty() && reports.items.isEmpty() -> EmptyHint(
+                                        Icons.Outlined.Inbox,
+                                        stringResource(R.string.inbox_empty),
+                                        stringResource(R.string.inbox_all_empty_hint),
+                                    )
                                     else -> EmptyHint(
-                                        Icons.AutoMirrored.Outlined.Chat,
-                                        stringResource(R.string.chat_list_empty),
-                                        stringResource(R.string.chat_list_empty_hint),
+                                        Icons.Outlined.Inbox, stringResource(R.string.inbox_empty_open),
                                     )
                                 }
                             }
                         }
                     }
-                    items(visible, key = { it.id }) { c ->
-                        ConversationRow(
-                            conversation = c,
-                            machine = c.machineId?.let(machineNames::get),
-                            draft = drafts[c.id],
-                            unsent = c.id in unsent,
-                            selected = c.id == selectedId,
-                            onClick = { onOpen(c.id) },
-                            onMarkUnread = { viewModel.setMarkedUnread(c.id, it) },
-                            onToggleDone = { viewModel.toggleDone(c) },
-                        )
+                    items(visible, key = { it.key }) { entry ->
+                        when (entry) {
+                            is InboxEntry.Ticket -> reportRow(entry.item)
+                            is InboxEntry.Chat -> {
+                                val c = entry.conversation
+                                ConversationRow(
+                                    conversation = c,
+                                    machine = c.machineId?.let(machineNames::get),
+                                    draft = drafts[c.id],
+                                    unsent = c.id in unsent,
+                                    selected = c.id == selectedId,
+                                    onClick = { onOpen(c.id) },
+                                    onMarkUnread = { viewModel.setMarkedUnread(c.id, it) },
+                                    onToggleDone = { viewModel.toggleDone(c) },
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+@StringRes
+private fun kindFilterLabel(kind: InboxKindFilter): Int = when (kind) {
+    InboxKindFilter.PROBLEM -> R.string.inbox_kind_problem
+    InboxKindFilter.FEEDBACK -> R.string.inbox_kind_feedback
+    InboxKindFilter.WISH -> R.string.inbox_kind_wish
+    else -> R.string.chat_filter_all
 }
 
 @StringRes

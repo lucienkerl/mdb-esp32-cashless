@@ -1266,4 +1266,6 @@
     <string name="chat_closed_since">%1$s a écrit pour la dernière fois le %2$s</string>
     <string name="chat_closed_never">%1$s n’a pas encore écrit</string>
     <string name="chat_closed_hint">La fenêtre de 24 heures est fermée. Recontacter cette personne nécessite un modèle et est facturé par Meta (environ 5 centimes). Les modèles s’envoient depuis l’application web VMflow.</string>
+    <string name="inbox_all_empty_hint">Les chats et les signalements des pages des distributeurs apparaissent ici.</string>
+    <string name="inbox_from_machine_page">Depuis la page du distributeur</string>
 </resources>

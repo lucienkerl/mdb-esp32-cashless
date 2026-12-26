@@ -1215,4 +1215,6 @@
     <string name="chat_closed_since">%1$s last wrote on %2$s</string>
     <string name="chat_closed_never">%1$s has not written yet</string>
     <string name="chat_closed_hint">The 24-hour window is closed. Contacting them again needs a template and is charged by Meta (about 5 cents). Templates can be sent in the VMflow web app.</string>
+    <string name="inbox_all_empty_hint">Chats and reports from the machine pages appear here.</string>
+    <string name="inbox_from_machine_page">From the machine page</string>
 </resources>

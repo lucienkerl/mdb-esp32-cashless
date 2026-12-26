@@ -2,15 +2,18 @@ import SwiftUI
 
 struct ChatRef: Hashable, Identifiable { let id: String }
 
-/// Chat list, with the open chat next to it where there is room (iPad).
+/// The one inbox list (chats and reports), with the open chat next to it where
+/// there is room (iPad).
 struct WhatsAppInboxView: View {
     @Binding var openChat: ChatRef?
+    @ObservedObject var tickets: InboxViewModel
+    @Binding var kind: InboxKind
     /// nil = not measured yet; a chat pushed too early would hide the list on an iPad.
     @State private var isWide: Bool?
 
     var body: some View {
         HStack(spacing: 0) {
-            ConversationListView(selectedId: isWide == true ? openChat?.id : nil) { openChat = ChatRef(id: $0) }
+            ConversationListView(selectedId: isWide == true ? openChat?.id : nil, tickets: tickets, kind: $kind) { openChat = ChatRef(id: $0) }
                 .frame(maxWidth: isWide == true ? 340 : .infinity)
             if isWide == true {
                 Divider()
@@ -49,6 +52,8 @@ struct WhatsAppInboxView: View {
 
 private struct ConversationListView: View {
     let selectedId: String?
+    @ObservedObject var tickets: InboxViewModel
+    @Binding var kind: InboxKind
     let onSelect: (String) -> Void
 
     @ObservedObject private var service = WhatsAppService.shared
@@ -58,55 +63,27 @@ private struct ConversationListView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        let rows = WhatsApp.filterConversations(service.conversations, query.isEmpty ? filter : .all, query: query)
+        let rows = InboxEntry.list(
+            chats: service.conversations, tickets: tickets.items, status: filter, kind: kind, query: query
+        )
         List {
             Section {
-                ForEach(rows) { conversation in
-                    Button { onSelect(conversation.id) } label: {
-                        ConversationRow(
-                            conversation: conversation,
-                            machineName: service.machineName(conversation.machineId),
-                            draft: service.drafts[conversation.id],
-                            hasUnsent: service.outbox.contains { $0.conversationId == conversation.id && $0.state != .sending }
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .listRowBackground(conversation.id == selectedId ? Color.accentColor.opacity(0.14) : nil)
-                    .swipeActions(edge: .leading) {
-                        if let marked = markAction(conversation) {
-                            Button { setMarked(conversation, marked) } label: {
-                                marked
-                                    ? Label("Mark as unread", systemImage: "envelope.badge")
-                                    : Label("Mark as read", systemImage: "envelope.open")
-                            }
-                            .tint(.blue)
-                        }
-                    }
-                    .swipeActions(edge: .trailing) {
-                        Button { toggleDone(conversation) } label: {
-                            conversation.status == .done
-                                ? Label("Reopen", systemImage: "arrow.uturn.left")
-                                : Label("Done", systemImage: "checkmark.circle")
-                        }
-                        .tint(conversation.status == .done ? .blue : .green)
-                    }
-                    .contextMenu {
-                        if let marked = markAction(conversation) {
-                            Button { setMarked(conversation, marked) } label: {
-                                marked
-                                    ? Label("Mark as unread", systemImage: "envelope.badge")
-                                    : Label("Mark as read", systemImage: "envelope.open")
-                            }
-                        }
-                        Button { toggleDone(conversation) } label: {
-                            conversation.status == .done
-                                ? Label("Reopen", systemImage: "arrow.uturn.left")
-                                : Label("Mark as done", systemImage: "checkmark.circle")
-                        }
+                ForEach(rows) { entry in
+                    switch entry {
+                    case .ticket(let item):
+                        TicketRow(item: item, viewModel: tickets)
+                    case .chat(let conversation):
+                        chatRow(conversation)
                     }
                 }
             } header: {
-                if query.isEmpty { filterPills.padding(.bottom, 4) }
+                if query.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        filterPills
+                        kindPills
+                    }
+                    .padding(.bottom, 4)
+                }
             }
             .textCase(nil)
         }
@@ -115,9 +92,79 @@ private struct ConversationListView: View {
         .onDisappear { isOnScreen = false; service.setListVisible(false) }
         .onChange(of: scenePhase) { _, phase in service.setListVisible(isOnScreen && phase == .active) }
         .overlay { if rows.isEmpty { emptyState } }
-        .searchable(text: $query, prompt: "Search chats")
-        .dataRefreshable { await service.refresh() }
+        .searchable(text: $query, prompt: "Search inbox")
+        .dataRefreshable {
+            async let chats: Void = service.refresh()
+            async let reports: Void = tickets.load()
+            _ = await (chats, reports)
+        }
         .accessibilityIdentifier("whatsapp-conversations")
+    }
+
+    private func chatRow(_ conversation: WAConversation) -> some View {
+        Button { onSelect(conversation.id) } label: {
+            ConversationRow(
+                conversation: conversation,
+                machineName: service.machineName(conversation.machineId),
+                draft: service.drafts[conversation.id],
+                hasUnsent: service.outbox.contains { $0.conversationId == conversation.id && $0.state != .sending }
+            )
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(conversation.id == selectedId ? Color.accentColor.opacity(0.14) : nil)
+        .swipeActions(edge: .leading) {
+            if let marked = markAction(conversation) {
+                Button { setMarked(conversation, marked) } label: {
+                    marked
+                        ? Label("Mark as unread", systemImage: "envelope.badge")
+                        : Label("Mark as read", systemImage: "envelope.open")
+                }
+                .tint(.blue)
+            }
+        }
+        .swipeActions(edge: .trailing) {
+            Button { toggleDone(conversation) } label: {
+                conversation.status == .done
+                    ? Label("Reopen", systemImage: "arrow.uturn.left")
+                    : Label("Done", systemImage: "checkmark.circle")
+            }
+            .tint(conversation.status == .done ? .blue : .green)
+        }
+        .contextMenu {
+            if let marked = markAction(conversation) {
+                Button { setMarked(conversation, marked) } label: {
+                    marked
+                        ? Label("Mark as unread", systemImage: "envelope.badge")
+                        : Label("Mark as read", systemImage: "envelope.open")
+                }
+            }
+            Button { toggleDone(conversation) } label: {
+                conversation.status == .done
+                    ? Label("Reopen", systemImage: "arrow.uturn.left")
+                    : Label("Mark as done", systemImage: "checkmark.circle")
+            }
+        }
+    }
+
+    /// Chips for the kinds that occur; WhatsApp only where the company uses it.
+    private var kinds: [InboxKind] {
+        InboxKind.allCases.filter { k in
+            switch k {
+            case .all: true
+            case .whatsapp: service.isAvailable || !service.conversations.isEmpty
+            default: tickets.items.contains { $0.kind == k.ticketKind }
+            }
+        }
+    }
+
+    private func kindCount(_ k: InboxKind) -> Int {
+        let chats = WhatsApp.unreadChats(service.conversations)
+        let open = tickets.items.filter(\.isOpen)
+        switch k {
+        case .all: return chats + open.count
+        case .whatsapp: return chats
+        default: return open.filter { $0.kind == k.ticketKind }.count
+        }
     }
 
     private var filterPills: some View {
@@ -136,10 +183,26 @@ private struct ConversationListView: View {
     }
 
     @ViewBuilder
+    private var kindPills: some View {
+        if kinds.count > 2 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(kinds) { k in
+                        InboxPill(label: k.label, count: kindCount(k), isSelected: kind == k, color: .indigo) { kind = k }
+                    }
+                }
+                .padding(.bottom, 4)
+            }
+        }
+    }
+
+    @ViewBuilder
     private var emptyState: some View {
         if service.isLoading {
             ProgressView()
-        } else if service.loadFailed, service.conversations.isEmpty {
+        } else if tickets.isLoading, tickets.items.isEmpty, service.conversations.isEmpty {
+            ProgressView()
+        } else if service.loadFailed, service.conversations.isEmpty, tickets.items.isEmpty {
             ContentUnavailableView {
                 Label("Chats could not be loaded", systemImage: "wifi.exclamationmark")
             } actions: {
@@ -148,10 +211,11 @@ private struct ConversationListView: View {
         } else if !query.isEmpty {
             ContentUnavailableView.search
         } else {
+            let empty = service.conversations.isEmpty && tickets.items.isEmpty
             ContentUnavailableView(
-                service.conversations.isEmpty ? "No chats yet" : "Nothing here",
-                systemImage: "message",
-                description: service.conversations.isEmpty ? Text("Messages from customers on WhatsApp appear here.") : nil
+                empty ? "Inbox is empty" : "Nothing here",
+                systemImage: "tray",
+                description: empty ? Text("Chats and reports from the machine pages appear here.") : nil
             )
         }
     }

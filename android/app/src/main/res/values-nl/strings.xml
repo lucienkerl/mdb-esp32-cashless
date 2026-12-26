@@ -1211,4 +1211,6 @@
     <string name="chat_closed_since">%1$s schreef laatst op %2$s</string>
     <string name="chat_closed_never">%1$s heeft nog niet geschreven</string>
     <string name="chat_closed_hint">Het 24-uursvenster is dicht. Opnieuw contact opnemen kan alleen met een sjabloon en Meta rekent daarvoor (ca. 5 cent). Sjablonen verstuur je in de VMflow-webapp.</string>
+    <string name="inbox_all_empty_hint">Chats en meldingen van de automaatpagina\'s verschijnen hier.</string>
+    <string name="inbox_from_machine_page">Van de automaatpagina</string>
 </resources>

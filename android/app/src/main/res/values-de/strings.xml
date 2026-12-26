@@ -1211,4 +1211,6 @@
     <string name="chat_closed_since">%1$s hat zuletzt am %2$s geschrieben</string>
     <string name="chat_closed_never">%1$s hat noch nicht geschrieben</string>
     <string name="chat_closed_hint">Das 24-Stunden-Fenster ist zu. Erneut kontaktieren geht nur mit einer Vorlage und kostet bei Meta Geld (ca. 5 Cent). Vorlagen lassen sich in der VMflow-Web-App senden.</string>
+    <string name="inbox_all_empty_hint">Chats und Meldungen von den Automatenseiten erscheinen hier.</string>
+    <string name="inbox_from_machine_page">Von der Automatenseite</string>
 </resources>
