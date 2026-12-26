@@ -1268,4 +1268,44 @@
     <string name="chat_closed_hint">La fenêtre de 24 heures est fermée. Recontacter cette personne nécessite un modèle et est facturé par Meta (environ 5 centimes). Les modèles s’envoient depuis l’application web VMflow.</string>
     <string name="inbox_all_empty_hint">Les chats et les signalements des pages des distributeurs apparaissent ici.</string>
     <string name="inbox_from_machine_page">Depuis la page du distributeur</string>
+    <!-- Inbox redesign: typing bubble, template sending -->
+    <string name="chat_closes_at">Se ferme à %1$s (encore %2$s)</string>
+    <string name="chat_closed_card">%1$s a écrit pour la dernière fois le %2$s. Pour réécrire, il faut un modèle ; Meta facture environ 5 centimes.</string>
+    <string name="chat_closed_card_never">%1$s n\'a pas encore écrit. Il faut un modèle ; Meta facture environ 5 centimes.</string>
+    <string name="chat_choose_template">Choisir un modèle</string>
+    <string name="chat_placeholder_to">Message à %1$s</string>
+    <string name="chat_failed_short">Non envoyé</string>
+    <string name="chat_unknown_short">Envoi incertain</string>
+    <string name="chat_tap_options">Toucher pour les options</string>
+    <string name="chat_type_template">Modèle</string>
+    <string name="inbox_window_closed">Fenêtre fermée</string>
+    <string name="template_title">Réécrire à %1$s</string>
+    <string name="template_title_generic">Réécrire</string>
+    <string name="template_cost_utility">Meta facture environ 5 centimes pour réécrire, débités sur le moyen de paiement de votre compte WhatsApp.</string>
+    <string name="template_cost_marketing">Meta facture environ 11 centimes pour un modèle marketing, débités sur le moyen de paiement de votre compte WhatsApp.</string>
+    <string name="template_none">Aucun modèle approuvé pour l\'instant. Les modèles se créent dans le WhatsApp Manager de Meta.</string>
+    <string name="template_value_for">Valeur pour %1$s</string>
+    <string name="template_preview">Ce que voit le client</string>
+    <string name="template_send">Envoyer (payant)</string>
+    <string name="template_unsupported">VMflow ne peut pas encore envoyer de modèles avec image, vidéo, document ou lien variable.</string>
+    <string name="template_category_utility">Service</string>
+    <string name="template_category_marketing">Marketing</string>
+    <string name="template_category_authentication">Connexion</string>
+    <string name="template_price_utility">env. 5 centimes</string>
+    <string name="template_price_marketing">env. 11 centimes</string>
+    <string name="chat_error_templates_unavailable">Impossible de charger les modèles de Meta. Veuillez réessayer plus tard.</string>
+    <string name="chat_error_template_not_found">Ce modèle n\'est plus approuvé. Veuillez en choisir un autre.</string>
+    <string name="chat_error_invalid_params">Veuillez remplir toutes les valeurs du modèle.</string>
+    <plurals name="chat_typing_bubble">
+        <item quantity="one">%1$s écrit …</item>
+        <item quantity="other">%1$s écrivent …</item>
+    </plurals>
+    <plurals name="chat_reading_along">
+        <item quantity="one">%1$s suit la discussion</item>
+        <item quantity="other">%1$s suivent la discussion</item>
+    </plurals>
+    <plurals name="chat_new_messages_count">
+        <item quantity="one">%1$d nouveau message</item>
+        <item quantity="other">%1$d nouveaux messages</item>
+    </plurals>
 </resources>

@@ -39,6 +39,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -124,19 +135,20 @@ fun ConversationList(
                 shape = RoundedCornerShape(28.dp),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ConversationFilter.entries.forEach { filter ->
+            // Open, unread, done, all: one control, counts where they help.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                val filters = ConversationFilter.entries
+                filters.forEachIndexed { i, filter ->
                     val label = stringResource(filterLabel(filter))
-                    val unread = WhatsAppLogic.unreadChats(chats)
-                    FilterChip(
+                    val count = if (filter == ConversationFilter.OPEN || filter == ConversationFilter.UNREAD) {
+                        InboxEntries.list(chats, reports.items, filter, kind, "").size
+                    } else 0
+                    SegmentedButton(
                         selected = state.filter == filter,
                         onClick = { viewModel.setFilter(filter) },
-                        label = {
-                            Text(if (filter == ConversationFilter.UNREAD && unread > 0) "$label · $unread" else label)
-                        },
+                        shape = SegmentedButtonDefaults.itemShape(i, filters.size),
+                        icon = {},
+                        label = { Text(if (count > 0) "$label $count" else label, maxLines = 1) },
                     )
                 }
             }
@@ -152,6 +164,10 @@ fun ConversationList(
                             selected = kind == k,
                             onClick = { onKind(k) },
                             label = { Text(if (count > 0) "$label · $count" else label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = ChatGreen.copy(alpha = 0.16f),
+                                selectedLabelColor = ChatGreen,
+                            ),
                         )
                     }
                 }
@@ -244,7 +260,19 @@ private fun ConversationRow(
     val unread = conversation.isUnread
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     var menuOpen by remember { mutableStateOf(false) }
-    // Long press: put back on unread (or take the mark off), done / reopen.
+    val markable = !conversation.isUnread || (conversation.markedUnread && conversation.unreadCount == 0)
+    // Swipe right: unread (or take the mark off); swipe left: done / reopen. Both snap back.
+    val swipe = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> if (markable) onMarkUnread(!conversation.isUnread)
+                SwipeToDismissBoxValue.EndToStart -> onToggleDone()
+                SwipeToDismissBoxValue.Settled -> {}
+            }
+            false
+        },
+    )
+    // Long press: the full menu.
     Box {
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
             if (!conversation.isUnread) {
@@ -257,16 +285,44 @@ private fun ConversationRow(
                 onClick = { menuOpen = false; onToggleDone() },
             )
         }
+    SwipeToDismissBox(
+        state = swipe,
+        enableDismissFromStartToEnd = markable,
+        backgroundContent = {
+            val toEnd = swipe.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+            val done = conversation.status == "done"
+            Row(
+                modifier = Modifier.fillMaxSize()
+                    .background(if (toEnd) Color(0xFF2563EB) else if (done) Color(0xFF2563EB) else ChatGreen)
+                    .padding(horizontal = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = if (toEnd) Arrangement.Start else Arrangement.End,
+            ) {
+                Text(
+                    stringResource(
+                        when {
+                            toEnd -> if (conversation.isUnread) R.string.chat_mark_read else R.string.chat_mark_unread
+                            done -> R.string.inbox_reopen
+                            else -> R.string.chat_mark_done
+                        },
+                    ),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        },
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface)
             .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         Avatar(WhatsAppLogic.conversationName(conversation), 48)
+        // Three lines at most: who and when, what was written, what it is about.
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -275,25 +331,26 @@ private fun ConversationRow(
                     fontWeight = if (unread) FontWeight.Bold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
+                if (conversation.status == "done") {
+                    Icon(Icons.Default.CheckCircle, stringResource(R.string.chat_done), tint = ChatGreen, modifier = Modifier.size(16.dp))
+                }
+                Spacer(Modifier.weight(1f))
                 Text(
                     listTime(conversation.lastMessageAt),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (unread) MaterialTheme.colorScheme.primary else muted,
+                    color = if (unread) ChatGreen else muted,
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val draftLabel = stringResource(R.string.chat_draft)
-                val unsentLabel = stringResource(R.string.chat_failed)
                 val us = stringResource(R.string.chat_us)
                 val preview = previewText(conversation)
                 val draftColor = MaterialTheme.colorScheme.error
                 Text(
                     buildAnnotatedString {
-                        if (unsent) {
-                            withStyle(SpanStyle(color = draftColor)) { append(unsentLabel) }
-                        } else if (!draft.isNullOrBlank()) {
+                        if (!draft.isNullOrBlank()) {
                             withStyle(SpanStyle(color = draftColor)) { append("$draftLabel ") }
                             append(draft.trim())
                         } else {
@@ -308,30 +365,48 @@ private fun ConversationRow(
                     modifier = Modifier.weight(1f),
                 )
                 if (conversation.unreadCount > 0) {
-                    Badge(containerColor = MaterialTheme.colorScheme.primary) { Text("${conversation.unreadCount}") }
+                    Badge(containerColor = ChatGreen, contentColor = Color.White) { Text("${conversation.unreadCount}") }
                 } else if (conversation.markedUnread) {
                     val marked = stringResource(R.string.chat_marked_unread)
                     Box(
-                        Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                        Modifier.size(10.dp).clip(CircleShape).background(ChatGreen)
                             .semantics { contentDescription = marked },
                     )
                 }
             }
-            presenceOf(conversation.id)?.let {
-                Text(
-                    presenceText(it),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (it.state == PresenceState.TYPING) StockOrange else MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            val done = stringResource(R.string.chat_done).takeIf { conversation.status == "done" }
-            val note = listOfNotNull(machine?.ifEmpty { null }, done).joinToString(" · ")
-            if (note.isNotEmpty()) {
-                Text(note, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Third line: the machine, then whatever matters most right now.
+            val colleagues = colleaguesIn(conversation.id)
+            val typing = firstNames(colleagues, PresenceState.TYPING)
+            val readers = firstNames(colleagues, PresenceState.VIEWING)
+            val closed = conversation.lastInboundAt != null && WhatsAppLogic.windowLeftMs(conversation.lastInboundAt) <= 0
+            if (machine != null || unsent || typing.isNotEmpty() || readers.isNotEmpty() || closed) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!machine.isNullOrEmpty()) {
+                        Row(
+                            modifier = Modifier.weight(1f, fill = false).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Icon(Icons.Default.Storefront, contentDescription = null, tint = muted, modifier = Modifier.size(12.dp))
+                            Text(machine, style = MaterialTheme.typography.labelSmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    val (hint, color) = when {
+                        unsent -> stringResource(R.string.chat_failed_short) to MaterialTheme.colorScheme.error
+                        typing.isNotEmpty() -> pluralStringResource(R.plurals.chat_typing_bubble, typing.size, typing.joinToString(", ")) to StockOrange
+                        readers.isNotEmpty() -> pluralStringResource(R.plurals.chat_reading_along, readers.size, readers.joinToString(", ")) to muted
+                        closed -> "🔒 " + stringResource(R.string.inbox_window_closed) to muted
+                        else -> null to muted
+                    }
+                    if (hint != null) {
+                        Text(hint, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
         }
+    }
     }
     }
 }
@@ -376,6 +451,7 @@ internal fun typeLabel(type: String): String = when (type) {
     "sticker" -> "💟 " + stringResource(R.string.chat_type_sticker)
     "location" -> "📍 " + stringResource(R.string.chat_type_location)
     "contacts" -> "👤 " + stringResource(R.string.chat_type_contact)
+    "template" -> "📝 " + stringResource(R.string.chat_type_template)
     else -> "💬 " + stringResource(R.string.chat_type_unsupported)
 }
 

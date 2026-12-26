@@ -85,6 +85,9 @@ class BubbleInfo(
     val quote: Quote?,
     val sender: String?,
     val unsent: Unsent?,
+    /** Place in a run of messages of one side ([WhatsAppLogic.continuesRun]). */
+    val firstInRun: Boolean = true,
+    val lastInRun: Boolean = true,
 )
 
 /** [name] is null when the quoted message is not loaded. */
@@ -117,14 +120,26 @@ fun MessageBubble(
     val colors = MaterialTheme.colorScheme
     val stuck = info.unsent != null && !info.unsent.sending
     val state = if (stuck) DeliveryState.FAILED else WhatsAppLogic.deliveryState(message.status)
+    // Round, except on the sender's side where it meets the next bubble of the run; the last one gets the corner.
+    val top = if (info.firstInRun) 16.dp else 6.dp
+    val bottom = if (info.lastInRun) 4.dp else 6.dp
     val shape = RoundedCornerShape(
-        topStart = 16.dp, topEnd = 16.dp,
-        bottomStart = if (own) 16.dp else 4.dp, bottomEnd = if (own) 4.dp else 16.dp,
+        topStart = if (own) 16.dp else top, topEnd = if (own) top else 16.dp,
+        bottomStart = if (own) 16.dp else bottom, bottomEnd = if (own) bottom else 16.dp,
     )
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp),
         horizontalAlignment = if (own) Alignment.End else Alignment.Start,
     ) {
+        info.sender?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
         Box(Modifier.fillMaxWidth(0.85f), contentAlignment = if (own) Alignment.CenterEnd else Alignment.CenterStart) {
             Column(
                 modifier = Modifier
@@ -141,9 +156,6 @@ fun MessageBubble(
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                info.sender?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = colors.primary)
-                }
                 info.quote?.let { quote ->
                     QuoteBox(
                         name = quote.name,
@@ -185,6 +197,7 @@ fun MessageBubble(
     }
 }
 
+/** One line under the bubble; what can be done comes on tap. */
 @Composable
 private fun Problem(
     message: WhatsAppMessage,
@@ -196,27 +209,48 @@ private fun Problem(
 ) {
     // 131047 is Meta's code for "more than 24 hours".
     val code = if (message.errorCode == 131047) "window_closed" else unsent?.message?.error ?: message.errorText
-    val text = when {
+    val reason = when {
         state == DeliveryState.UNKNOWN -> R.string.chat_unknown
         unsent != null && code == null && unsent.message.mayGoOutAlone(System.currentTimeMillis()) -> R.string.chat_error_network
         else -> chatErrorText(code).takeIf { it != R.string.chat_error_action } ?: R.string.chat_failed
     }
-    Text(
-        stringResource(text),
-        style = MaterialTheme.typography.bodySmall,
-        color = if (state == DeliveryState.UNKNOWN) StockOrange else MaterialTheme.colorScheme.error,
-        textAlign = TextAlign.End,
-        modifier = Modifier.fillMaxWidth(0.85f).padding(top = 2.dp),
-    )
-    Row {
-        if (unsent != null) {
-            TextButton(onClick = { actions.onUnsentOptions(unsent) }) { Text(stringResource(R.string.chat_options)) }
-        }
-        if (unsent != null || WhatsAppLogic.canRetry(message, windowOpen)) {
-            TextButton(onClick = { actions.onSendAgain(message) }, enabled = !busy) {
-                Text(stringResource(R.string.chat_send_again))
-            }
-        }
+    val canRetry = unsent != null || WhatsAppLogic.canRetry(message, windowOpen)
+    var open by remember { mutableStateOf(false) }
+    val color = if (state == DeliveryState.UNKNOWN) StockOrange else MaterialTheme.colorScheme.error
+    Row(
+        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy) { open = true }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            if (state == DeliveryState.UNKNOWN) Icons.AutoMirrored.Outlined.HelpOutline else Icons.Default.ErrorOutline,
+            contentDescription = null, tint = color, modifier = Modifier.size(14.dp),
+        )
+        Text(
+            stringResource(if (state == DeliveryState.UNKNOWN) R.string.chat_unknown_short else R.string.chat_failed_short),
+            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = color,
+        )
+        Text("· " + stringResource(R.string.chat_tap_options), style = MaterialTheme.typography.labelMedium, color = color)
+    }
+    if (open) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(stringResource(if (state == DeliveryState.UNKNOWN) R.string.chat_unknown_short else R.string.chat_failed_short)) },
+            text = { Text(stringResource(reason)) },
+            confirmButton = {
+                if (canRetry) {
+                    TextButton(onClick = { open = false; actions.onSendAgain(message) }) { Text(stringResource(R.string.chat_send_again)) }
+                }
+            },
+            dismissButton = {
+                if (unsent != null) {
+                    TextButton(onClick = { open = false; actions.onUnsentOptions(unsent) }) { Text(stringResource(R.string.chat_options)) }
+                } else {
+                    TextButton(onClick = { open = false }) { Text(stringResource(R.string.action_cancel)) }
+                }
+            },
+        )
     }
 }
 
@@ -271,6 +305,12 @@ private fun Content(message: WhatsAppMessage, unsent: Unsent?, busy: Boolean, ac
             Detail(Icons.Default.Person, contact.name, null)
             contact.phones.forEach { PhoneNumber(it) }
         }
+        "template" -> Text(
+            stringResource(R.string.chat_type_template),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = muted,
+        )
         "unsupported" -> Text(
             stringResource(R.string.chat_unsupported),
             style = MaterialTheme.typography.bodyMedium,

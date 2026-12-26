@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -45,6 +46,7 @@ import kotlinx.serialization.json.putJsonObject
 import xyz.vmflow.models.WhatsAppChannel
 import xyz.vmflow.models.WhatsAppConversation
 import xyz.vmflow.models.WhatsAppMessage
+import xyz.vmflow.models.WhatsAppTemplate
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -241,6 +243,29 @@ object WhatsAppRepository {
             put("seen_message_id", seenMessageId)
         },
     )
+
+    /** Meta's approved templates for this chat's number (web `TemplateDialog.vue`). */
+    suspend fun templates(conversationId: String): List<WhatsAppTemplate> {
+        val answer = call {
+            put("action", "templates")
+            put("conversation_id", conversationId)
+        }
+        return json.decodeFromJsonElement(ListSerializer(WhatsAppTemplate.serializer()), answer.getValue("templates"))
+    }
+
+    /** Writes again after the 24 hours; Meta charges it. */
+    suspend fun sendTemplate(conversationId: String, template: WhatsAppTemplate, params: List<String>, seenMessageId: String?): WhatsAppMessage =
+        message(
+            call {
+                put("action", "template")
+                put("conversation_id", conversationId)
+                put("client_id", java.util.UUID.randomUUID().toString())
+                put("name", template.name)
+                put("language", template.language)
+                put("params", kotlinx.serialization.json.JsonArray(params.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+                if (seenMessageId != null) put("seen_message_id", seenMessageId)
+            },
+        )
 
     suspend fun react(messageId: String, emoji: String) {
         call {

@@ -1213,4 +1213,44 @@
     <string name="chat_closed_hint">Het 24-uursvenster is dicht. Opnieuw contact opnemen kan alleen met een sjabloon en Meta rekent daarvoor (ca. 5 cent). Sjablonen verstuur je in de VMflow-webapp.</string>
     <string name="inbox_all_empty_hint">Chats en meldingen van de automaatpagina\'s verschijnen hier.</string>
     <string name="inbox_from_machine_page">Van de automaatpagina</string>
+    <!-- Inbox redesign: typing bubble, template sending -->
+    <string name="chat_closes_at">Sluit om %1$s (nog %2$s)</string>
+    <string name="chat_closed_card">%1$s schreef voor het laatst op %2$s. Opnieuw schrijven kan alleen met een sjabloon, Meta rekent daarvoor ca. 5 cent.</string>
+    <string name="chat_closed_card_never">%1$s heeft nog niet geschreven. Schrijven kan alleen met een sjabloon, Meta rekent daarvoor ca. 5 cent.</string>
+    <string name="chat_choose_template">Sjabloon kiezen</string>
+    <string name="chat_placeholder_to">Bericht aan %1$s</string>
+    <string name="chat_failed_short">Niet verzonden</string>
+    <string name="chat_unknown_short">Verzending onzeker</string>
+    <string name="chat_tap_options">Tik voor opties</string>
+    <string name="chat_type_template">Sjabloon</string>
+    <string name="inbox_window_closed">Venster dicht</string>
+    <string name="template_title">%1$s opnieuw schrijven</string>
+    <string name="template_title_generic">Opnieuw schrijven</string>
+    <string name="template_cost_utility">Meta rekent voor opnieuw schrijven ca. 5 cent, via de betaalmethode van jullie WhatsApp-account.</string>
+    <string name="template_cost_marketing">Meta rekent voor een marketingsjabloon ca. 11 cent, via de betaalmethode van jullie WhatsApp-account.</string>
+    <string name="template_none">Nog geen goedgekeurd sjabloon. Sjablonen worden aangemaakt in de WhatsApp Manager van Meta.</string>
+    <string name="template_value_for">Waarde voor %1$s</string>
+    <string name="template_preview">Zo ziet de klant het</string>
+    <string name="template_send">Betaald versturen</string>
+    <string name="template_unsupported">Sjablonen met afbeelding, video, document of variabele link kan VMflow nog niet versturen.</string>
+    <string name="template_category_utility">Service</string>
+    <string name="template_category_marketing">Marketing</string>
+    <string name="template_category_authentication">Aanmelding</string>
+    <string name="template_price_utility">ca. 5 cent</string>
+    <string name="template_price_marketing">ca. 11 cent</string>
+    <string name="chat_error_templates_unavailable">De sjablonen van Meta konden niet worden geladen. Probeer het later opnieuw.</string>
+    <string name="chat_error_template_not_found">Dit sjabloon is niet meer goedgekeurd. Kies een ander sjabloon.</string>
+    <string name="chat_error_invalid_params">Vul alle waarden van het sjabloon in.</string>
+    <plurals name="chat_typing_bubble">
+        <item quantity="one">%1$s typt …</item>
+        <item quantity="other">%1$s typen …</item>
+    </plurals>
+    <plurals name="chat_reading_along">
+        <item quantity="one">%1$s leest mee</item>
+        <item quantity="other">%1$s lezen mee</item>
+    </plurals>
+    <plurals name="chat_new_messages_count">
+        <item quantity="one">%1$d nieuw bericht</item>
+        <item quantity="other">%1$d nieuwe berichten</item>
+    </plurals>
 </resources>

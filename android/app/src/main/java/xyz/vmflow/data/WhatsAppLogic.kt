@@ -8,6 +8,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import xyz.vmflow.models.WhatsAppConversation
 import xyz.vmflow.models.WhatsAppMessage
+import xyz.vmflow.models.WhatsAppTemplate
 import java.time.OffsetDateTime
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -60,8 +61,54 @@ object WhatsAppLogic {
         c.customName?.ifEmpty { null }
             ?: c.profileName?.ifEmpty { null }
             ?: c.username?.ifEmpty { null }?.let { "@$it" }
-            ?: c.waId?.ifEmpty { null }?.let { "+$it" }
+            ?: c.waId?.ifEmpty { null }?.let(::formatPhone)
             ?: "WhatsApp"
+
+    /** "+49 170 0000004": WhatsApp sends the number as digits only. */
+    fun formatPhone(waId: String): String {
+        val digits = waId.filter(Char::isDigit)
+        if (digits.length <= 6) return "+$digits"
+        val cc = if (digits.startsWith("1") || digits.startsWith("7")) 1 else 2
+        val rest = digits.drop(cc)
+        return "+${digits.take(cc)} ${rest.take(3)} ${rest.drop(3)}"
+    }
+
+    /**
+     * Messages of one side close together form a run: tight spacing, one
+     * corner, the colleague's name only above the first.
+     */
+    fun continuesRun(previous: WhatsAppMessage?, message: WhatsAppMessage): Boolean {
+        if (previous == null || previous.direction != message.direction) return false
+        val a = epochMs(previous.waTimestamp) ?: return false
+        val b = epochMs(message.waTimestamp) ?: return false
+        val zone = java.time.ZoneId.systemDefault()
+        val sameDay = java.time.Instant.ofEpochMilli(a).atZone(zone).toLocalDate() ==
+            java.time.Instant.ofEpochMilli(b).atZone(zone).toLocalDate()
+        if (!sameDay || b - a >= 5 * 60_000) return false
+        return !message.isOutgoing || previous.sentBy == message.sentBy
+    }
+
+    // ── Templates ───────────────────────────────────────────────────────────
+
+    enum class CostTier { UTILITY, MARKETING, AUTHENTICATION }
+
+    /** Meta's category decides the price: marketing costs about twice as much. */
+    fun templateCostTier(category: String): CostTier = when (category) {
+        "marketing" -> CostTier.MARKETING
+        "authentication" -> CostTier.AUTHENTICATION
+        else -> CostTier.UTILITY
+    }
+
+    private val placeholder = Regex("""\{\{\s*([A-Za-z0-9_]+)\s*\}\}""")
+
+    /** The text the customer will see, with the values filled in (empty ones left as {{…}}). */
+    fun templatePreview(t: WhatsAppTemplate, values: List<String>): String {
+        val body = placeholder.replace(t.body) { match ->
+            val v = values.getOrNull(t.params.indexOf(match.groupValues[1]))?.trim()
+            if (v.isNullOrEmpty()) match.value else v
+        }
+        return listOfNotNull(t.header, body, t.footer).filter { it.isNotEmpty() }.joinToString("\n\n")
+    }
 
     /** "Open" also shows a done chat that has unread messages. Newest first. */
     fun filterConversations(
@@ -121,8 +168,9 @@ object WhatsAppLogic {
         else -> DeliveryState.NONE
     }
 
+    /** Outside the window trying again cannot help; a template needs no window. */
     fun canRetry(m: WhatsAppMessage, windowOpen: Boolean): Boolean =
-        m.isOutgoing && windowOpen && (m.status == "failed" || m.status == "unknown")
+        m.isOutgoing && (windowOpen || m.type == "template") && (m.status == "failed" || m.status == "unknown")
 
     /** Newest message of the customer: what "read up to here" refers to. */
     fun lastInboundId(messages: List<WhatsAppMessage>): String? {

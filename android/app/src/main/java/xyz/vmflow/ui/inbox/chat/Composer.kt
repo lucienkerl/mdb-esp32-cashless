@@ -125,7 +125,13 @@ fun Composer(viewModel: ChatViewModel, state: ChatUiState, replyName: String?) {
                     Text(
                         stringResource(
                             if (state.attachments.isEmpty()) R.string.chat_placeholder else R.string.chat_caption_placeholder,
-                        ),
+                        ).let { plain ->
+                            // "Message to Erika"; a bare number reads badly after "to".
+                            val name = state.conversation?.let(WhatsAppLogic::conversationName).orEmpty()
+                            if (state.attachments.isEmpty() && name.any(Char::isLetter)) {
+                                stringResource(R.string.chat_placeholder_to, name.substringBefore(' '))
+                            } else plain
+                        },
                     )
                 },
                 maxLines = 6,

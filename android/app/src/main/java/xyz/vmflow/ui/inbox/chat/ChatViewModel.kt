@@ -43,6 +43,7 @@ import xyz.vmflow.data.WhatsAppRepository
 import xyz.vmflow.data.WhatsAppSender
 import xyz.vmflow.models.WhatsAppConversation
 import xyz.vmflow.models.WhatsAppMessage
+import xyz.vmflow.models.WhatsAppTemplate
 import xyz.vmflow.push.NotificationCenter
 import java.io.File
 import java.util.UUID
@@ -460,6 +461,28 @@ class ChatViewModel(private val conversationId: String) : ViewModel() {
 
     fun dropRetry() = _uiState.update { it.copy(heldRetry = null) }
 
+    /** Meta's approved templates; throws with the server's code. */
+    suspend fun templates(): List<WhatsAppTemplate> = WhatsAppRepository.templates(conversationId)
+
+    /**
+     * Writes again after the 24 hours. Returns null when sent, else the error
+     * code; on `newer_reply` the colleague's message is loaded first.
+     */
+    suspend fun sendTemplate(template: WhatsAppTemplate, params: List<String>): String? = try {
+        merge(listOf(WhatsAppRepository.sendTemplate(conversationId, template, params, seen())))
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: WhatsAppException) {
+        if (e.code == WhatsAppSender.NEWER_REPLY) {
+            merge(listOfNotNull(e.reply))
+            loadNames()
+        }
+        e.code
+    } catch (e: Exception) {
+        "network"
+    }
+
     fun retryMedia(message: WhatsAppMessage) = act {
         WhatsAppRepository.retryMedia(message.id)
         change(message.id) { if (it.mediaStatus == "failed") it.copy(mediaStatus = "pending") else it }
@@ -537,5 +560,8 @@ fun chatErrorText(code: String?): Int = when (code) {
     "storage_full" -> R.string.chat_error_storage_full
     "newer_reply" -> R.string.chat_error_newer_reply
     "send_failed" -> R.string.chat_error_send_failed
+    "templates_unavailable" -> R.string.chat_error_templates_unavailable
+    "template_not_found" -> R.string.chat_error_template_not_found
+    "invalid_params" -> R.string.chat_error_invalid_params
     else -> R.string.chat_error_action
 }

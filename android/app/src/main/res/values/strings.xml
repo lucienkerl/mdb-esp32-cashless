@@ -1217,4 +1217,44 @@
     <string name="chat_closed_hint">The 24-hour window is closed. Contacting them again needs a template and is charged by Meta (about 5 cents). Templates can be sent in the VMflow web app.</string>
     <string name="inbox_all_empty_hint">Chats and reports from the machine pages appear here.</string>
     <string name="inbox_from_machine_page">From the machine page</string>
+    <!-- Inbox redesign: typing bubble, template sending -->
+    <string name="chat_closes_at">Closes at %1$s (%2$s left)</string>
+    <string name="chat_closed_card">%1$s last wrote on %2$s. Writing again is only possible with a template, Meta charges about 5 cents for it.</string>
+    <string name="chat_closed_card_never">%1$s has not written yet. Writing is only possible with a template, Meta charges about 5 cents for it.</string>
+    <string name="chat_choose_template">Choose template</string>
+    <string name="chat_placeholder_to">Message to %1$s</string>
+    <string name="chat_failed_short">Not sent</string>
+    <string name="chat_unknown_short">Unclear whether it was sent</string>
+    <string name="chat_tap_options">Tap for options</string>
+    <string name="chat_type_template">Template</string>
+    <string name="inbox_window_closed">Window closed</string>
+    <string name="template_title">Write to %1$s again</string>
+    <string name="template_title_generic">Write again</string>
+    <string name="template_cost_utility">Meta charges about 5 cents for writing again. It is billed to the payment method of your WhatsApp account.</string>
+    <string name="template_cost_marketing">Meta charges about 11 cents for a marketing template. It is billed to the payment method of your WhatsApp account.</string>
+    <string name="template_none">No approved template yet. Templates are created in Meta\'s WhatsApp Manager.</string>
+    <string name="template_value_for">Value for %1$s</string>
+    <string name="template_preview">What the customer sees</string>
+    <string name="template_send">Send (charged)</string>
+    <string name="template_unsupported">Templates with an image, video, document or variable link cannot be sent from VMflow yet.</string>
+    <string name="template_category_utility">Service</string>
+    <string name="template_category_marketing">Marketing</string>
+    <string name="template_category_authentication">Sign-in</string>
+    <string name="template_price_utility">about 5 cents</string>
+    <string name="template_price_marketing">about 11 cents</string>
+    <string name="chat_error_templates_unavailable">Meta\'s templates could not be loaded. Please try again later.</string>
+    <string name="chat_error_template_not_found">This template is no longer approved. Please choose another one.</string>
+    <string name="chat_error_invalid_params">Please fill in every value of the template.</string>
+    <plurals name="chat_typing_bubble">
+        <item quantity="one">%1$s is typing …</item>
+        <item quantity="other">%1$s are typing …</item>
+    </plurals>
+    <plurals name="chat_reading_along">
+        <item quantity="one">%1$s is reading along</item>
+        <item quantity="other">%1$s are reading along</item>
+    </plurals>
+    <plurals name="chat_new_messages_count">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
 </resources>

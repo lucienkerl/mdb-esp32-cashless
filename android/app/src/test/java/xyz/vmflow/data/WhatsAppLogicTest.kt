@@ -352,4 +352,40 @@ class WhatsAppLogicTest {
         assertFalse(WhatsAppRepository.isDuplicate(400, "InvalidRequest"))
         assertFalse(WhatsAppRepository.isDuplicate(500, "exists"))
     }
+
+    @Test
+    fun numbersAreGrouped() {
+        assertEquals("+49 170 0000004", WhatsAppLogic.conversationName(conv(waId = "491700000004")))
+        assertEquals("+1 415 5550100", WhatsAppLogic.formatPhone("14155550100"))
+    }
+
+    @Test
+    fun templateNeedsNoWindow() {
+        assertTrue(WhatsAppLogic.canRetry(msg(direction = "out", status = "failed").copy(type = "template"), false))
+    }
+
+    @Test
+    fun runsOfOneSide() {
+        val noon = "2026-06-15T12:00:00Z"
+        val ben1 = msg("b1", direction = "out", at = "2026-06-15T11:50:00Z", sentBy = "ben")
+        val ben2 = msg("b2", direction = "out", at = "2026-06-15T11:52:00Z", sentBy = "ben")
+        val eva = msg("e1", direction = "out", at = "2026-06-15T11:53:00Z", sentBy = "eva")
+        assertFalse(WhatsAppLogic.continuesRun(null, ben1))
+        assertTrue(WhatsAppLogic.continuesRun(ben1, ben2))
+        assertFalse(WhatsAppLogic.continuesRun(ben2, eva))
+        assertFalse(WhatsAppLogic.continuesRun(msg("c1", at = "2026-06-15T10:00:00Z"), msg("c2", at = noon)))
+        assertTrue(WhatsAppLogic.continuesRun(msg("c1", at = "2026-06-15T11:59:00Z"), msg("c2", at = noon)))
+        assertFalse(WhatsAppLogic.continuesRun(msg("c1", at = "2026-06-15T11:59:00Z"), ben2.copy(waTimestamp = noon)))
+    }
+
+    @Test
+    fun templatePreviewAndCost() {
+        val t = xyz.vmflow.models.WhatsAppTemplate(
+            name = "hallo", language = "de", category = "utility", params = listOf("1", "2"),
+            header = "Kopf", body = "Hallo {{1}}, {{ 2 }}!", supported = true,
+        )
+        assertEquals("Kopf\n\nHallo Erika, {{ 2 }}!", WhatsAppLogic.templatePreview(t, listOf("Erika", " ")))
+        assertEquals(WhatsAppLogic.CostTier.MARKETING, WhatsAppLogic.templateCostTier("marketing"))
+        assertEquals(WhatsAppLogic.CostTier.UTILITY, WhatsAppLogic.templateCostTier("UTILITY"))
+    }
 }

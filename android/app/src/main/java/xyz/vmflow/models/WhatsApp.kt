@@ -71,3 +71,19 @@ data class WhatsAppMessage(
 ) {
     val isOutgoing: Boolean get() = direction == "out"
 }
+
+/** An approved message template, as `whatsapp-send` `templates` lists it. */
+@Serializable
+data class WhatsAppTemplate(
+    val name: String,
+    val language: String,
+    val category: String,
+    val params: List<String> = emptyList(),
+    val header: String? = null,
+    val body: String = "",
+    val footer: String? = null,
+    val buttons: List<String> = emptyList(),
+    val supported: Boolean = false,
+) {
+    val key: String get() = "$name/$language"
+}

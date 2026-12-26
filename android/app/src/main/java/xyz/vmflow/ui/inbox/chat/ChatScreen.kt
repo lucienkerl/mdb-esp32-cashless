@@ -43,6 +43,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material.icons.filled.Storefront
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -185,6 +188,11 @@ fun ChatScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var pickingMachine by rememberSaveable { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
+    var choosingTemplate by rememberSaveable { mutableStateOf(false) }
+    // "2 new messages": how many were unread when the chat opened, and above which message.
+    var unreadAtOpen by remember { mutableStateOf<Int?>(null) }
+    var firstUnreadKey by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(conversation != null) { if (unreadAtOpen == null && conversation != null) unreadAtOpen = conversation.unreadCount }
     // Message whose file is being fetched, so a second tap does nothing.
     var busy by remember { mutableStateOf<String?>(null) }
 
@@ -216,19 +224,30 @@ fun ChatScreen(
     fun share(message: WhatsAppMessage) = withFile(message) { shareFile(context, it, message) }
 
     val name = conversation?.let(WhatsAppLogic::conversationName).orEmpty()
-    val rows = chatRows(state, unsent, name)
+    LaunchedEffect(unreadAtOpen, state.loading) {
+        val count = unreadAtOpen ?: return@LaunchedEffect
+        if (count <= 0 || firstUnreadKey != null || state.loading) return@LaunchedEffect
+        val inbound = state.messages.filter { !it.isOutgoing }
+        if (inbound.size >= count) firstUnreadKey = inbound[inbound.size - count].id
+    }
+    val rows = chatRows(state, unsent, name, firstUnreadKey)
+    val colleagues = conversation?.let { colleaguesIn(it.id) }.orEmpty()
+    val typingNames = firstNames(colleagues, PresenceState.TYPING)
+    val readerNames = firstNames(colleagues, PresenceState.VIEWING)
     val list = rememberLazyListState()
     val atBottom by remember { derivedStateOf { list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset < 200 } }
-    var missed by remember { mutableStateOf(false) }
+    var missed by remember { mutableStateOf(0) }
     var newest by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(rows.firstOrNull()?.info?.key) {
         val first = rows.firstOrNull() ?: return@LaunchedEffect
         // The new row pushed the old bottom up by one, so "was at the bottom" is index 0 or 1.
         val follow = newest == null || first.info.unsent != null || list.firstVisibleItemIndex <= 1
         newest = first.info.key
-        if (follow) list.scrollToItem(0) else missed = true
+        if (follow) list.scrollToItem(0) else if (!first.message.isOutgoing) missed += 1
     }
-    LaunchedEffect(atBottom) { if (atBottom) missed = false }
+    LaunchedEffect(atBottom) { if (atBottom) missed = 0 }
+    // The typing bubble must not appear below the visible end.
+    LaunchedEffect(typingNames.isNotEmpty()) { if (typingNames.isNotEmpty() && atBottom) list.animateScrollToItem(0) }
     LaunchedEffect(atBottom, lifecycleState, state.messages) {
         if (atBottom && lifecycleState == Lifecycle.State.RESUMED) viewModel.newestShown()
     }
@@ -303,27 +322,16 @@ fun ChatScreen(
                         !channelOn -> LockNote(stringResource(R.string.chat_error_channel_disabled))
                         notice == WindowNotice.CLOSED -> {
                             val since = WhatsAppLogic.epochMs(conversation.lastInboundAt)
-                            LockNote(
-                                (if (since != null) stringResource(R.string.chat_closed_since, name, exactTime(since))
-                                else stringResource(R.string.chat_closed_never, name)) +
-                                    "\n" + stringResource(R.string.chat_closed_hint),
+                            ComposerHint(null, readerNames)
+                            ClosedCard(
+                                text = if (since != null) stringResource(R.string.chat_closed_card, name, exactTime(since))
+                                else stringResource(R.string.chat_closed_card_never, name),
+                                draft = viewModel.draft,
+                                onChooseTemplate = { choosingTemplate = true },
                             )
                         }
                         else -> {
-                            PresenceHint(conversation.id)
-                            if (notice == WindowNotice.CLOSING) {
-                                val minutes = ((left + 59_999) / 60_000).toInt()
-                                Text(
-                                    stringResource(
-                                        R.string.chat_window_closes_at,
-                                        exactTime(System.currentTimeMillis() + left),
-                                        stringResource(R.string.chat_time_left, minutes / 60, minutes % 60),
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth().background(StockOrange.copy(alpha = 0.15f)).padding(6.dp),
-                                )
-                            }
+                            ComposerHint(left.takeIf { notice == WindowNotice.CLOSING }, readerNames)
                             Composer(
                                 viewModel, state,
                                 replyName = state.replyTo?.let {
@@ -354,10 +362,13 @@ fun ChatScreen(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.Bottom,
                 ) {
-                    itemsIndexed(rows, key = { _, row -> row.info.key }) { _, row ->
-                        Column {
+                    itemsIndexed(rows, key = { _, row -> row.info.key }) { index, row ->
+                        Column(Modifier.padding(top = if (row.info.firstInRun) 6.dp else 0.dp)) {
                             row.day?.let { DaySeparator(it) }
+                            if (row.message.id == firstUnreadKey) unreadAtOpen?.takeIf { it > 0 }?.let { NewMessagesDivider(it) }
                             MessageBubble(row.message, row.info, canWrite, busy == row.message.id, actions)
+                            // Newest row: who is typing goes below it.
+                            if (index == 0) TypingBubble(typingNames)
                         }
                     }
                     if (state.loadingOlder) {
@@ -372,16 +383,18 @@ fun ChatScreen(
             if (!atBottom && rows.isNotEmpty()) {
                 val down: () -> Unit = { scope.launch { list.animateScrollToItem(0) } }
                 val position = Modifier.align(Alignment.BottomEnd).padding(12.dp)
-                if (missed) {
-                    ExtendedFloatingActionButton(
-                        text = { Text(stringResource(R.string.chat_new_messages)) },
-                        icon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
-                        onClick = down,
-                        modifier = position,
-                    )
-                } else {
-                    SmallFloatingActionButton(onClick = down, modifier = position) {
-                        Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.chat_to_newest))
+                BadgedBox(
+                    badge = {
+                        if (missed > 0) Badge(containerColor = ChatGreen, contentColor = Color.White) { Text("$missed") }
+                    },
+                    modifier = position,
+                ) {
+                    SmallFloatingActionButton(onClick = down) {
+                        Icon(
+                            Icons.Default.KeyboardArrowDown,
+                            if (missed > 0) pluralStringResource(R.plurals.chat_new_messages_count, missed, missed)
+                            else stringResource(R.string.chat_to_newest),
+                        )
                     }
                 }
             }
@@ -474,6 +487,9 @@ fun ChatScreen(
     if (renaming && conversation != null) {
         RenameDialog(conversation, onSave = viewModel::rename, onDismiss = { renaming = false })
     }
+    if (choosingTemplate && conversation != null) {
+        TemplateSheet(viewModel, name, onDismiss = { choosingTemplate = false })
+    }
     if (pickingMachine && conversation != null) {
         MachinePicker(
             machines = machines,
@@ -489,9 +505,9 @@ fun ChatScreen(
 
 /** Newest first, as the list grows from the bottom. */
 @Composable
-private fun chatRows(state: ChatUiState, unsent: Map<String, Unsent>, name: String): List<ChatRow> {
+private fun chatRows(state: ChatUiState, unsent: Map<String, Unsent>, name: String, firstUnreadKey: String?): List<ChatRow> {
     val us = stringResource(R.string.chat_us)
-    return remember(state.messages, state.names, unsent, name, us) {
+    return remember(state.messages, state.names, unsent, name, us, firstUnreadKey) {
         val zone = TimeZone.currentSystemDefault()
         val me = AuthRepository.currentUserId
         val all = WhatsAppLogic.mergeMessages(unsent.values.map { it.message.asMessage() }, state.messages)
@@ -500,17 +516,23 @@ private fun chatRows(state: ChatUiState, unsent: Map<String, Unsent>, name: Stri
             ?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date }
         fun author(m: WhatsAppMessage) =
             if (!m.isOutgoing) name else m.sentBy?.let(state.names::get) ?: us
+        // The "new messages" line breaks a run.
+        fun continues(i: Int) = i > 0 && all[i].id != firstUnreadKey && WhatsAppLogic.continuesRun(all[i - 1], all[i])
         all.mapIndexed { i, m ->
             val before = all.getOrNull(i - 1)
             val target = m.replyToWamid?.let(byWamid::get)
+            val firstInRun = !continues(i)
             ChatRow(
                 message = m,
                 info = BubbleInfo(
                     // Survives the switch from the local copy to the server's row.
                     key = m.clientId ?: m.id,
                     quote = m.replyToWamid?.let { Quote(target?.let(::author), target, target?.let { t -> t.clientId ?: t.id }) },
-                    sender = m.sentBy?.takeIf { m.isOutgoing && it != me && it != before?.sentBy }?.let(state.names::get),
+                    // A colleague's name above the first of their run; one's own stays unnamed.
+                    sender = m.sentBy?.takeIf { m.isOutgoing && it != me && firstInRun }?.let(state.names::get),
                     unsent = m.clientId?.takeIf { m.id.startsWith("local:") }?.let(unsent::get),
+                    firstInRun = firstInRun,
+                    lastInRun = !(i + 1 < all.size && continues(i + 1)),
                 ),
                 day = day(m).takeIf { before == null || day(before) != it },
             )
@@ -639,15 +661,29 @@ private fun ChatTopBar(
         },
         title = {
             if (conversation != null) {
-                Column(Modifier.clickable { machine?.let { onOpenMachine(it.id) } ?: onPickMachine() }) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        machine?.name ?: stringResource(R.string.chat_no_machine),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Avatar(name, 36)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // Which machine the chat is about; tapping it changes it.
+                        Row(
+                            modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                .clickable(onClickLabel = stringResource(R.string.chat_assign_machine), onClick = onPickMachine)
+                                .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Text(
+                                machine?.name ?: stringResource(R.string.chat_assign_machine),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (machine == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(14.dp))
+                        }
+                    }
                 }
             }
         },

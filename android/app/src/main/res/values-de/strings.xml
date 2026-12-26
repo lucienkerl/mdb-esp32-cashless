@@ -1213,4 +1213,44 @@
     <string name="chat_closed_hint">Das 24-Stunden-Fenster ist zu. Erneut kontaktieren geht nur mit einer Vorlage und kostet bei Meta Geld (ca. 5 Cent). Vorlagen lassen sich in der VMflow-Web-App senden.</string>
     <string name="inbox_all_empty_hint">Chats und Meldungen von den Automatenseiten erscheinen hier.</string>
     <string name="inbox_from_machine_page">Von der Automatenseite</string>
+    <!-- Inbox redesign: typing bubble, template sending -->
+    <string name="chat_closes_at">Schließt um %1$s (noch %2$s)</string>
+    <string name="chat_closed_card">%1$s hat zuletzt am %2$s geschrieben. Erneut schreiben geht nur mit einer Vorlage, Meta berechnet dafür ca. 5 Cent.</string>
+    <string name="chat_closed_card_never">%1$s hat noch nicht geschrieben. Schreiben geht nur mit einer Vorlage, Meta berechnet dafür ca. 5 Cent.</string>
+    <string name="chat_choose_template">Vorlage wählen</string>
+    <string name="chat_placeholder_to">Nachricht an %1$s</string>
+    <string name="chat_failed_short">Nicht gesendet</string>
+    <string name="chat_unknown_short">Versand unklar</string>
+    <string name="chat_tap_options">Tippen für Optionen</string>
+    <string name="chat_type_template">Vorlage</string>
+    <string name="inbox_window_closed">Fenster zu</string>
+    <string name="template_title">%1$s erneut anschreiben</string>
+    <string name="template_title_generic">Erneut anschreiben</string>
+    <string name="template_cost_utility">Meta berechnet für das erneute Anschreiben ca. 5 Cent. Abgerechnet wird über die Zahlungsmethode eures WhatsApp-Kontos.</string>
+    <string name="template_cost_marketing">Meta berechnet für eine Marketing-Vorlage ca. 11 Cent. Abgerechnet wird über die Zahlungsmethode eures WhatsApp-Kontos.</string>
+    <string name="template_none">Noch keine freigegebene Vorlage. Vorlagen werden im WhatsApp Manager von Meta angelegt.</string>
+    <string name="template_value_for">Wert für %1$s</string>
+    <string name="template_preview">So sieht es der Kunde</string>
+    <string name="template_send">Kostenpflichtig senden</string>
+    <string name="template_unsupported">Vorlagen mit Bild, Video, Dokument oder variablem Link kann VMflow noch nicht senden.</string>
+    <string name="template_category_utility">Service</string>
+    <string name="template_category_marketing">Marketing</string>
+    <string name="template_category_authentication">Anmeldung</string>
+    <string name="template_price_utility">ca. 5 Cent</string>
+    <string name="template_price_marketing">ca. 11 Cent</string>
+    <string name="chat_error_templates_unavailable">Die Vorlagen von Meta konnten nicht geladen werden. Bitte später noch einmal versuchen.</string>
+    <string name="chat_error_template_not_found">Diese Vorlage ist nicht mehr freigegeben. Bitte eine andere wählen.</string>
+    <string name="chat_error_invalid_params">Bitte alle Werte der Vorlage ausfüllen.</string>
+    <plurals name="chat_typing_bubble">
+        <item quantity="one">%1$s schreibt …</item>
+        <item quantity="other">%1$s schreiben …</item>
+    </plurals>
+    <plurals name="chat_reading_along">
+        <item quantity="one">%1$s liest mit</item>
+        <item quantity="other">%1$s lesen mit</item>
+    </plurals>
+    <plurals name="chat_new_messages_count">
+        <item quantity="one">%1$d neue Nachricht</item>
+        <item quantity="other">%1$d neue Nachrichten</item>
+    </plurals>
 </resources>
