@@ -176,6 +176,8 @@ describe('WhatsApp chat', () => {
     answer = b => (b.action === 'text' ? { data: null, error: { name: 'FunctionsHttpError', context: new Response('{"error":"window_closed"}', { status: 409 }) } } : { data: {}, error: null })
     await type(w, 'zu spät')
     await flushPromises()
+    expect(w.text()).toContain('Nicht gesendet')
+    await w.find('[data-testid="problem-line"]').trigger('click')
     expect(w.text()).toContain('Die 24 Stunden zum Antworten sind vorbei.')
     await w.findAll('button').find(b => b.text() === 'Löschen')!.trigger('click')
     expect(w.text()).not.toContain('zu spät')
@@ -186,11 +188,13 @@ describe('WhatsApp chat', () => {
     const w = open()
     await flushPromises()
     window.confirm = () => false
+    await w.find('[data-testid="problem-line"]').trigger('click')
     const button = () => w.findAll('button').find(b => b.text() === 'Erneut senden')!
     await button().trigger('click')
     expect(sends.some(s => s.action === 'retry')).toBe(false)
     window.confirm = () => true
     answer = b => (b.action === 'retry' ? saved(b, { id: 'u' }) : { data: {}, error: null })
+    await w.find('[data-testid="problem-line"]').trigger('click')
     await button().trigger('click')
     await flushPromises()
     expect(sends.at(-1)).toEqual({ action: 'retry', message_id: 'u', seen_message_id: 'u' })
@@ -299,7 +303,10 @@ describe('WhatsApp chat', () => {
     answer = b => (b.action !== 'retry' ? { data: {}, error: null } : b.seen_message_id === 'f'
       ? { data: null, error: { name: 'FunctionsHttpError', context: new Response(JSON.stringify({ error: 'newer_reply', message: message('bens', { direction: 'out', status: 'sent', body: 'Schon gelöst', sent_by: 'ben' }) }), { status: 409 }) } }
       : saved(b, { id: 'f' }))
-    const again = () => w.findAll('button').find((b: any) => b.text() === 'Erneut senden')!.trigger('click')
+    const again = async () => {
+      if (!w.findAll('button').some((b: any) => b.text() === 'Erneut senden')) await w.find('[data-testid="problem-line"]').trigger('click')
+      await w.findAll('button').find((b: any) => b.text() === 'Erneut senden')!.trigger('click')
+    }
     const ask = vi.fn(() => false)
     vi.stubGlobal('confirm', ask)
     await again()

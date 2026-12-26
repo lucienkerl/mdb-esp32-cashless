@@ -92,7 +92,7 @@ private struct ConversationListView: View {
         .onDisappear { isOnScreen = false; service.setListVisible(false) }
         .onChange(of: scenePhase) { _, phase in service.setListVisible(isOnScreen && phase == .active) }
         .overlay { if rows.isEmpty { emptyState } }
-        .searchable(text: $query, prompt: "Search inbox")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search name, number or text")
         .dataRefreshable {
             async let chats: Void = service.refresh()
             async let reports: Void = tickets.load()
@@ -167,15 +167,29 @@ private struct ConversationListView: View {
         }
     }
 
-    /// Open, unread, done, all: one control, counts where they help.
+    /// Open, unread, done, all: chips with counts, as on the web and Android.
     private var filterPills: some View {
-        Picker("Show", selection: $filter) {
-            ForEach(WhatsApp.Filter.allCases) { item in
-                let count = statusCount(item)
-                (count > 0 ? Text(item.label) + Text(verbatim: " \(count)") : Text(item.label)).tag(item)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(WhatsApp.Filter.allCases) { item in
+                    let count = statusCount(item)
+                    let selected = filter == item
+                    Button { filter = item } label: {
+                        HStack(spacing: 4) {
+                            Text(item.label)
+                            if count > 0 { Text(verbatim: "\(count)").monospacedDigit().opacity(0.8) }
+                        }
+                        .font(.footnote.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(selected ? Color(uiColor: .label) : Color(uiColor: .secondarySystemFill), in: Capsule())
+                        .foregroundStyle(selected ? Color(uiColor: .systemBackground) : .secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
             }
         }
-        .pickerStyle(.segmented)
         .padding(.vertical, 6)
         .accessibilityIdentifier("inbox-status")
     }
@@ -264,7 +278,7 @@ private struct ConversationRow: View {
     /// Three lines at most: who and when, what was written, what it is about.
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            ChatAvatar(name: name)
+            ChatAvatar(name: name, key: conversation.id)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: name)
@@ -354,14 +368,15 @@ private struct ConversationRow: View {
         if let draft {
             return Text("Draft:").foregroundColor(.orange) + Text(verbatim: " \(draft)")
         }
-        var text = Text(verbatim: "")
-        if conversation.lastMessageDirection == .outbound {
-            text = Text(Image(systemName: "arrowshape.turn.up.left")).font(.caption) + Text(verbatim: " ")
-        }
+        // As on the web: "We: …" for our own last message, the kind only when there is no text.
         let body = conversation.lastMessagePreview ?? ""
-        guard let type = conversation.lastMessageType, type != .text else { return text + Text(verbatim: body) }
-        text = text + Text(Image(systemName: type.icon)).font(.caption) + Text(verbatim: " ")
-        return text + (body.isEmpty ? Text(type.label) : Text(verbatim: body))
+        let content: Text = if let type = conversation.lastMessageType, type != .text, body.isEmpty {
+            Text(type.label)
+        } else {
+            Text(verbatim: body)
+        }
+        guard conversation.lastMessageDirection == .outbound else { return content }
+        return Text("We:") + Text(verbatim: " ") + content
     }
 }
 
@@ -373,30 +388,49 @@ private struct TightLabel: LabelStyle {
 
 struct ChatAvatar: View {
     let name: String
+    /// What the colour follows: the conversation id, as on the web.
+    var key: String? = nil
     var size: CGFloat = 40
+    @Environment(\.colorScheme) private var scheme
 
-    /// Same customer, same colour, so people are told apart at a glance.
-    private var tint: Color {
-        let palette: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo, .brown, .cyan]
-        let hash = name.unicodeScalars.reduce(UInt32(0)) { ($0 &* 31) &+ $1.value }
-        return palette[Int(hash % UInt32(palette.count))]
+    /// The web's palette (Tailwind 100/800 light, 900/100 dark): same customer, same colour everywhere.
+    private static let palette: [(UInt32, UInt32, UInt32, UInt32)] = [
+        (0xDBEAFE, 0x1E40AF, 0x1E3A8A, 0xDBEAFE), (0xEDE9FE, 0x5B21B6, 0x4C1D95, 0xEDE9FE),
+        (0xFCE7F3, 0x9D174D, 0x831843, 0xFCE7F3), (0xFEF3C7, 0x78350F, 0x78350F, 0xFEF3C7),
+        (0xCCFBF1, 0x115E59, 0x134E4A, 0xCCFBF1), (0xFFEDD5, 0x7C2D12, 0x7C2D12, 0xFFEDD5),
+        (0xE0F2FE, 0x0C4A6E, 0x0C4A6E, 0xE0F2FE), (0xECFCCB, 0x365314, 0x365314, 0xECFCCB),
+    ]
+
+    private var colors: (background: Color, text: Color) {
+        let hash = (key ?? name).utf16.reduce(UInt32(0)) { ($0 &* 31) &+ UInt32($1) }
+        let c = Self.palette[Int(hash % UInt32(Self.palette.count))]
+        return scheme == .dark ? (Color(hex: c.2).opacity(0.6), Color(hex: c.3)) : (Color(hex: c.0), Color(hex: c.1))
+    }
+
+    /// "Anna Weber" → "AW", "+49 170…" → "+49", "@erika" → "E", as on the web.
+    private var initials: String {
+        if name.hasPrefix("+") { return String(name.prefix(3)) }
+        let words = name.replacingOccurrences(of: "@", with: "").split(separator: " ").filter { $0.contains(where: \.isLetter) }
+        guard let first = words.first?.first else { return String(name.prefix(1)).uppercased() }
+        let last = words.count > 1 ? words.last?.first.map(String.init) ?? "" : ""
+        return (String(first) + last).uppercased()
     }
 
     var body: some View {
-        let words = name.split(separator: " ").filter { $0.contains(where: \.isLetter) }
-        let initials = [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first(where: \.isLetter) }
         ZStack {
-            Circle().fill(tint.opacity(0.18))
-            if initials.isEmpty {
-                Image(systemName: "person.fill")
-            } else {
-                Text(verbatim: String(initials).uppercased())
-            }
+            Circle().fill(colors.background)
+            Text(verbatim: initials)
         }
-        .font(.system(size: size * 0.38, weight: .semibold))
-        .foregroundStyle(tint)
+        .font(.system(size: size * (initials.count > 2 ? 0.32 : 0.38), weight: .semibold))
+        .foregroundStyle(colors.text)
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+private extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 }
 

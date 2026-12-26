@@ -128,11 +128,14 @@ fun VMflowAppRoot() {
         }
     }
 
+    // An open chat on a phone hides the tabs, as on iOS and the web (a rail on a wide screen stays).
+    val chatOpen by xyz.vmflow.ui.inbox.chat.ChatChrome.open.collectAsState()
+    val adaptive = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
     NavigationSuiteScaffold(
-        layoutType = if (isAuthRoute || typing) {
+        layoutType = if (isAuthRoute || typing || (chatOpen && currentRoute == Routes.INBOX && adaptive == NavigationSuiteType.NavigationBar)) {
             NavigationSuiteType.None
         } else {
-            NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
+            adaptive
         },
         navigationSuiteItems = {
             TopLevelDestination.entries.forEach { destination ->

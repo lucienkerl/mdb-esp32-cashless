@@ -44,7 +44,7 @@ struct ChatView: View {
         VStack(spacing: 0) {
             if isInline {
                 HStack(spacing: 10) {
-                    ChatAvatar(name: name, size: 34)
+                    ChatAvatar(name: name, key: conversation?.id, size: 34)
                     title(alignment: .leading)
                     Spacer()
                     menu.font(.title3)
@@ -121,7 +121,7 @@ struct ChatView: View {
 
     private func title(alignment: HorizontalAlignment) -> some View {
         HStack(spacing: 8) {
-            if !isInline { ChatAvatar(name: name, size: 30) }
+            if !isInline { ChatAvatar(name: name, key: conversation?.id, size: 30) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: name).font(.headline).lineLimit(1)
                 HStack(spacing: 6) {
@@ -327,6 +327,7 @@ struct ChatView: View {
         let message: WAMessage
         /// Set on the first message of a day.
         let day: Date?
+        let previous: WAMessage?
         /// Same run as the message before / after (`WhatsApp.continuesRun`).
         let continues: Bool
         var continued: Bool
@@ -342,9 +343,17 @@ struct ChatView: View {
             // The divider breaks a run.
             let continues = WhatsApp.continuesRun(previous, message) && message.id != firstUnreadId
             if continues, !rows.isEmpty { rows[rows.count - 1].continued = true }
-            rows.append(Row(message: message, day: isNewDay ? message.waTimestamp : nil, continues: continues, continued: false))
+            rows.append(Row(message: message, day: isNewDay ? message.waTimestamp : nil, previous: previous, continues: continues, continued: false))
         }
         return rows
+    }
+
+    /// Who in the team wrote it, once per run of replies, as on the web: also
+    /// one's own ("You" when the name is not known).
+    private func sender(_ message: WAMessage, after previous: WAMessage?) -> String? {
+        guard message.direction == .outbound, let by = message.sentBy else { return nil }
+        if previous?.direction == .outbound, previous?.sentBy == by { return nil }
+        return service.names[by] ?? (by == service.userId ? String(localized: "You") : nil)
     }
 
     private func bubble(_ row: Row, _ proxy: ScrollViewProxy) -> some View {
@@ -355,8 +364,7 @@ struct ChatView: View {
         return MessageBubble(
             message: message,
             pending: viewModel.pending(message),
-            // A colleague's name above the first of their run; one's own stays unnamed.
-            sender: row.continues || message.sentBy == service.userId ? nil : message.sentBy.flatMap { service.names[$0] },
+            sender: sender(row.message, after: row.previous),
             quote: quoted.map { MessageQuote(message: $0, customerName: name) },
             windowOpen: windowOpen,
             isFirstInRun: !row.continues,

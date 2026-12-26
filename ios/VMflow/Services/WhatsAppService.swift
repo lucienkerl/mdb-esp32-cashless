@@ -567,7 +567,7 @@ final class WhatsAppService: ObservableObject {
     /// Names of the colleagues who wrote these messages.
     func loadNames(_ messages: [WAMessage]) async {
         guard let s = session else { return }
-        let missing = Set(messages.compactMap(\.sentBy)).subtracting(names.keys).subtracting([s.userId])
+        let missing = Set(messages.compactMap(\.sentBy)).subtracting(names.keys)
         guard !missing.isEmpty else { return }
         struct Row: Decodable { let id: String, first_name: String?, last_name: String?, email: String? }
         let rows: [Row]? = try? await s.client.from("users").select("id, first_name, last_name, email")

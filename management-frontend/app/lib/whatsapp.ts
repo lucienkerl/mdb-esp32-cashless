@@ -89,7 +89,37 @@ export function windowNotice(leftMs: number): 'none' | 'closing' | 'closed' {
 type Named = Pick<WhatsAppConversation, 'custom_name' | 'profile_name' | 'username' | 'wa_id'>
 
 export function conversationName(c: Named): string {
-  return c.custom_name || c.profile_name || (c.username && `@${c.username}`) || (c.wa_id && `+${c.wa_id}`) || 'WhatsApp'
+  return c.custom_name || c.profile_name || (c.username && `@${c.username}`) || (c.wa_id && formatPhone(c.wa_id)) || 'WhatsApp'
+}
+
+/**
+ * "491701234567" → "+49 170 1234567": country code (1 digit for +1 and +7,
+ * else 2), three digits, the rest. Same as the apps' `formatPhone`.
+ */
+export function formatPhone(waId: string): string {
+  const digits = waId.replace(/\D/g, '')
+  if (digits.length <= 6) return `+${digits}`
+  const cc = digits.startsWith('1') || digits.startsWith('7') ? 1 : 2
+  return `+${digits.slice(0, cc)} ${digits.slice(cc, cc + 3)} ${digits.slice(cc + 3)}`
+}
+
+/**
+ * When a chat last moved, as the apps and WhatsApp show it: the time today,
+ * "Yesterday", else the date.
+ */
+export function listTime(iso: string, locale: string, yesterday: string, now: number = Date.now()): string {
+  const at = new Date(iso)
+  const today = new Date(now)
+  const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
+  if (at.getTime() >= midnight) return at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  if (at.getTime() >= midnight - 24 * 60 * 60 * 1000) return yesterday
+  return at.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+/** A first name for "Message to Erika"; null for a number or an @handle. */
+export function firstName(name: string | null): string | null {
+  if (!name || name.startsWith('@') || !/\p{L}/u.test(name)) return null
+  return name.trim().split(/\s+/)[0] ?? null
 }
 
 /** "Open" also shows a done chat that has unread messages. Newest first. */

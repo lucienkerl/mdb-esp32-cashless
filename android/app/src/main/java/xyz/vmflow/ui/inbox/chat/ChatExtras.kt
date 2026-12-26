@@ -82,6 +82,11 @@ import xyz.vmflow.data.WhatsAppPresence
 import xyz.vmflow.models.WhatsAppTemplate
 import xyz.vmflow.ui.theme.StockOrange
 
+/** Whether a chat is on screen, so the app can hide its tab bar like iOS and the web. */
+object ChatChrome {
+    val open = kotlinx.coroutines.flow.MutableStateFlow(false)
+}
+
 /** The web app's green: send button, unread badges, the "new messages" line. */
 internal val ChatGreen = Color(0xFF1D7F4E)
 

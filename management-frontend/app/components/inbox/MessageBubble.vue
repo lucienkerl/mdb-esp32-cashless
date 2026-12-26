@@ -34,6 +34,7 @@ const contacts = computed(() => (m.value.type === 'contacts' ? messageContacts(m
 const isVoice = computed(() => m.value.type === 'voice' || m.value.type === 'audio')
 const hasFile = computed(() => !!(m.value.local_url || m.value.media_path))
 const loadingMedia = computed(() => m.value.media_status === 'pending' && !own.value)
+const problemOpen = ref(false)
 const mayRetry = computed(() => m.value.local === 'stuck' || canRetry(m.value, props.windowOpen))
 
 const errorText = computed(() => {
@@ -191,12 +192,27 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
 
     <div v-if="m.reaction_in || m.reaction_out" class="h-3" />
 
-    <div v-if="state === 'failed' || state === 'unknown'" class="mt-1 flex max-w-[85%] flex-wrap items-center justify-end gap-x-3 text-xs" role="alert">
-      <span :class="state === 'failed' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'" :title="errorDetail">
-        {{ state === 'failed' ? errorText : t('whatsapp.unknown') }}
-      </span>
-      <button v-if="mayRetry" type="button" class="py-1 font-medium underline" @click="emit('retry')">{{ t('whatsapp.sendAgain') }}</button>
-      <button v-if="m.local === 'stuck'" type="button" class="py-1 underline" @click="emit('discard')">{{ t('common.delete') }}</button>
+    <!-- One short line like in the apps; the reason and what can be done open on tap. -->
+    <div v-if="state === 'failed' || state === 'unknown'" class="mt-1 flex max-w-[85%] flex-col text-xs" :class="own ? 'items-end' : 'items-start'" role="alert">
+      <button
+        type="button" class="inline-flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-muted"
+        :class="state === 'failed' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'" :aria-expanded="problemOpen"
+        data-testid="problem-line" @click.stop="problemOpen = !problemOpen"
+      >
+        <component :is="state === 'failed' ? IconAlertCircle : IconHelpCircle" class="size-3.5 shrink-0" />
+        <span class="font-semibold">{{ state === 'failed' ? t('whatsapp.failedShort') : t('whatsapp.unknownShort') }}</span>
+        <span>· {{ t('whatsapp.tapForOptions') }}</span>
+      </button>
+      <div v-if="problemOpen" class="mt-1 max-w-80 rounded-lg border bg-popover p-3 text-left shadow-md">
+        <p :class="state === 'failed' ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'" :title="errorDetail">
+          {{ state === 'failed' ? errorText : t('whatsapp.unknown') }}
+        </p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          <button v-if="mayRetry" type="button" class="h-8 rounded-md bg-emerald-600 px-3 font-medium text-white hover:bg-emerald-700" @click="problemOpen = false; emit('retry')">{{ t('whatsapp.sendAgain') }}</button>
+          <button v-if="m.local === 'stuck'" type="button" class="h-8 rounded-md border px-3 hover:bg-muted" @click="problemOpen = false; emit('discard')">{{ t('common.delete') }}</button>
+          <button type="button" class="h-8 rounded-md px-3 text-muted-foreground hover:bg-muted" @click="problemOpen = false">{{ t('common.cancel') }}</button>
+        </div>
+      </div>
     </div>
 
     <div v-if="selected && !m.local" class="mt-1 flex flex-wrap items-center gap-1 rounded-full border bg-popover px-2 py-1 shadow-md">

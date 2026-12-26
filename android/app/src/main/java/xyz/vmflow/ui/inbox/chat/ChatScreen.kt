@@ -189,6 +189,10 @@ fun ChatScreen(
     var pickingMachine by rememberSaveable { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
     var choosingTemplate by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        ChatChrome.open.value = true
+        onDispose { ChatChrome.open.value = false }
+    }
     // "2 new messages": how many were unread when the chat opened, and above which message.
     var unreadAtOpen by remember { mutableStateOf<Int?>(null) }
     var firstUnreadKey by remember { mutableStateOf<String?>(null) }
@@ -507,7 +511,8 @@ fun ChatScreen(
 @Composable
 private fun chatRows(state: ChatUiState, unsent: Map<String, Unsent>, name: String, firstUnreadKey: String?): List<ChatRow> {
     val us = stringResource(R.string.chat_us)
-    return remember(state.messages, state.names, unsent, name, us, firstUnreadKey) {
+    val you = stringResource(R.string.chat_info_you)
+    return remember(state.messages, state.names, unsent, name, us, you, firstUnreadKey) {
         val zone = TimeZone.currentSystemDefault()
         val me = AuthRepository.currentUserId
         val all = WhatsAppLogic.mergeMessages(unsent.values.map { it.message.asMessage() }, state.messages)
@@ -528,8 +533,10 @@ private fun chatRows(state: ChatUiState, unsent: Map<String, Unsent>, name: Stri
                     // Survives the switch from the local copy to the server's row.
                     key = m.clientId ?: m.id,
                     quote = m.replyToWamid?.let { Quote(target?.let(::author), target, target?.let { t -> t.clientId ?: t.id }) },
-                    // A colleague's name above the first of their run; one's own stays unnamed.
-                    sender = m.sentBy?.takeIf { m.isOutgoing && it != me && firstInRun }?.let(state.names::get),
+                    // Who in the team wrote it, once per run of their replies (web: "Du" for oneself).
+                    sender = m.sentBy?.takeIf {
+                        m.isOutgoing && !(before?.isOutgoing == true && before.sentBy == it)
+                    }?.let { state.names[it] ?: you.takeIf { _ -> it == me } },
                     unsent = m.clientId?.takeIf { m.id.startsWith("local:") }?.let(unsent::get),
                     firstInRun = firstInRun,
                     lastInRun = !(i + 1 < all.size && continues(i + 1)),
@@ -662,7 +669,7 @@ private fun ChatTopBar(
         title = {
             if (conversation != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Avatar(name, 36)
+                    Avatar(name, 36, conversation.id)
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         // Which machine the chat is about; tapping it changes it.

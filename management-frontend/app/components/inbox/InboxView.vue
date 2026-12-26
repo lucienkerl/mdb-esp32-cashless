@@ -99,7 +99,7 @@ const listLoaded = computed(() => tickets.loaded.value && (loaded.value || !what
   <div class="flex min-h-0 flex-1 flex-col">
     <p v-if="error" class="mb-2 text-sm text-destructive" role="alert">{{ error }}</p>
     <div
-      ref="frame" class="grid overflow-hidden rounded-xl border bg-card md:h-[calc(100dvh-10rem)] md:grid-cols-[22rem_minmax(0,1fr)]"
+      ref="frame" class="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border bg-card md:h-[calc(100dvh-10rem)] md:grid-cols-[22rem_minmax(0,1fr)]"
       :style="frameHeight ? { height: frameHeight } : undefined"
     >
       <InboxList

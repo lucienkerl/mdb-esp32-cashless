@@ -8,14 +8,14 @@ struct MessageQuote: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            RoundedRectangle(cornerRadius: 1.5).fill(Color.accentColor).frame(width: 3)
+            RoundedRectangle(cornerRadius: 1.5).fill(ChatColors.send).frame(width: 3)
             VStack(alignment: .leading, spacing: 1) {
                 if let message {
                     Group {
                         if message.direction == .outbound { Text("Your team") } else { Text(verbatim: customerName) }
                     }
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(ChatColors.senderName)
                 }
                 HStack(spacing: 4) {
                     if let message, message.type != .text { Image(systemName: message.type.icon) }
@@ -79,9 +79,6 @@ struct MessageBubble: View {
         HStack(spacing: 0) {
             if isOwn { Spacer(minLength: 48) }
             VStack(alignment: isOwn ? .trailing : .leading, spacing: 2) {
-                if let sender {
-                    Text(verbatim: sender).font(.caption2.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).padding(.horizontal, 8)
-                }
                 bubble
                     .contentShape(.contextMenuPreview, shape)
                     .contextMenu { actions }
@@ -100,6 +97,14 @@ struct MessageBubble: View {
     private var bubble: some View {
         VStack(alignment: .trailing, spacing: 4) {
             VStack(alignment: .leading, spacing: 6) {
+                // Who in the team wrote it, inside the bubble like on the web.
+                if let sender {
+                    Text(verbatim: sender)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(ChatColors.senderName)
+                        .lineLimit(1)
+                        .padding(.bottom, -3)
+                }
                 if let quote {
                     Button(action: onQuote) {
                         quote
@@ -172,8 +177,10 @@ struct MessageBubble: View {
     }
 
     private var unsupported: some View {
-        Label("This message cannot be shown here.", systemImage: "questionmark.bubble")
+        // Same words as the web.
+        Text("This kind of message can only be seen in WhatsApp itself.")
             .font(.subheadline)
+            .italic()
             .foregroundStyle(.secondary)
     }
 

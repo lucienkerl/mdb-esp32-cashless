@@ -4,5 +4,11 @@
     "first_name": "Demo",
     "last_name": "User",
     "email": "demo@vmflow.app"
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333333333",
+    "first_name": "Ben",
+    "last_name": "Becker",
+    "email": "ben@vmflow.app"
   }
 ]

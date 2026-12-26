@@ -136,19 +136,20 @@ fun ConversationList(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
             // Open, unread, done, all: one control, counts where they help.
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                val filters = ConversationFilter.entries
-                filters.forEachIndexed { i, filter ->
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ConversationFilter.entries.forEach { filter ->
                     val label = stringResource(filterLabel(filter))
+                    // Same chips and counts as the web.
                     val count = if (filter == ConversationFilter.OPEN || filter == ConversationFilter.UNREAD) {
                         InboxEntries.list(chats, reports.items, filter, kind, "").size
                     } else 0
-                    SegmentedButton(
+                    FilterChip(
                         selected = state.filter == filter,
                         onClick = { viewModel.setFilter(filter) },
-                        shape = SegmentedButtonDefaults.itemShape(i, filters.size),
-                        icon = {},
-                        label = { Text(if (count > 0) "$label $count" else label, maxLines = 1) },
+                        label = { Text(if (count > 0) "$label $count" else label) },
                     )
                 }
             }
@@ -321,7 +322,7 @@ private fun ConversationRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Avatar(WhatsAppLogic.conversationName(conversation), 48)
+        Avatar(WhatsAppLogic.conversationName(conversation), 48, conversation.id)
         // Three lines at most: who and when, what was written, what it is about.
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -412,37 +413,50 @@ private fun ConversationRow(
 }
 
 @Composable
-internal fun Avatar(name: String, size: Int) {
-    // Same customer, same colour, so people are told apart at a glance.
-    val palette = listOf(0xFF1E40AF, 0xFF5B21B6, 0xFF9D174D, 0xFF92400E, 0xFF115E59, 0xFF9A3412, 0xFF075985, 0xFF3F6212)
-    val base = Color(palette[(name.fold(0) { h, c -> h * 31 + c.code }.mod(palette.size))])
-    val tint = if (isSystemInDarkTheme()) lerp(base, Color.White, 0.6f) else base
-    val words = name.split(' ').filter { w -> w.any { it.isLetter() } }
-    val initials = listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull())
-        .mapNotNull { w -> w.firstOrNull { it.isLetter() }?.uppercase() }
-        .joinToString("")
-        .ifEmpty { name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#" }
+internal fun Avatar(name: String, size: Int, key: String = name) {
+    // The web's palette (Tailwind 100/800, dark 900/100), coloured by the conversation id: same customer, same colour everywhere.
+    val palette = listOf(
+        longArrayOf(0xFFDBEAFE, 0xFF1E40AF, 0xFF1E3A8A, 0xFFDBEAFE), longArrayOf(0xFFEDE9FE, 0xFF5B21B6, 0xFF4C1D95, 0xFFEDE9FE),
+        longArrayOf(0xFFFCE7F3, 0xFF9D174D, 0xFF831843, 0xFFFCE7F3), longArrayOf(0xFFFEF3C7, 0xFF78350F, 0xFF78350F, 0xFFFEF3C7),
+        longArrayOf(0xFFCCFBF1, 0xFF115E59, 0xFF134E4A, 0xFFCCFBF1), longArrayOf(0xFFFFEDD5, 0xFF7C2D12, 0xFF7C2D12, 0xFFFFEDD5),
+        longArrayOf(0xFFE0F2FE, 0xFF0C4A6E, 0xFF0C4A6E, 0xFFE0F2FE), longArrayOf(0xFFECFCCB, 0xFF365314, 0xFF365314, 0xFFECFCCB),
+    )
+    val hash = key.fold(0L) { h, c -> (h * 31 + c.code) and 0xFFFFFFFFL }
+    val c = palette[(hash % palette.size).toInt()]
+    val dark = isSystemInDarkTheme()
+    val background = if (dark) Color(c[2]).copy(alpha = 0.6f) else Color(c[0])
+    val text = if (dark) Color(c[3]) else Color(c[1])
+    // "Anna Weber" → "AW", "+49 170…" → "+49", "@erika" → "E", as on the web.
+    val initials = if (name.startsWith("+")) name.take(3) else {
+        val words = name.removePrefix("@").split(' ').filter { w -> w.any { it.isLetter() } }
+        listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull())
+            .mapNotNull { w -> w.firstOrNull()?.uppercase() }
+            .joinToString("")
+            .ifEmpty { name.take(1).uppercase() }
+    }
     Box(
-        modifier = Modifier.size(size.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
+        modifier = Modifier.size(size.dp).clip(CircleShape).background(background),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = initials,
             style = if (size > 40) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-            color = tint,
+            fontWeight = FontWeight.SemiBold,
+            color = text,
         )
     }
 }
 
 @Composable
 private fun previewText(c: WhatsAppConversation): String {
-    val label = c.lastMessageType?.takeIf { it != "text" }?.let { typeLabel(it) }
-    return listOfNotNull(label, c.lastMessagePreview?.replace('\n', ' ')?.ifBlank { null }).joinToString(": ")
+    // As on the web: the text, the kind only when there is none.
+    return c.lastMessagePreview?.replace('\n', ' ')?.ifBlank { null }
+        ?: c.lastMessageType?.takeIf { it != "text" }?.let { typeLabel(it, emoji = false) }.orEmpty()
 }
 
 /** "📷 Photo", in the wording of the push notification. */
 @Composable
-internal fun typeLabel(type: String): String = when (type) {
+internal fun typeLabel(type: String, emoji: Boolean = true): String = if (!emoji) typeLabel(type).substringAfter(' ') else when (type) {
     "image" -> "📷 " + stringResource(R.string.chat_type_image)
     "video" -> "🎥 " + stringResource(R.string.chat_type_video)
     "audio" -> "🎵 " + stringResource(R.string.chat_type_audio)
@@ -456,11 +470,14 @@ internal fun typeLabel(type: String): String = when (type) {
 }
 
 /** Time of day for today, the date before that. */
-private fun listTime(iso: String?): String {
+/** The time today, "Yesterday", else the date: the same on web and iOS. */
+@Composable
+internal fun listTime(iso: String?): String {
     val at = WhatsAppLogic.epochMs(iso) ?: return ""
     val midnight = Calendar.getInstance().apply {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
     }.timeInMillis
-    val format = if (at >= midnight) DateFormat.getTimeInstance(DateFormat.SHORT) else DateFormat.getDateInstance(DateFormat.SHORT)
+    if (at in (midnight - 86_400_000) until midnight) return stringResource(R.string.dashboard_day_yesterday)
+    val format = if (at >= midnight) DateFormat.getTimeInstance(DateFormat.SHORT) else DateFormat.getDateInstance(DateFormat.MEDIUM)
     return format.format(Date(at))
 }
