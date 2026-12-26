@@ -3195,6 +3195,8 @@
     "confirmResendReplied": "{name} hat inzwischen geantwortet: „{text}“ Trotzdem noch einmal senden?",
     "confirmResend": "Die Nachricht ist vielleicht schon angekommen. Trotzdem noch einmal senden?",
     "toNewest": "Zur neuesten Nachricht",
+    "windowClosedShort": "Fenster zu",
+    "newMessagesCount": "{n} neue Nachricht | {n} neue Nachrichten",
     "newMessages": "Neue Nachrichten",
     "windowClosed": "Die letzte Nachricht des Kunden ist über 24 Stunden alt. Frei schreiben geht erst wieder, wenn der Kunde antwortet. Erneut anschreiben geht nur mit einer von Meta genehmigten Vorlage und ist kostenpflichtig.",
     "windowClosing": "Noch {time} Zeit zum Antworten",

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { IconAlertTriangle, IconBulb, IconCheck, IconDots, IconMail, IconMailOpened, IconMessage, IconRotate, IconSearch } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconBuildingStore, IconBulb, IconCheck, IconDots, IconLock, IconMail, IconMailOpened, IconMessage, IconRotate, IconSearch } from '@tabler/icons-vue'
 import { computed, ref, watch } from 'vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { avatarClass, inboxEntries, initials, isUnread, openCounts, type InboxTicket, type KindFilter, type StatusFilter, type TicketType } from '~/lib/inbox'
-import { activeColleagues, conversationName, presenceLabel, type Presence, type WhatsAppConversation } from '~/lib/whatsapp'
+import { activeColleagues, conversationName, presenceLabel, windowLeftMs, type Presence, type WhatsAppConversation } from '~/lib/whatsapp'
 import { timeAgo } from '~/lib/utils'
 
 const props = defineProps<{
@@ -40,6 +40,11 @@ const kinds = computed(() => {
 watch(status, (s) => { if (s === 'unread' && kind.value !== 'all' && kind.value !== 'whatsapp') kind.value = 'all' })
 const statuses = computed(() => (props.whatsapp ? STATUS : STATUS.filter(s => s !== 'unread')))
 const shown = computed(() => inboxEntries(props.chats, props.tickets, status.value, kind.value, search.value))
+// Counts where they help: everything open, and the unread chats.
+const statusCount = (f: StatusFilter) =>
+  f === 'open' ? inboxEntries(props.chats, props.tickets, 'open', kind.value, '').length : f === 'unread' ? counts.value.whatsapp : 0
+/** The 24 hours are over: only a template reaches the customer. */
+const windowClosed = (c: WhatsAppConversation) => !!c.last_inbound_at && windowLeftMs(c.last_inbound_at, props.presenceNow) <= 0
 
 const kindLabel = (k: KindFilter) => (k === 'all' ? t('whatsapp.filter.all') : k === 'whatsapp' ? 'WhatsApp' : t(`inbox.kind.${k}`))
 const kindCount = (k: KindFilter) => (k === 'all' ? counts.value.all : counts.value[k])
@@ -79,7 +84,7 @@ const TICKET_TONE: Record<TicketType, string> = {
           :class="status === f ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'"
           @click="status = f"
         >
-          {{ t(`whatsapp.filter.${f}`) }}<template v-if="f === 'unread' && counts.whatsapp"> {{ counts.whatsapp }}</template>
+          {{ t(`whatsapp.filter.${f}`) }}<span v-if="statusCount(f)" class="ml-1 tabular-nums opacity-80">{{ statusCount(f) }}</span>
         </button>
       </div>
       <div v-if="kinds.length > 2" class="flex flex-wrap gap-1" role="group" :aria-label="t('inbox.kindFilter')">
@@ -134,7 +139,12 @@ const TICKET_TONE: Record<TicketType, string> = {
               </span>
               <span class="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span v-if="whatsapp && kinds.length > 2">WhatsApp</span>
-                <span v-if="e.chat.machine_id && machineNames[e.chat.machine_id]" class="truncate rounded bg-muted px-1.5 py-px text-foreground/80">{{ machineNames[e.chat.machine_id] }}</span>
+                <span v-if="e.chat.machine_id && machineNames[e.chat.machine_id]" class="inline-flex min-w-0 items-center gap-1 truncate rounded-full bg-muted px-1.5 py-px text-foreground/80">
+                  <IconBuildingStore class="size-3 shrink-0" />{{ machineNames[e.chat.machine_id] }}
+                </span>
+                <span v-if="windowClosed(e.chat) && !colleagues(e.chat.id)" class="inline-flex items-center gap-1" data-testid="window-closed">
+                  <IconLock class="size-3" />{{ t('whatsapp.windowClosedShort') }}
+                </span>
               </span>
             </span>
           </button>

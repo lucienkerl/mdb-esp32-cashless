@@ -446,10 +446,10 @@ internal fun QuoteBox(name: String?, text: String, modifier: Modifier = Modifier
     Row(
         modifier.clip(RoundedCornerShape(8.dp)).background(LocalContentColor.current.copy(alpha = 0.06f)).height(IntrinsicSize.Min),
     ) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.width(4.dp).fillMaxHeight().background(ChatGreen))
         Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
             if (name != null) {
-                Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                Text(name, style = MaterialTheme.typography.labelMedium, color = ChatGreen, maxLines = 1)
             }
             Text(
                 text,

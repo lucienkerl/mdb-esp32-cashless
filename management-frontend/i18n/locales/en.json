@@ -3195,6 +3195,8 @@
     "confirmResendReplied": "{name} has replied in the meantime: “{text}” Send it again anyway?",
     "confirmResend": "The message may already have arrived. Send it again?",
     "toNewest": "To the newest message",
+    "windowClosedShort": "Window closed",
+    "newMessagesCount": "{n} new message | {n} new messages",
     "newMessages": "New messages",
     "windowClosed": "The customer’s last message is more than 24 hours old. Free text is possible again once the customer replies. Writing to them again needs a template approved by Meta and is charged.",
     "windowClosing": "{time} left to reply",

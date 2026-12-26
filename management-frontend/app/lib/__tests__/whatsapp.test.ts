@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  firstName,
+  formatPhone,
   templateCostTier, templatePreview,
   activeColleagues, presenceLabel, type Presence, infoReaders, infoTimeline, lastArrivedId, type MessageInfo,
   canRetry, conversationName, deliveryState, filterConversations, formatBytes, formatDuration, lastInboundId,
@@ -222,5 +224,19 @@ describe('templates', () => {
     const failed = { direction: 'out' as const, status: 'failed' as const, error_code: null }
     expect(canRetry({ ...failed, type: 'template' }, false)).toBe(true)
     expect(canRetry({ ...failed, type: 'text' }, false)).toBe(false)
+  })
+})
+
+describe('phone numbers and first names', () => {
+  it('groups numbers like the apps', () => {
+    expect(formatPhone('491700000004')).toBe('+49 170 0000004')
+    expect(formatPhone('14155550100')).toBe('+1 415 5550100')
+    expect(formatPhone('49170')).toBe('+49170')
+  })
+  it('takes a first name only from a real name', () => {
+    expect(firstName('Erika Beispiel')).toBe('Erika')
+    expect(firstName('+49 170 0000004')).toBeNull()
+    expect(firstName('@snackfan')).toBeNull()
+    expect(firstName(null)).toBeNull()
   })
 })

@@ -3195,6 +3195,8 @@
     "confirmResendReplied": "{name} heeft intussen geantwoord: “{text}” Toch opnieuw verzenden?",
     "confirmResend": "Het bericht is misschien al aangekomen. Toch opnieuw verzenden?",
     "toNewest": "Naar het nieuwste bericht",
+    "windowClosedShort": "Venster dicht",
+    "newMessagesCount": "{n} nieuw bericht | {n} nieuwe berichten",
     "newMessages": "Nieuwe berichten",
     "windowClosed": "Het laatste bericht van de klant is ouder dan 24 uur. Vrije tekst kan weer zodra de klant antwoordt. Opnieuw contact opnemen kan alleen met een door Meta goedgekeurd sjabloon en kost geld.",
     "windowClosing": "Nog {time} om te antwoorden",

@@ -3,7 +3,7 @@ import { IconArrowDown, IconArrowLeft, IconBuildingStore, IconCheck, IconClock, 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { avatarClass, initials } from '~/lib/inbox'
 import { computed, nextTick, onMounted, onUnmounted, ref, toRef, watch } from 'vue'
-import { activeColleagues, conversationName, windowLeftMs, windowNotice, type Presence, type WhatsAppConversation, type WhatsAppTemplate } from '~/lib/whatsapp'
+import { activeColleagues, conversationName, firstName, windowLeftMs, windowNotice, type Presence, type WhatsAppConversation, type WhatsAppTemplate } from '~/lib/whatsapp'
 import type { ChatMessage } from '~/composables/useWhatsAppChat'
 import { WhatsAppError } from '~/composables/useWhatsAppInbox'
 import MessageBubble from './MessageBubble.vue'
@@ -81,6 +81,18 @@ function dayLabel(iso: string): string {
 const describe = (m: ChatMessage) => m.body || (m.type === 'text' ? '' : t(`whatsapp.types.${m.type}`))
 const author = (m: ChatMessage) => (m.direction === 'in' ? name.value : (m.sent_by && names.get(m.sent_by)) || t('whatsapp.us'))
 const me = computed(() => user.value?.id ?? user.value?.sub)
+
+// "2 new messages": how many were unread when the chat opened, above the oldest of them.
+const unreadAtOpen = ref(props.conversation.unread_count)
+const firstUnreadKey = ref<string | null>(null)
+watch(() => props.conversation.id, () => { unreadAtOpen.value = props.conversation.unread_count; firstUnreadKey.value = null })
+watch([messages, unreadAtOpen], () => {
+  const count = unreadAtOpen.value
+  if (!count || firstUnreadKey.value) return
+  const inbound = messages.value.filter(m => m.direction === 'in')
+  const first = inbound.length >= count ? inbound[inbound.length - count] : undefined
+  if (first) firstUnreadKey.value = first.client_id ?? first.id
+}, { immediate: true })
 
 const rows = computed(() => {
   const byWamid = new Map(messages.value.filter(m => m.wamid).map(m => [m.wamid!, m]))
@@ -320,6 +332,9 @@ function drop(e: DragEvent) {
       </div>
       <template v-for="r in rows" :key="r.key">
         <p v-if="r.day" class="my-3 text-center text-xs text-muted-foreground"><span class="rounded-full bg-background px-3 py-1 shadow-sm">{{ r.day }}</span></p>
+        <p v-if="r.key === firstUnreadKey" class="my-3 flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400" data-testid="new-divider">
+          <span class="h-px flex-1 bg-emerald-600/35" />{{ t('whatsapp.newMessagesCount', { n: unreadAtOpen }, unreadAtOpen) }}<span class="h-px flex-1 bg-emerald-600/35" />
+        </p>
         <MessageBubble
           :id="`wa-${r.key}`" :class="r.tight ? 'mb-0.5' : 'mb-3'" :message="r.m" :quoted="r.quoted" :sender="r.sender"
           :window-open="notice !== 'closed' && channelEnabled" :selected="selected === r.key" :file-url="chat.fileUrl"
@@ -347,15 +362,15 @@ function drop(e: DragEvent) {
 
     <p v-if="problem" class="border-t bg-destructive/10 px-4 py-2 text-sm text-destructive" role="alert">{{ problem }}</p>
     <p v-if="!channelEnabled" class="border-t px-4 py-4 text-center text-sm text-muted-foreground">{{ t('whatsapp.errors.channel_disabled') }}</p>
-    <div v-else-if="notice === 'closed'" class="flex flex-wrap items-center gap-3 border-t px-4 py-3">
+    <div v-else-if="notice === 'closed'" class="flex flex-wrap items-center gap-3 border-t px-4 py-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100" aria-hidden="true">
         <IconClock class="size-5" />
       </span>
-      <div class="min-w-0 flex-1 text-sm">
+      <div class="min-w-0 flex-1 basis-56 text-sm">
         <p class="font-medium">{{ lastWrote ? t('whatsapp.closedSince', { name, time: lastWrote }) : t('whatsapp.closedNever', { name }) }}</p>
         <p class="text-xs text-muted-foreground">{{ t('whatsapp.closedHint') }}</p>
       </div>
-      <button type="button" class="h-10 shrink-0 rounded-md bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700" @click="templateOpen = true">
+      <button type="button" class="h-10 shrink-0 rounded-md bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700 max-sm:w-full" @click="templateOpen = true">
         {{ t('whatsapp.chooseTemplate') }}
       </button>
     </div>
@@ -380,7 +395,7 @@ function drop(e: DragEvent) {
         </span>
       </div>
       <MessageComposer
-        :key="conversation.id" ref="composer" :conversation-id="conversation.id" :newest-id="newestId" :recipient="name"
+        :key="conversation.id" ref="composer" :conversation-id="conversation.id" :newest-id="newestId" :recipient="firstName(customerName) ?? name"
         :reply-label="replyTo ? author(replyTo) : null" :reply-preview="replyTo ? describe(replyTo) : null"
         @text="sendText" @files="sendFiles" @voice="sendVoice" @typing="emit('typing', $event)" @cancel-reply="replyTo = null"
       />
