@@ -1070,7 +1070,7 @@
     <string name="chat_confirm_resend">Die Nachricht ist vielleicht schon angekommen. Trotzdem noch einmal senden?</string>
     <string name="chat_to_newest">Zur neuesten Nachricht</string>
     <string name="chat_new_messages">Neue Nachrichten</string>
-    <string name="chat_window_closed">Die letzte Nachricht des Kunden ist über 24 Stunden alt. WhatsApp erlaubt eine Antwort erst, wenn der Kunde wieder schreibt.</string>
+    <string name="chat_window_closed">Die letzte Nachricht des Kunden ist über 24 Stunden alt. Frei schreiben geht erst wieder, wenn er antwortet. Erneut anschreiben geht nur mit einer von Meta genehmigten Vorlage und ist kostenpflichtig (in Deutschland etwa 5 Cent pro Nachricht). Vorlagen lassen sich in der VMflow-Web-App senden.</string>
     <string name="chat_window_closing">Noch %1$s Zeit zum Antworten</string>
     <string name="chat_time_left">%1$d Std. %2$d Min.</string>
     <string name="chat_error_action">Das hat nicht geklappt. Bitte noch einmal versuchen.</string>

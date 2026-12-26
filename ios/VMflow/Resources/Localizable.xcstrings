@@ -1,6 +1,28 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "The customer last wrote more than 24 hours ago. Free text is possible again once they reply. Writing to them again needs a template approved by Meta and is charged (about 5 cents per message in Germany). Templates can be sent in the VMflow web app.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Kunde hat zuletzt vor mehr als 24 Stunden geschrieben. Frei schreiben geht erst wieder, wenn er antwortet. Erneut anschreiben geht nur mit einer von Meta genehmigten Vorlage und ist kostenpflichtig (in Deutschland etwa 5 Cent pro Nachricht). Vorlagen lassen sich in der VMflow-Web-App senden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le client a écrit pour la dernière fois il y a plus de 24 heures. Le texte libre redevient possible quand il répond. Le recontacter exige un modèle approuvé par Meta et est payant (environ 5 centimes par message en Allemagne). Les modèles s'envoient depuis l'application web VMflow."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De klant schreef meer dan 24 uur geleden voor het laatst. Vrije tekst kan weer zodra de klant antwoordt. Opnieuw benaderen kan alleen met een door Meta goedgekeurd sjabloon en kost geld (ongeveer 5 cent per bericht in Duitsland). Sjablonen verstuur je in de VMflow-webapp."
+          }
+        }
+      }
+    },
     "Sort by shortest reach": {
       "localizations": {
         "de": {

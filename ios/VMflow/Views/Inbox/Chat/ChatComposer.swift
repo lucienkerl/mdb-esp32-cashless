@@ -50,7 +50,7 @@ struct ChatComposer: View {
                     if !service.isChannelEnabled(conversation) {
                         locked(Text("This WhatsApp number is switched off."))
                     } else if WhatsApp.windowNotice(left) == .closed {
-                        locked(Text("The customer last wrote more than 24 hours ago. WhatsApp allows an answer again once they write."))
+                        locked(Text("The customer last wrote more than 24 hours ago. Free text is possible again once they reply. Writing to them again needs a template approved by Meta and is charged (about 5 cents per message in Germany). Templates can be sent in the VMflow web app."))
                     } else {
                         if WhatsApp.windowNotice(left) == .closing { closingNotice(left) }
                         input

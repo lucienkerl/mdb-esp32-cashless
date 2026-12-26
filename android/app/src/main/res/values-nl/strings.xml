@@ -1070,7 +1070,7 @@
     <string name="chat_confirm_resend">Het bericht is misschien al aangekomen. Toch opnieuw verzenden?</string>
     <string name="chat_to_newest">Naar het nieuwste bericht</string>
     <string name="chat_new_messages">Nieuwe berichten</string>
-    <string name="chat_window_closed">Het laatste bericht van de klant is ouder dan 24 uur. WhatsApp staat pas een antwoord toe als de klant weer schrijft.</string>
+    <string name="chat_window_closed">Het laatste bericht van de klant is ouder dan 24 uur. Vrije tekst kan weer zodra de klant antwoordt. Opnieuw benaderen kan alleen met een door Meta goedgekeurd sjabloon en kost geld (ongeveer 5 cent per bericht in Duitsland). Sjablonen verstuur je in de VMflow-webapp.</string>
     <string name="chat_window_closing">Nog %1$s om te antwoorden</string>
     <string name="chat_time_left">%1$d u %2$d min</string>
     <string name="chat_error_action">Dat is niet gelukt. Probeer het opnieuw.</string>

@@ -1074,7 +1074,7 @@
     <string name="chat_confirm_resend">The message may already have arrived. Send it again?</string>
     <string name="chat_to_newest">To the newest message</string>
     <string name="chat_new_messages">New messages</string>
-    <string name="chat_window_closed">The customer’s last message is more than 24 hours old. WhatsApp only allows a reply once the customer writes again.</string>
+    <string name="chat_window_closed">The customer’s last message is more than 24 hours old. Free text is possible again once they reply. Writing to them again needs a template approved by Meta and is charged (about 5 cents per message in Germany). Templates can be sent in the VMflow web app.</string>
     <string name="chat_window_closing">%1$s left to reply</string>
     <string name="chat_time_left">%1$d h %2$d min</string>
     <string name="chat_error_action">That did not work. Please try again.</string>
