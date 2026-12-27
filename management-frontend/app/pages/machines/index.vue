@@ -39,12 +39,12 @@ usePullToRefresh(() => fetchMachines())
 // separately from the machine list: it is a cheap, independent lookup and must
 // not delay the numbers people actually came for.
 const posters = usePosterFreshness()
+const addCleanup = useUnmountCleanup()
 
 onMounted(async () => {
   await fetchMachines()
   posters.load()
-  const unsubscribe = subscribeToStatusUpdates()
-  onUnmounted(unsubscribe)
+  addCleanup(subscribeToStatusUpdates())
 })
 
 // ── Search & Sorting ─────────────────────────────────────────────────────────
