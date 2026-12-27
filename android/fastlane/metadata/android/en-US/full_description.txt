@@ -20,4 +20,4 @@ Optional low-stock and event alerts so you know before a machine runs dry.
 
 VMflow connects to a self-hosted VMflow backend that you or your organisation operate. It is a tool for managing your own vending business — you sign in to your organisation's server; new team members join by invitation.
 
-You can delete your account at any time from within the app (Settings → Delete Account).
+You can delete your account at any time from within the app (Dashboard → account icon at the top right → Delete account).

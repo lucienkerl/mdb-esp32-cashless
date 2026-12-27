@@ -20,4 +20,4 @@ Optionale Warnungen bei niedrigem Bestand und zu Ereignissen, damit du Bescheid 
 
 VMflow verbindet sich mit einem selbst betriebenen VMflow-Backend, das du oder deine Organisation betreibst. Es ist ein Werkzeug zur Verwaltung deines eigenen Automatengeschäfts — du meldest dich am Server deiner Organisation an; neue Teammitglieder kommen per Einladung dazu.
 
-Du kannst dein Konto jederzeit direkt in der App löschen (Einstellungen → Konto löschen).
+Du kannst dein Konto jederzeit direkt in der App löschen (Übersicht → Konto-Symbol oben rechts → Konto löschen).

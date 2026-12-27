@@ -1333,4 +1333,17 @@
     <string name="chat_draw_redo">Rétablir</string>
     <string name="chat_draw_select">Sélectionner</string>
     <string name="chat_draw_delete">Supprimer</string>
+    <!-- Account deletion (Google Play requires it in the app) -->
+    <string name="account_menu">Compte</string>
+    <string name="delete_account_menu">Supprimer le compte</string>
+    <string name="delete_account_title">Supprimer votre compte ?</string>
+    <string name="delete_account_body">Votre compte sera supprimé définitivement. Cette action est irréversible. L’entreprise et ses données restent disponibles pour vos collègues.</string>
+    <string name="delete_account_confirm">Supprimer le compte</string>
+    <string name="delete_account_last_admin_title">Vous êtes le dernier administrateur</string>
+    <string name="delete_account_last_admin_body">Vous êtes le seul administrateur de %1$s. La suppression de votre compte supprime aussi définitivement l’entreprise et toutes ses données : distributeurs, ventes, stock, appareils enregistrés et livre de caisse.</string>
+    <string name="delete_account_type_name">Saisissez le nom de l’entreprise pour confirmer :</string>
+    <string name="delete_account_confirm_company">Supprimer l’entreprise et le compte</string>
+    <string name="delete_account_name_mismatch">Le nom ne correspond pas au nom de l’entreprise.</string>
+    <string name="delete_account_failed">Le compte n’a pas pu être supprimé.</string>
+    <string name="delete_account_done">Votre compte a été supprimé.</string>
 </resources>
