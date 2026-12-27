@@ -101,6 +101,8 @@ BEGIN
   ASSERT v_enabled = false, 'own upsert must reach the legacy table';
 
   -- ── Connectivity alerts ──
+  -- The dispatcher counts every company: take the seeded devices out of it
+  UPDATE public.embeddeds SET status_at = NULL, offline_alerted_at = NULL WHERE company IS DISTINCT FROM v_company;
   UPDATE public.companies SET offline_alert_minutes = 5 WHERE id = v_company;
   INSERT INTO public.embeddeds (id, company, status, status_at) VALUES
     (v_quiet, v_company, 'online',  now()),

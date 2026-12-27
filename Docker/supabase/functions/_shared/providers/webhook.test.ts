@@ -160,7 +160,7 @@ Deno.test('callWebhookProvider aborts after the configured timeout', async () =>
   // Track the server-side delay timer so we can clear it when the request is
   // aborted client-side, otherwise Deno's leak detector flags the leftover
   // setTimeout (the test exits before the 500ms delay fires).
-  let pendingDelay: number | undefined
+  let pendingDelay: ReturnType<typeof setTimeout> | undefined
   await withServer(
     (req) =>
       new Promise<Response>((resolve, reject) => {
