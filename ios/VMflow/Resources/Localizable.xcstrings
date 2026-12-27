@@ -17918,6 +17918,35 @@
         }
       }
     },
+    "OTA Rolled Back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OTA Rolled Back"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OTA zurückgerollt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OTA annulée"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OTA teruggedraaid"
+          }
+        }
+      }
+    },
     "OTA Update": {
       "extractionState": "manual",
       "localizations": {

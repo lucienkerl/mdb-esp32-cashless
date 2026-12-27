@@ -40,6 +40,7 @@
 #include "sale_queue.h"
 #include "debug_log.h"
 #include "cred_backup.h"
+#include "ota_guard.h"
 #include "network.h"
 #include "modem.h"
 #include "rfid_reader.h"
@@ -2437,6 +2438,12 @@ void ble_event_handler(char *ble_payload) {
 	}
 }
 
+/* A rollback reboots the device: not while a customer has credit or a vend
+ * is running. */
+static bool session_active(void) {
+    return machine_state == IDLE_STATE || machine_state == VEND_STATE;
+}
+
 /* ---------- OTA firmware update ----------
  * Spawned as a FreeRTOS task when an OTA command is received via MQTT.
  * Downloads a firmware binary from the given URL using esp_https_ota,
@@ -2444,6 +2451,9 @@ void ble_event_handler(char *ble_payload) {
  */
 static void ota_update_task(void *arg) {
     char *url = (char *)arg;
+    /* An update that arrives during the trial proves this firmware can be
+     * updated, and esp_ota_begin() refuses an unconfirmed one. */
+    ota_guard_confirm();
     ESP_LOGW(TAG, "OTA: starting firmware download from %s", url);
 
     /* Publish OTA-in-progress status */
@@ -2469,6 +2479,7 @@ static void ota_update_task(void *arg) {
 
     if (ret == ESP_OK) {
         ESP_LOGW(TAG, "OTA: firmware update successful — restarting");
+        ota_guard_update_installed();
         mqtt_publish_safe(mqttClient, topic, "ota_success", 0, 1, 0);
         vTaskDelay(pdMS_TO_TICKS(1000));
         free(url);
@@ -2632,6 +2643,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 		ESP_LOGW(TAG, "MQTT: connected to broker");
         mqtt_started = true;
         mqtt_last_connected_tick = xTaskGetTickCount();
+        ota_guard_online();
 
     	char topic[128];
     	snprintf(topic, sizeof(topic), "/%s/%s/credit", my_company_id, my_device_id);
@@ -2978,6 +2990,7 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base, int32_
 
 		    if (needs_restart) {
 		        ESP_LOGW(TAG, "CONFIG: restarting...");
+		        ota_guard_confirm();  /* wanted restart, not a crash */
 		        tracked_restart("config");
 		    }
 		}
@@ -4683,6 +4696,9 @@ void app_main(void) {
 	        }
 	    }
 	}
+
+	/* First boot after an OTA update? Then this firmware is on trial. */
+	ota_guard_boot(session_active);
 
 	// Offline-safe debug log (relay/custom-input/1-Wire/NTC): needs NVS for
 	// its write/ack cursors, so it's initialised here rather than alongside

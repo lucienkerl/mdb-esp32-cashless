@@ -101,6 +101,7 @@ export function reasonLabel(reason: string): string {
   const labels: Record<string, string> = {
     mqtt_watchdog: 'MQTT Watchdog',
     ota: 'OTA Update',
+    ota_rollback: 'OTA Rolled Back',
     config: 'Config Change',
     provision: 'Provisioning',
     factory_reset: 'Factory Reset',
@@ -119,6 +120,7 @@ export function reasonVariant(reason: string): 'default' | 'secondary' | 'destru
     panic: 'destructive',
     brownout: 'destructive',
     watchdog: 'destructive',
+    ota_rollback: 'destructive',
     ota: 'secondary',
     config: 'secondary',
     provision: 'outline',

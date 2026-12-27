@@ -416,6 +416,7 @@ struct DeviceHealthSheet: View {
         switch reason {
         case "mqtt_watchdog": return String(localized: "MQTT Watchdog")
         case "ota": return String(localized: "OTA Update")
+        case "ota_rollback": return String(localized: "OTA Rolled Back")
         case "config": return String(localized: "Config Change")
         case "provision": return String(localized: "Provisioning")
         case "factory_reset": return String(localized: "Factory Reset")
