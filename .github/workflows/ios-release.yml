@@ -70,6 +70,11 @@ jobs:
         run: |
           # fastlane's Dir.mktmpdir (App Store Connect key) lands here, wiped at the end.
           echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          # A runner started from a script/nohup has no UTF-8 locale; fastlane then
+          # crashes re-encoding xcodebuild's typographic quotes ("Cr" on UTF-16).
+          # GitHub's images set this already.
+          echo "LANG=en_US.UTF-8" >> "$GITHUB_ENV"
+          echo "LC_ALL=en_US.UTF-8" >> "$GITHUB_ENV"
           for d in /opt/homebrew/opt/ruby/bin /usr/local/opt/ruby/bin; do
             if [ -x "$d/ruby" ]; then echo "$d" >> "$GITHUB_PATH"; export PATH="$d:$PATH"; break; fi
           done
