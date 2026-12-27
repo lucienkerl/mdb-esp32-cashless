@@ -230,8 +230,15 @@ struct MarkupHistory {
 
 enum Markup {
     /// Red, yellow, green, blue, white, black.
-    static let colors: [UIColor] = [0xFF3B30, 0xFFCC00, 0x34C759, 0x0A84FF, 0xFFFFFF, 0x000000].map { hex in
-        UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    /// Typed and split up on purpose: as one untyped literal-and-map expression the
+    /// Release (archive) build gave up type-checking it and the App Store build failed.
+    static let colors: [UIColor] = ([0xFF3B30, 0xFFCC00, 0x34C759, 0x0A84FF, 0xFFFFFF, 0x000000] as [UInt32]).map(color)
+
+    private static func color(_ hex: UInt32) -> UIColor {
+        let red = CGFloat((hex >> 16) & 0xFF) / 255
+        let green = CGFloat((hex >> 8) & 0xFF) / 255
+        let blue = CGFloat(hex & 0xFF) / 255
+        return UIColor(red: red, green: green, blue: blue, alpha: 1)
     }
 
     /// A share of the picture's shorter side, so it looks the same on the phone and in the sent photo.
