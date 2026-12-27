@@ -418,6 +418,7 @@
     <string name="device_health_duplicates_footer">Verkopen automatisch verwijderd als vermoedelijke herrapportages door stroomonderbreking.</string>
     <string name="device_health_reason_mqtt_watchdog">MQTT-watchdog</string>
     <string name="device_health_reason_ota">OTA-update</string>
+    <string name="device_health_reason_ota_rollback">OTA teruggedraaid</string>
     <string name="device_health_reason_config">Configuratiewijziging</string>
     <string name="device_health_reason_provisioning">Provisioning</string>
     <string name="device_health_reason_factory_reset">Fabrieksreset</string>

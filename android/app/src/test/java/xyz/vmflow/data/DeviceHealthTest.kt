@@ -30,6 +30,7 @@ class DeviceHealthTest {
     fun `every known reason code maps to its own case`() {
         assertEquals(RestartReason.MQTT_WATCHDOG, parseRestartReason("mqtt_watchdog"))
         assertEquals(RestartReason.OTA_UPDATE, parseRestartReason("ota"))
+        assertEquals(RestartReason.OTA_ROLLBACK, parseRestartReason("ota_rollback"))
         assertEquals(RestartReason.CONFIG_CHANGE, parseRestartReason("config"))
         assertEquals(RestartReason.PROVISIONING, parseRestartReason("provision"))
         assertEquals(RestartReason.FACTORY_RESET, parseRestartReason("factory_reset"))

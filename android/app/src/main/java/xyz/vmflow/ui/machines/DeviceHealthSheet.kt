@@ -550,6 +550,7 @@ private fun LoadingRow() {
 private fun reasonLabel(raw: String?): String = when (parseRestartReason(raw)) {
     RestartReason.MQTT_WATCHDOG -> stringResource(R.string.device_health_reason_mqtt_watchdog)
     RestartReason.OTA_UPDATE -> stringResource(R.string.device_health_reason_ota)
+    RestartReason.OTA_ROLLBACK -> stringResource(R.string.device_health_reason_ota_rollback)
     RestartReason.CONFIG_CHANGE -> stringResource(R.string.device_health_reason_config)
     RestartReason.PROVISIONING -> stringResource(R.string.device_health_reason_provisioning)
     RestartReason.FACTORY_RESET -> stringResource(R.string.device_health_reason_factory_reset)

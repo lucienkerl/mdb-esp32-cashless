@@ -15,12 +15,14 @@ import xyz.vmflow.models.SuppressedSale
  * layer, same split as `SlotTier`/`tierLabel()` in `MachineAnalysisView.kt`.
  */
 enum class RestartReason {
-    MQTT_WATCHDOG, OTA_UPDATE, CONFIG_CHANGE, PROVISIONING, FACTORY_RESET, POWER_ON, PANIC, BROWNOUT, HW_WATCHDOG, UNKNOWN
+    MQTT_WATCHDOG, OTA_UPDATE, OTA_ROLLBACK, CONFIG_CHANGE, PROVISIONING, FACTORY_RESET, POWER_ON, PANIC, BROWNOUT, HW_WATCHDOG, UNKNOWN
 }
 
 fun parseRestartReason(raw: String?): RestartReason = when (raw) {
     "mqtt_watchdog" -> RestartReason.MQTT_WATCHDOG
     "ota" -> RestartReason.OTA_UPDATE
+    // The update did not work out, the device runs the previous firmware again.
+    "ota_rollback" -> RestartReason.OTA_ROLLBACK
     "config" -> RestartReason.CONFIG_CHANGE
     "provision" -> RestartReason.PROVISIONING
     "factory_reset" -> RestartReason.FACTORY_RESET

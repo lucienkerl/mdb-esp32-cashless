@@ -435,6 +435,7 @@
     <string name="device_health_duplicates_footer">Ventes automatiquement ignorées, suspectées être des re-signalements dus à une coupure.</string>
     <string name="device_health_reason_mqtt_watchdog">Chien de garde MQTT</string>
     <string name="device_health_reason_ota">Mise à jour OTA</string>
+    <string name="device_health_reason_ota_rollback">OTA annulée</string>
     <string name="device_health_reason_config">Changement de configuration</string>
     <string name="device_health_reason_provisioning">Provisionnement</string>
     <string name="device_health_reason_factory_reset">Réinitialisation d\'usine</string>

@@ -33,7 +33,7 @@
  * identity. Restoring them would replay a stale restart reason or re-run a
  * claim with a code that was already used. */
 static const char *const k_skip_keys[] = {
-    "prov_code", "restart_reason", "last_uptime",
+    "prov_code", "restart_reason", "last_uptime", "ota_prev", "ota_boots",
 };
 
 static const esp_partition_t *s_part = NULL;

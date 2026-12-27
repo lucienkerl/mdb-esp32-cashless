@@ -422,6 +422,7 @@
     <string name="device_health_duplicates_footer">Sales auto-dropped as suspected brownout re-reports.</string>
     <string name="device_health_reason_mqtt_watchdog">MQTT Watchdog</string>
     <string name="device_health_reason_ota">OTA Update</string>
+    <string name="device_health_reason_ota_rollback">OTA Rolled Back</string>
     <string name="device_health_reason_config">Config Change</string>
     <string name="device_health_reason_provisioning">Provisioning</string>
     <string name="device_health_reason_factory_reset">Factory Reset</string>

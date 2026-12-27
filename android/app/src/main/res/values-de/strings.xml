@@ -418,6 +418,7 @@
     <string name="device_health_duplicates_footer">Verkäufe, die als vermutete Brownout-Wiedermeldungen automatisch verworfen wurden.</string>
     <string name="device_health_reason_mqtt_watchdog">MQTT-Watchdog</string>
     <string name="device_health_reason_ota">OTA-Update</string>
+    <string name="device_health_reason_ota_rollback">OTA zurückgerollt</string>
     <string name="device_health_reason_config">Konfigurationsänderung</string>
     <string name="device_health_reason_provisioning">Bereitstellung</string>
     <string name="device_health_reason_factory_reset">Werksreset</string>
