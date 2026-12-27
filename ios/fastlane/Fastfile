@@ -30,6 +30,7 @@ default_platform(:ios)
 # `assert_review_submission_started` queries App Store Connect directly. deliver
 # pulls spaceship in anyway, but requiring it here means the Fastfile doesn't
 # depend on load order inside another action.
+require "securerandom"
 require "spaceship"
 
 # --- snapshot / simctl gem workaround (Xcode 26 CoreSimulator) --------------
@@ -97,17 +98,36 @@ platform :ios do
   # docs/ios/app-store-review-notes.md.
   private_lane :build_signed do
     auth = asc_auth
-    setup_ci if ENV["CI"]
-    # readonly: installs the existing cert/profile from the match git repo
-    # into the CI keychain; never creates or revokes anything itself.
-    match(type: "appstore", api_key: auth[:api_key], readonly: true)
-    build_app(
-      project: "VMflow.xcodeproj",
-      scheme: "VMflow",
-      export_method: "app-store",
-      xcargs: auth[:auth_args]
-      # no export_xcargs — gym auto-injects the API key into the export step
-    )
+    keychain = nil
+    if ENV["VMFLOW_SELF_HOSTED"].to_s != ""
+      # Self-hosted Mac: setup_ci would make its temporary keychain the user's
+      # *default* keychain and leave it there. Use a throwaway keychain that is
+      # only on the search list for this build and is deleted right after.
+      keychain = { name: "vmflow-ci-#{Process.pid}", password: SecureRandom.hex(24) }
+      create_keychain(
+        name: keychain[:name], password: keychain[:password],
+        default_keychain: false, unlock: true, timeout: 3600,
+        lock_when_sleeps: true, add_to_search_list: true
+      )
+    elsif ENV["CI"]
+      setup_ci
+    end
+    begin
+      # readonly: installs the existing cert/profile from the match git repo
+      # into the CI keychain; never creates or revokes anything itself.
+      match_opts = { type: "appstore", api_key: auth[:api_key], readonly: true }
+      match_opts.merge!(keychain_name: keychain[:name], keychain_password: keychain[:password]) if keychain
+      match(**match_opts)
+      build_app(
+        project: "VMflow.xcodeproj",
+        scheme: "VMflow",
+        export_method: "app-store",
+        xcargs: auth[:auth_args]
+        # no export_xcargs — gym auto-injects the API key into the export step
+      )
+    ensure
+      delete_keychain(name: keychain[:name]) if keychain
+    end
     auth[:api_key]
   end
 

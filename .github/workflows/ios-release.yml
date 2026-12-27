@@ -26,14 +26,25 @@ on:
         required: false
         type: boolean
         default: true
+      runner:
+        description: "github = GitHub macOS runner; mac = Lucien's self-hosted Mac (label vmflow-mac, docs/ios/self-hosted-mac-runner.md)"
+        required: false
+        type: choice
+        options: [github, mac]
+        default: github
 
 permissions:
   contents: write # the release lane pushes the ios-v* tag it releases from
 
 jobs:
   fastlane:
-    runs-on: macos-15
+    # The Mac is opt-in per run. Reverting = dispatch with runner:github (the
+    # default) and stop/remove the runner; nothing else depends on it.
+    runs-on: ${{ inputs.runner == 'mac' && fromJSON('["self-hosted","macOS","vmflow-mac"]') || 'macos-15' }}
     timeout-minutes: 60
+    env:
+      # Read by the Fastfile: temporary, non-default keychain instead of setup_ci.
+      VMFLOW_SELF_HOSTED: ${{ inputs.runner == 'mac' && '1' || '' }}
     defaults:
       run:
         working-directory: ios
@@ -47,17 +58,54 @@ jobs:
           fetch-depth: 0
 
       - uses: ruby/setup-ruby@v1
+        # Its prebuilt Rubies only install under /Users/runner (GitHub images).
+        if: inputs.runner != 'mac'
         with:
           ruby-version: "3.3"
           bundler-cache: true
           working-directory: ios
+
+      - name: Ruby from the Mac (Homebrew, 3.3+), gems in the workspace
+        if: inputs.runner == 'mac'
+        run: |
+          # fastlane's Dir.mktmpdir (App Store Connect key) lands here, wiped at the end.
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          for d in /opt/homebrew/opt/ruby/bin /usr/local/opt/ruby/bin; do
+            if [ -x "$d/ruby" ]; then echo "$d" >> "$GITHUB_PATH"; export PATH="$d:$PATH"; break; fi
+          done
+          ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3") ? 0 : 1)' \
+            || { echo "::error::Ruby 3.3+ needed on the Mac (brew install ruby), found $(ruby -v)"; exit 1; }
+          bundle config set --local path vendor/bundle
+          bundle install
 
       - name: Select Xcode 26
         # Apple requires the iOS 26 SDK (Xcode 26+) for every App Store upload;
         # a 18.x-SDK build is rejected at validation ("must be built with the
         # iOS 26 SDK or later"). Pick the highest Xcode 26.x present rather than
         # a fixed patch, so an image update can't silently break this.
+        env:
+          RUNNER_KIND: ${{ inputs.runner }}
         run: |
+          if [ "$RUNNER_KIND" = "mac" ]; then
+            # No sudo on the Mac and no change to its global xcode-select:
+            # DEVELOPER_DIR applies to this job only.
+            # Apple wants the iOS 26 SDK *or later*, so any Xcode >= 26 will do;
+            # take the newest one installed.
+            XCODE=""; BEST=0
+            for app in /Applications/Xcode*.app; do
+              v=$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)
+              major=${v%%.*}
+              case "$major" in ''|*[!0-9]*) continue;; esac
+              if [ "$major" -ge 26 ] && [ "$major" -ge "$BEST" ]; then XCODE="$app"; BEST=$major; fi
+            done
+            if [ -z "$XCODE" ]; then
+              echo "::error::No Xcode 26 or later in /Applications on the Mac"; ls -d /Applications/Xcode*.app; exit 1
+            fi
+            echo "Using $XCODE for this job"
+            echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+            DEVELOPER_DIR="$XCODE/Contents/Developer" xcodebuild -version
+            exit 0
+          fi
           XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           if [ -z "$XCODE" ]; then
             echo "::error::No Xcode 26 found on this runner"; ls -d /Applications/Xcode_*.app; exit 1
@@ -177,6 +225,12 @@ jobs:
               echo "::warning::Could not push the release-notes commit to ${GITHUB_REF_NAME} — commit fastlane/metadata by hand so the metadata lane stays in sync"
             fi
           fi
+
+      - name: Clean up on the Mac
+        # The App Store Connect key and match's temp files live in RUNNER_TEMP;
+        # the runner only empties it at the start of the next job.
+        if: always() && inputs.runner == 'mac'
+        run: rm -rf "${RUNNER_TEMP:?}"/* || true
 
       - name: Upload logs on failure
         if: failure()
