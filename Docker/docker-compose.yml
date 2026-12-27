@@ -516,6 +516,12 @@ services:
       APNS_PRIVATE_KEY: ${APNS_PRIVATE_KEY:-}
       APNS_TOPIC: ${APNS_TOPIC:-}
       APNS_PRODUCTION: ${APNS_PRODUCTION:-false}
+      # VMflow Push Relay: app pushes without own Apple/Firebase keys
+      # (docs/push-relay.md, set up by push-relay.sh).
+      PUSH_RELAY_URL: ${PUSH_RELAY_URL:-https://push-vmflow.kerl-handel.de}
+      PUSH_RELAY_SERVER_ID: ${PUSH_RELAY_SERVER_ID:-}
+      PUSH_RELAY_PRIVATE_KEY: ${PUSH_RELAY_PRIVATE_KEY:-}
+      PUSH_RELAY_DISABLED: ${PUSH_RELAY_DISABLED:-false}
       # Email notifications go out over the same SMTP server GoTrue uses for
       # the auth mails (SMTP_HOST=supabase-mail = not configured → no email
       # channel). SITE_URL builds the "open in VMflow" links in those mails.

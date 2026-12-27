@@ -1192,6 +1192,8 @@
     <string name="notif_error_load">Die Einstellungen konnten nicht geladen werden.</string>
     <string name="notif_error_save">Die Änderung konnte nicht gespeichert werden.</string>
     <string name="push_channel_messages">Kundennachrichten</string>
+    <string name="push_relay_fallback_title">Neue Mitteilung</string>
+    <string name="push_relay_fallback_body">Öffne VMflow, um sie zu sehen.</string>
     <string name="push_channel_sales">Verkäufe</string>
     <string name="push_channel_stock">Bestand</string>
     <string name="push_channel_machines">Automaten</string>

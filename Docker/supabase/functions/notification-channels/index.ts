@@ -3,13 +3,18 @@ import { normalizeLocale, t } from '../_shared/notification-i18n.ts'
 import { renderNotificationEmail } from '../_shared/notification-email.ts'
 import { emailConfigFromEnv } from '../_shared/notify.ts'
 import { smtpSend } from '../_shared/smtp.ts'
+import { relayConfigFromEnv, relayReady } from '../_shared/push-relay.ts'
 
 /**
  * notification-channels
  *
  * GET  → which notification channels this server can deliver, for the
  *        settings matrix in the apps:
- *        { channels: [{ key: 'push', available }, { key: 'email', available, address }] }
+ *        { channels: [{ key: 'push', available }, { key: 'email', available, address }],
+ *          native: { ios, android: 'direct' | 'relay' | 'none', relay: { url, server_id } | null } }
+ *        `native` tells the apps how to register for push: with their token
+ *        here (direct), at the VMflow Push Relay (relay, docs/push-relay.md)
+ *        or not at all.
  * POST { channel: 'email' } → sends a test email to the caller only.
  *
  * Auth: the caller's JWT.
@@ -44,14 +49,19 @@ Deno.serve(async (req) => {
 
     if (req.method === 'GET') {
       const env = (k: string) => !!Deno.env.get(k)
+      const apns = env('APNS_KEY_ID') && env('APNS_TEAM_ID') && env('APNS_PRIVATE_KEY') && env('APNS_TOPIC')
+      const fcm = env('FCM_SERVICE_ACCOUNT_JSON')
+      const relayCfg = relayConfigFromEnv()
+      const relay = relayReady(relayCfg) ? { url: relayCfg!.url, server_id: relayCfg!.serverId } : null
+      const mode = (own: boolean) => own ? 'direct' : relay ? 'relay' : 'none'
       const push = (env('VAPID_PUBLIC_KEY') && env('VAPID_PRIVATE_KEY') && env('VAPID_SUBJECT')) ||
-        (env('APNS_KEY_ID') && env('APNS_TEAM_ID') && env('APNS_PRIVATE_KEY') && env('APNS_TOPIC')) ||
-        env('FCM_SERVICE_ACCOUNT_JSON')
+        apns || fcm || !!relay
       return json({
         channels: [
           { key: 'push', available: !!push },
           { key: 'email', available: !!email && !!address, configured: !!email, address },
         ],
+        native: { ios: mode(!!apns), android: mode(!!fcm), relay },
       })
     }
 

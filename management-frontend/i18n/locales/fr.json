@@ -1818,7 +1818,24 @@
         "credentials_required": "Le jeton d’accès et la clé secrète sont requis.",
         "not_available": "WhatsApp est désactivé sur ce serveur."
       }
-    }
+    },
+    "pushRelayTitle": "Push pour les applications",
+    "pushRelayDescription": "Comment ce serveur envoie des notifications aux applications VMflow pour iPhone et Android.",
+    "pushRelayOwnKeys": "Clés Apple/Firebase propres",
+    "pushRelayOwnKeysHint": "Ce serveur envoie lui-même les push des applications.",
+    "pushRelayActive": "Via le VMflow Push Relay",
+    "pushRelayActiveHint": "Les push sont chiffrés sur ce serveur. Le relais voit seulement quel appareil et quand.",
+    "pushRelayPending": "Inscription au relais pas encore confirmée",
+    "pushRelayBlocked": "Bloqué par le relais",
+    "pushRelayUnregistered": "Clé présente, mais pas encore inscrite au relais",
+    "pushRelayNone": "Pas de push pour les applications",
+    "pushRelayNoneHint": "Les applications ne reçoivent pas de notifications. À exécuter une fois sur le serveur :",
+    "pushRelayError": "Relais injoignable",
+    "pushRelayUsage": "Aujourd'hui {used} sur {limit} push · {devices} appareils",
+    "pushRelayRetry": "Vérifier à nouveau",
+    "pushRelayReason": "Raison : {reason}",
+    "pushRelayLoadError": "Impossible de charger le statut",
+    "pushRelayDocs": "Guide : docs/push-relay.md"
   },
   "softap": {
     "title": "Accès WiFi (SoftAP)",

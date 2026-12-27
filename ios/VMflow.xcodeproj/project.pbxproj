@@ -150,6 +150,12 @@
 		FE01AA02BB03CC04DD05EE06 /* SuppressedSale.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE11AA12BB13CC14DD15EE16 /* SuppressedSale.swift */; };
 		FE02AA03BB04CC05DD06EE07 /* ActivityFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE12AA13BB14CC15DD16EE17 /* ActivityFeed.swift */; };
 		FE4C794519B8D88EA6886C0A /* StockBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 204427FECDDE3A1BB3CB316C /* StockBar.swift */; };
+		63596367979CFA4345D31A3E /* RelayCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB728246F0F004D5CC6CD468 /* RelayCrypto.swift */; };
+		621DE0F983ADCEAE24F6EA00 /* RelayCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB728246F0F004D5CC6CD468 /* RelayCrypto.swift */; };
+		47714C2B5DD1C05B4D24D2EF /* RelayCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB728246F0F004D5CC6CD468 /* RelayCrypto.swift */; };
+		64E7092B3C5ECD42AC71B71A /* RelayBindingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B759E5EBF2EDCDA9EF1EBC0 /* RelayBindingStore.swift */; };
+		0D16C037DB7B8DB80057E109 /* RelayBindingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B759E5EBF2EDCDA9EF1EBC0 /* RelayBindingStore.swift */; };
+		19BAD6DF6C431CBA78319D4C /* RelayBindingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B759E5EBF2EDCDA9EF1EBC0 /* RelayBindingStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -334,6 +340,9 @@
 		BEF3480174EFBCFA18CDA1CF /* WarehouseHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WarehouseHistoryView.swift; sourceTree = "<group>"; };
 		97D79EEDBC59265FC2B3EA55 /* DeliveryReceiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliveryReceiveView.swift; sourceTree = "<group>"; };
 		B254B49EE9306031476605C4 /* WarehouseOrderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WarehouseOrderView.swift; sourceTree = "<group>"; };
+		DB728246F0F004D5CC6CD468 /* RelayCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayCrypto.swift; sourceTree = "<group>"; };
+		1B759E5EBF2EDCDA9EF1EBC0 /* RelayBindingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RelayBindingStore.swift; sourceTree = "<group>"; };
+		1EF2159584891E74809BD66C /* NotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotificationService.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -612,6 +621,7 @@
 		BE14217CB6C99484F615C697 /* NotificationService */ = {
 			isa = PBXGroup;
 			children = (
+				1EF2159584891E74809BD66C /* NotificationService.entitlements */,
 				1487CE4298A40E1151C3AB21 /* Info.plist */,
 				79D0846AC36BBA1BBDC87E68 /* NotificationService.swift */,
 			);
@@ -716,6 +726,7 @@
 			children = (
 				1633A09D8C71104301B729CB /* Configurations */,
 				BE14217CB6C99484F615C697 /* NotificationService */,
+				BACF5ADBE8EC40351D486F17 /* Shared */,
 				E910D6221FB91EB26FA5969A /* VMflow */,
 				7A6705F8C8A1E13AC410D72D /* Products */,
 				8223DAF412FAB513F0ABA38C /* VMflowScreenshots */,
@@ -735,6 +746,15 @@
 				B2C3D4E5F60718293A4B5C6D /* PrivacyInfo.xcprivacy */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		BACF5ADBE8EC40351D486F17 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				DB728246F0F004D5CC6CD468 /* RelayCrypto.swift */,
+				1B759E5EBF2EDCDA9EF1EBC0 /* RelayBindingStore.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -914,6 +934,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				63596367979CFA4345D31A3E /* RelayCrypto.swift in Sources */,
+				64E7092B3C5ECD42AC71B71A /* RelayBindingStore.swift in Sources */,
 				CF28029DE37E256E1554DA8D /* NotificationService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -922,6 +944,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				621DE0F983ADCEAE24F6EA00 /* RelayCrypto.swift in Sources */,
+				0D16C037DB7B8DB80057E109 /* RelayBindingStore.swift in Sources */,
 				38BED421345F292AC65AB81C /* SnapshotHelper.swift in Sources */,
 				279030E66A81F170C0CAE6DD /* VMflowScreenshotsTests.swift in Sources */,
 			);
@@ -931,6 +955,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				47714C2B5DD1C05B4D24D2EF /* RelayCrypto.swift in Sources */,
+				19BAD6DF6C431CBA78319D4C /* RelayBindingStore.swift in Sources */,
 				3D346C2D0E4B5B071E1AEA64 /* MachineSettingsSheet.swift in Sources */,
 				7603082FDCB0EBC1482CD1F4 /* MachineAnalysisView.swift in Sources */,
 				884C52440308E59ED3C36F67 /* DeviceHealthSheet.swift in Sources */,
@@ -1086,7 +1112,7 @@
 		2406383C34D5A7953A6ECC74 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Distribution";
 				CODE_SIGN_STYLE = Manual;
 				DEVELOPMENT_TEAM = 4JT3V7XVXM;
@@ -1304,7 +1330,7 @@
 		E504907F6D92E125BC830BF0 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = "";
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 4JT3V7XVXM;
 				INFOPLIST_FILE = NotificationService/Info.plist;

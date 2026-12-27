@@ -1196,6 +1196,8 @@
     <string name="notif_error_load">Could not load the settings.</string>
     <string name="notif_error_save">Could not save the change.</string>
     <string name="push_channel_messages">Customer messages</string>
+    <string name="push_relay_fallback_title">New notification</string>
+    <string name="push_relay_fallback_body">Open VMflow to see it.</string>
     <string name="push_channel_sales">Sales</string>
     <string name="push_channel_stock">Stock</string>
     <string name="push_channel_machines">Machines</string>

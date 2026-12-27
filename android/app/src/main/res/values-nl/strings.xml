@@ -1192,6 +1192,8 @@
     <string name="notif_error_load">De instellingen konden niet worden geladen.</string>
     <string name="notif_error_save">De wijziging kon niet worden opgeslagen.</string>
     <string name="push_channel_messages">Klantberichten</string>
+    <string name="push_relay_fallback_title">Nieuwe melding</string>
+    <string name="push_relay_fallback_body">Open VMflow om haar te zien.</string>
     <string name="push_channel_sales">Verkopen</string>
     <string name="push_channel_stock">Voorraad</string>
     <string name="push_channel_machines">Automaten</string>

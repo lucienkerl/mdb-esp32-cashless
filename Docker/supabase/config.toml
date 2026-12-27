@@ -392,6 +392,10 @@ APNS_TEAM_ID = "env(APNS_TEAM_ID)"
 APNS_PRIVATE_KEY = "env(APNS_PRIVATE_KEY)"
 APNS_TOPIC = "env(APNS_TOPIC)"
 APNS_PRODUCTION = "env(APNS_PRODUCTION)"
+PUSH_RELAY_URL = "env(PUSH_RELAY_URL)"
+PUSH_RELAY_SERVER_ID = "env(PUSH_RELAY_SERVER_ID)"
+PUSH_RELAY_PRIVATE_KEY = "env(PUSH_RELAY_PRIVATE_KEY)"
+PUSH_RELAY_DISABLED = "env(PUSH_RELAY_DISABLED)"
 SITE_URL = "env(SITE_URL)"
 SMTP_HOST = "env(SMTP_HOST)"
 SMTP_PORT = "env(SMTP_PORT)"
@@ -543,6 +547,18 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/notification-channels/deno.json"
 entrypoint = "./functions/notification-channels/index.ts"
+
+[functions.push-relay-challenge]
+enabled = true
+verify_jwt = false
+import_map = "./functions/push-relay-challenge/deno.json"
+entrypoint = "./functions/push-relay-challenge/index.ts"
+
+[functions.push-relay-status]
+enabled = true
+verify_jwt = false
+import_map = "./functions/push-relay-status/deno.json"
+entrypoint = "./functions/push-relay-status/index.ts"
 
 [functions.check-low-stock]
 enabled = true

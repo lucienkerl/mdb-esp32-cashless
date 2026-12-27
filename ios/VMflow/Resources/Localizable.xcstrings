@@ -30026,6 +30026,66 @@
           }
         }
       }
+    },
+    "VMF_PUSH_TITLE": {
+      "comment": "Placeholder of a push through the VMflow Push Relay; replaced by the decrypted text, shown only when this phone cannot read it",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Mitteilung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New notification"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nouvelle notification"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieuwe melding"
+          }
+        }
+      }
+    },
+    "VMF_PUSH_BODY": {
+      "comment": "Placeholder of a push through the VMflow Push Relay; replaced by the decrypted text, shown only when this phone cannot read it",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne VMflow, um sie zu sehen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open VMflow to see it."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez VMflow pour la voir."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open VMflow om haar te zien."
+          }
+        }
+      }
     }
   },
   "version": "1.1"
