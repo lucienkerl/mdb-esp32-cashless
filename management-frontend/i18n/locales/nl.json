@@ -3226,9 +3226,12 @@
     "markup": {
       "title": "Op foto tekenen",
       "undo": "Ongedaan maken",
+      "redo": "Opnieuw",
+      "delete": "Verwijderen",
       "canvas": "Foto om op te tekenen",
       "discard": "Tekening weggooien?",
       "tools": {
+        "select": "Selecteren",
         "pen": "Pen",
         "arrow": "Pijl",
         "circle": "Cirkel"

@@ -3226,9 +3226,12 @@
     "markup": {
       "title": "Dessiner sur l’image",
       "undo": "Annuler",
+      "redo": "Rétablir",
+      "delete": "Supprimer",
       "canvas": "Image à annoter",
       "discard": "Abandonner le dessin ?",
       "tools": {
+        "select": "Sélectionner",
         "pen": "Stylo",
         "arrow": "Flèche",
         "circle": "Cercle"

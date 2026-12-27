@@ -1279,4 +1279,7 @@
     <string name="chat_draw_blue">Blue</string>
     <string name="chat_draw_white">White</string>
     <string name="chat_draw_black">Black</string>
+    <string name="chat_draw_redo">Redo</string>
+    <string name="chat_draw_select">Select</string>
+    <string name="chat_draw_delete">Delete</string>
 </resources>

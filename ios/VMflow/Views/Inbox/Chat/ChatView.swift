@@ -239,6 +239,10 @@ struct ChatView: View {
             }
             .defaultScrollAnchor(.bottom)
             .scrollDismissesKeyboard(.interactively)
+            // A tap into the history puts the keyboard away, as in WhatsApp.
+            .simultaneousGesture(TapGesture().onEnded {
+                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            })
             .overlay { placeholder }
             .overlay(alignment: .bottomTrailing) {
                 if !isAtBottom, !viewModel.messages.isEmpty { toBottomButton(proxy) }

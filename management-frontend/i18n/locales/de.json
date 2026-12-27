@@ -3226,9 +3226,12 @@
     "markup": {
       "title": "Auf Bild zeichnen",
       "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "delete": "Löschen",
       "canvas": "Bild zum Zeichnen",
       "discard": "Zeichnung verwerfen?",
       "tools": {
+        "select": "Auswählen",
         "pen": "Stift",
         "arrow": "Pfeil",
         "circle": "Kreis"

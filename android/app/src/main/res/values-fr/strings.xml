@@ -1330,4 +1330,7 @@
     <string name="chat_draw_blue">Bleu</string>
     <string name="chat_draw_white">Blanc</string>
     <string name="chat_draw_black">Noir</string>
+    <string name="chat_draw_redo">Rétablir</string>
+    <string name="chat_draw_select">Sélectionner</string>
+    <string name="chat_draw_delete">Supprimer</string>
 </resources>

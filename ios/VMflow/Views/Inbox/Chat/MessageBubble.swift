@@ -496,6 +496,8 @@ struct MessageBubble: View {
                 }
             }
             .controlGroupStyle(.palette)
+            // A palette keeps the menu open by default; a reaction is done with one tap.
+            .menuActionDismissBehavior(.enabled)
             // A palette holds six; the rest are one line below.
             Button { showMoreReactions = true } label: { Label("More emojis", systemImage: "face.smiling") }
             Button(action: onReply) { Label("Reply", systemImage: "arrowshape.turn.up.left") }

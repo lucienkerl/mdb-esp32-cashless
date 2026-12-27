@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitSize, isMark, markupLineWidth, markupShape } from '../markup'
+import { commitStrokes, emptyHistory, fitSize, hitStroke, isMark, markupLineWidth, markupShape, moveStroke, redoStrokes, undoStrokes } from '../markup'
 
 describe('drawing on a picture', () => {
   it('draws as thick as a share of the shorter side, never thinner than 2 px', () => {
@@ -37,5 +37,38 @@ describe('drawing on a picture', () => {
   it('sends at most 2560 px on the longest side, never larger than the picture', () => {
     expect(fitSize(5120, 2560)).toEqual({ width: 2560, height: 1280 })
     expect(fitSize(800, 600)).toEqual({ width: 800, height: 600 })
+  })
+})
+
+describe('changing a drawing', () => {
+  const arrow = { tool: 'arrow' as const, color: 0, points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }] }
+  const circle = { tool: 'circle' as const, color: 1, points: [{ x: 0.4, y: 0.4 }, { x: 0.6, y: 0.6 }] }
+
+  it('picks the topmost stroke near the finger, on its line and not inside a circle', () => {
+    expect(hitStroke([arrow, circle], { x: 500, y: 505 }, 1000, 1000, 16)).toBe(0)
+    expect(hitStroke([arrow, circle], { x: 600, y: 500 }, 1000, 1000, 16)).toBe(1)
+    expect(hitStroke([arrow, circle], { x: 500, y: 450 }, 1000, 1000, 16)).toBe(-1)
+    expect(hitStroke([circle, { ...circle, color: 2 }], { x: 400, y: 500 }, 1000, 1000, 16)).toBe(1)
+  })
+
+  it('moves a stroke as a whole', () => {
+    const [a, b] = moveStroke(arrow, 0.05, -0.1).points
+    expect([a!.x, a!.y, b!.x, b!.y].map(v => Math.round(v * 100) / 100)).toEqual([0.15, 0.4, 0.95, 0.4])
+  })
+
+  it('takes changes back and does them again, and a new change forgets what was taken back', () => {
+    let h = emptyHistory()
+    h = commitStrokes(h, [arrow])
+    h = commitStrokes(h, [arrow, circle])
+    h = undoStrokes(h)
+    expect(h.strokes).toEqual([arrow])
+    h = undoStrokes(h)
+    expect(h.strokes).toEqual([])
+    expect(undoStrokes(h)).toBe(h)
+    h = redoStrokes(h)
+    expect(h.strokes).toEqual([arrow])
+    h = commitStrokes(h, [])
+    expect(h.redo).toEqual([])
+    expect(redoStrokes(h)).toBe(h)
   })
 })

@@ -28,9 +28,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Gesture
+import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
@@ -66,6 +69,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -93,10 +98,21 @@ import kotlin.math.sin
 // Drawing on a picture to answer with it, as in WhatsApp and Telegram: "press here".
 // The same tools, colours and sizes as on the web and iOS.
 
-enum class MarkupTool { PEN, ARROW, CIRCLE }
+enum class MarkupTool { SELECT, PEN, ARROW, CIRCLE }
 
-/** [points] are 0..1 of the picture, so the drawing fits the picture at any size. */
+/** [points] are 0..1 of the picture, so the drawing fits the picture at any size. [tool] is never SELECT. */
 data class MarkupStroke(val tool: MarkupTool, val color: Int, val points: List<Offset>)
+
+/** Every change keeps the drawing before it, so it can be taken back and done again. */
+data class MarkupHistory(
+    val strokes: List<MarkupStroke> = emptyList(),
+    val undo: List<List<MarkupStroke>> = emptyList(),
+    val redo: List<List<MarkupStroke>> = emptyList(),
+) {
+    fun commit(next: List<MarkupStroke>) = MarkupHistory(next, undo + listOf(strokes), emptyList())
+    fun undone() = if (undo.isEmpty()) this else MarkupHistory(undo.last(), undo.dropLast(1), redo + listOf(strokes))
+    fun redone() = if (redo.isEmpty()) this else MarkupHistory(redo.last(), undo + listOf(strokes), redo.dropLast(1))
+}
 
 object Markup {
     /** Red, yellow, green, blue, white, black. */
@@ -120,7 +136,7 @@ object Markup {
         val a = points.firstOrNull() ?: return path
         val b = points.last()
         when (stroke.tool) {
-            MarkupTool.PEN -> {
+            MarkupTool.SELECT, MarkupTool.PEN -> {
                 path.moveTo(a.x, a.y)
                 if (points.size == 1) path.lineTo(a.x + 0.1f, a.y)
                 points.drop(1).forEach { path.lineTo(it.x, it.y) }
@@ -142,6 +158,64 @@ object Markup {
             )
         }
         return path
+    }
+
+    /** The lines a stroke is made of, in pixels of [size]; a circle as 64 points round. */
+    fun lines(stroke: MarkupStroke, size: Size): List<List<Offset>> {
+        val points = stroke.points.map { Offset(it.x * size.width, it.y * size.height) }
+        val a = points.firstOrNull() ?: return emptyList()
+        val b = points.last()
+        return when (stroke.tool) {
+            MarkupTool.SELECT, MarkupTool.PEN -> listOf(points)
+            MarkupTool.ARROW -> {
+                val width = lineWidth(size)
+                val length = hypot(b.x - a.x, b.y - a.y)
+                val head = max(width * 3.5f, min(length * 0.3f, width * 7f))
+                val angle = atan2(b.y - a.y, b.x - a.x)
+                listOf(listOf(a, b)) + listOf(-0.5f, 0.5f).map { side ->
+                    listOf(b, Offset(b.x - head * cos(angle + side), b.y - head * sin(angle + side)))
+                }
+            }
+            MarkupTool.CIRCLE -> {
+                val cx = (a.x + b.x) / 2; val cy = (a.y + b.y) / 2
+                val rx = kotlin.math.abs(b.x - a.x) / 2; val ry = kotlin.math.abs(b.y - a.y) / 2
+                listOf((0..64).map { i ->
+                    val t = i / 64f * 2 * Math.PI.toFloat()
+                    Offset(cx + rx * cos(t), cy + ry * sin(t))
+                })
+            }
+        }
+    }
+
+    /** Index of the topmost stroke within [tolerance] pixels of [point], or -1. */
+    fun hit(strokes: List<MarkupStroke>, point: Offset, size: Size, tolerance: Float): Int {
+        for (index in strokes.indices.reversed()) {
+            val near = lines(strokes[index], size).any { line ->
+                if (line.size == 1) (point - line[0]).getDistance() <= tolerance
+                else line.zipWithNext().any { (a, b) -> distance(point, a, b) <= tolerance }
+            }
+            if (near) return index
+        }
+        return -1
+    }
+
+    private fun distance(p: Offset, a: Offset, b: Offset): Float {
+        val d = b - a
+        val length = d.x * d.x + d.y * d.y
+        val t = if (length == 0f) 0f else (((p.x - a.x) * d.x + (p.y - a.y) * d.y) / length).coerceIn(0f, 1f)
+        return (p - (a + d * t)).getDistance()
+    }
+
+    /** [offset] in shares of the picture, like the points. */
+    fun moved(stroke: MarkupStroke, offset: Offset) = stroke.copy(points = stroke.points.map { it + offset })
+
+    /** Box round a stroke, with room for the line itself. */
+    fun bounds(stroke: MarkupStroke, size: Size): androidx.compose.ui.geometry.Rect {
+        val points = lines(stroke, size).flatten()
+        val pad = lineWidth(size) / 2 + 6f
+        return androidx.compose.ui.geometry.Rect(
+            points.minOf { it.x } - pad, points.minOf { it.y } - pad, points.maxOf { it.x } + pad, points.maxOf { it.y } + pad,
+        )
     }
 
     /** The picture with the drawing burnt in, as a JPEG ready to send. */
@@ -172,10 +246,21 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
     val scope = rememberCoroutineScope()
     var picture by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
-    val strokes = remember { mutableStateListOf<MarkupStroke>() }
-    var current by remember { mutableStateOf<MarkupStroke?>(null) }
     var tool by remember { mutableStateOf(MarkupTool.PEN) }
     var color by remember { mutableIntStateOf(0) }
+    var history by remember { mutableStateOf(MarkupHistory()) }
+    val strokes = history.strokes
+    var current by remember { mutableStateOf<MarkupStroke?>(null) }
+    // With "select": the stroke picked to move, recolour or delete, and where it is while dragged.
+    var pickedStroke by remember { mutableIntStateOf(-1) }
+    var dragged by remember { mutableStateOf<List<MarkupStroke>?>(null) }
+    val pickColor = { index: Int ->
+        color = index
+        val chosen = history.strokes.getOrNull(pickedStroke)
+        if (chosen != null && chosen.color != index) {
+            history = history.commit(history.strokes.mapIndexed { i, s -> if (i == pickedStroke) s.copy(color = index) else s })
+        }
+    }
     var caption by remember { mutableStateOf("") }
     var confirmDiscard by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -202,6 +287,9 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Column(Modifier.fillMaxSize().background(Color.Black)) {
+            // The dialog has its own window: read focus and keyboard from inside it.
+            val focus = LocalFocusManager.current
+            val keyboard = LocalSoftwareKeyboardController.current
             Row(
                 modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -214,8 +302,17 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
-                IconButton(onClick = { strokes.removeLastOrNull() }, enabled = strokes.isNotEmpty(), colors = iconColors) {
+                if (pickedStroke in strokes.indices) {
+                    IconButton(
+                        onClick = { history = history.commit(strokes.filterIndexed { i, _ -> i != pickedStroke }); pickedStroke = -1 },
+                        colors = IconButtonDefaults.iconButtonColors(contentColor = Color(0xFFFF453A)),
+                    ) { Icon(Icons.Default.Delete, stringResource(R.string.chat_draw_delete)) }
+                }
+                IconButton(onClick = { pickedStroke = -1; history = history.undone() }, enabled = history.undo.isNotEmpty(), colors = iconColors) {
                     Icon(Icons.AutoMirrored.Filled.Undo, stringResource(R.string.chat_draw_undo))
+                }
+                IconButton(onClick = { pickedStroke = -1; history = history.redone() }, enabled = history.redo.isNotEmpty(), colors = iconColors) {
+                    Icon(Icons.AutoMirrored.Filled.Redo, stringResource(R.string.chat_draw_redo))
                 }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
@@ -237,7 +334,32 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
                                 .pointerInput(tool, color) {
                                     awaitEachGesture {
                                         val down = awaitFirstDown()
+                                        focus.clearFocus()
+                                        keyboard?.hide()
                                         fun at(p: Offset) = Offset((p.x / size.width).coerceIn(0f, 1f), (p.y / size.height).coerceIn(0f, 1f))
+                                        if (tool == MarkupTool.SELECT) {
+                                            val area = Size(size.width.toFloat(), size.height.toFloat())
+                                            val base = history.strokes
+                                            val picked = Markup.hit(base, down.position, area, 22.dp.toPx())
+                                            pickedStroke = picked
+                                            down.consume()
+                                            var moved = false
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                if (!change.pressed) break
+                                                if (picked >= 0) {
+                                                    val d = change.position - down.position
+                                                    if (d != Offset.Zero) moved = true
+                                                    val offset = Offset(d.x / area.width, d.y / area.height)
+                                                    dragged = base.mapIndexed { i, s -> if (i == picked) Markup.moved(s, offset) else s }
+                                                }
+                                                change.consume()
+                                            }
+                                            dragged?.let { if (moved) history = history.commit(it) }
+                                            dragged = null
+                                            return@awaitEachGesture
+                                        }
                                         val start = at(down.position)
                                         current = MarkupStroke(tool, color, listOf(start))
                                         down.consume()
@@ -252,7 +374,7 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
                                             }
                                             change.consume()
                                         }
-                                        current?.let { if (Markup.isMark(it)) strokes.add(it) }
+                                        current?.let { if (Markup.isMark(it)) history = history.commit(history.strokes + it) }
                                         current = null
                                     }
                                 },
@@ -260,8 +382,16 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
                             Image(image, contentDescription = null, modifier = Modifier.fillMaxSize())
                             Canvas(Modifier.fillMaxSize()) {
                                 val style = Stroke(width = Markup.lineWidth(size), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                                (strokes + listOfNotNull(current)).forEach {
+                                val shown = dragged ?: strokes
+                                (shown + listOfNotNull(current)).forEach {
                                     drawPath(Markup.path(it, size), Markup.colors[it.color], style = style)
+                                }
+                                shown.getOrNull(pickedStroke)?.let {
+                                    val box = Markup.bounds(it, size)
+                                    drawRect(
+                                        Color.White, box.topLeft, box.size,
+                                        style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))),
+                                    )
                                 }
                             }
                         }
@@ -276,35 +406,37 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         MarkupTool.entries.forEach { item ->
                             val chosen = tool == item
                             val label = stringResource(
                                 when (item) {
+                                    MarkupTool.SELECT -> R.string.chat_draw_select
                                     MarkupTool.PEN -> R.string.chat_draw_pen
                                     MarkupTool.ARROW -> R.string.chat_draw_arrow
                                     MarkupTool.CIRCLE -> R.string.chat_draw_circle
                                 },
                             )
                             Box(
-                                Modifier.size(40.dp).background(if (chosen) Color.White else Color.White.copy(alpha = 0.12f), CircleShape)
-                                    .clickable { tool = item }
+                                Modifier.size(36.dp).background(if (chosen) Color.White else Color.White.copy(alpha = 0.12f), CircleShape)
+                                    .clickable { tool = item; if (item != MarkupTool.SELECT) pickedStroke = -1 }
                                     .semantics { contentDescription = label; selected = chosen },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     when (item) {
+                                        MarkupTool.SELECT -> Icons.Default.TouchApp
                                         MarkupTool.PEN -> Icons.Default.Gesture
                                         MarkupTool.ARROW -> Icons.AutoMirrored.Filled.ArrowForward
                                         MarkupTool.CIRCLE -> Icons.Outlined.Circle
                                     },
                                     contentDescription = null,
                                     tint = if (chosen) Color.Black else Color.White,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.weight(1f).size(4.dp))
                         val names = listOf(
                             R.string.chat_draw_red, R.string.chat_draw_yellow, R.string.chat_draw_green,
                             R.string.chat_draw_blue, R.string.chat_draw_white, R.string.chat_draw_black,
@@ -312,9 +444,9 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
                         Markup.colors.forEachIndexed { index, c ->
                             val chosen = color == index
                             Box(
-                                Modifier.size(30.dp).border(if (chosen) 2.dp else 0.dp, if (chosen) Color.White else Color.Transparent, CircleShape)
+                                Modifier.size(28.dp).border(if (chosen) 2.dp else 0.dp, if (chosen) Color.White else Color.Transparent, CircleShape)
                                     .padding(3.dp).background(c, CircleShape).border(1.dp, Color.White.copy(alpha = 0.6f), CircleShape)
-                                    .clickable { color = index }
+                                    .clickable { pickColor(index) }
                                     .semantics { contentDescription = names[index]; selected = chosen },
                             )
                         }
@@ -338,7 +470,7 @@ fun MarkupEditor(message: WhatsAppMessage, local: File?, onSend: (File, String) 
                                 val bitmap = picture ?: return@FilledIconButton
                                 sending = true
                                 scope.launch {
-                                    val file = withContext(Dispatchers.Default) { runCatching { Markup.render(bitmap, strokes.toList()) }.getOrNull() }
+                                    val file = withContext(Dispatchers.Default) { runCatching { Markup.render(bitmap, strokes) }.getOrNull() }
                                     sending = false
                                     if (file != null) onSend(file, caption.trim()) else failed = true
                                 }

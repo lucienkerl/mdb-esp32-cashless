@@ -3226,9 +3226,12 @@
     "markup": {
       "title": "Draw on picture",
       "undo": "Undo",
+      "redo": "Redo",
+      "delete": "Delete",
       "canvas": "Picture to draw on",
       "discard": "Discard the drawing?",
       "tools": {
+        "select": "Select",
         "pen": "Pen",
         "arrow": "Arrow",
         "circle": "Circle"
