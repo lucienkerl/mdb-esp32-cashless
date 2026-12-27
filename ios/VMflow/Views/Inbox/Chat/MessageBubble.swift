@@ -51,6 +51,8 @@ struct MessageBubble: View {
     let onReply: () -> Void
     let onReact: (String) -> Void
     let onOpen: () -> Void
+    /// Answer with a drawing on this picture; nil where that is not possible.
+    var onDraw: (() -> Void)?
     let onReloadMedia: () -> Void
     let onRetry: () -> Void
     let onDiscard: () -> Void
@@ -226,8 +228,10 @@ struct MessageBubble: View {
         }
     }
 
+    /// A tap opens it. Not a `Button`: a button takes the touch and opens the
+    /// picture when a swipe to reply ends on it.
     private var picture: some View {
-        Button(action: onOpen) {
+        Group {
             ChatImage(id: message.id, thumbPath: message.thumbPath, file: file)
                 .scaledToFill()
                 .frame(width: 240, height: 240)
@@ -254,8 +258,11 @@ struct MessageBubble: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .onTapGesture(perform: onOpen)
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text(message.type.label))
+        .accessibilityAction { onOpen() }
     }
 
     private var document: some View {
@@ -492,6 +499,9 @@ struct MessageBubble: View {
             // A palette holds six; the rest are one line below.
             Button { showMoreReactions = true } label: { Label("More emojis", systemImage: "face.smiling") }
             Button(action: onReply) { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+            if let onDraw, message.type == .image, hasFile {
+                Button(action: onDraw) { Label("Draw on picture", systemImage: "pencil.tip.crop.circle") }
+            }
         }
         if let body = message.body, !body.isEmpty {
             Button { UIPasteboard.general.string = body } label: { Label("Copy", systemImage: "doc.on.doc") }

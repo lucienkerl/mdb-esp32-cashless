@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   IconAlertCircle, IconArrowBackUp, IconCheck, IconChecks, IconClock, IconCopy, IconDownload, IconFile, IconHelpCircle, IconInfoCircle,
-  IconLoader2, IconMapPin, IconMoodSmile, IconPlayerPlayFilled, IconPlus, IconUser,
+  IconLoader2, IconMapPin, IconMoodSmile, IconPencil, IconPlayerPlayFilled, IconPlus, IconUser,
 } from '@tabler/icons-vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
@@ -20,7 +20,7 @@ const props = defineProps<{
   fileUrl: (path: string, downloadAs?: string) => Promise<string | null>
 }>()
 const emit = defineEmits<{
-  select: [], reply: [], react: [emoji: string], retry: [], discard: [], retryMedia: [], openImage: [url: string], jump: [], sized: [], info: []
+  select: [], reply: [], react: [emoji: string], retry: [], discard: [], retryMedia: [], openImage: [url: string], jump: [], sized: [], info: [], draw: []
 }>()
 const { t, te, locale } = useI18n()
 
@@ -129,6 +129,8 @@ watch(() => [m.value.thumb_path, m.value.media_path, m.value.local_url], async (
 }, { immediate: true })
 
 async function openImage() {
+  // The tap that ends a swipe over the picture opens nothing either.
+  if (swallowClick) { swallowClick = false; return }
   const url = m.value.local_url ?? (m.value.media_path ? await props.fileUrl(m.value.media_path) : null)
   if (url) emit('openImage', url)
 }
@@ -192,7 +194,7 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
       <template v-else-if="m.type === 'image' || m.type === 'sticker'">
         <button v-if="preview && !previewFailed" type="button" class="block" :aria-label="t('whatsapp.openImage')" @click.stop="openImage">
           <img
-            :src="preview" alt="" class="rounded-lg object-contain"
+            :src="preview" alt="" draggable="false" class="rounded-lg object-contain"
             :class="m.type === 'sticker' ? 'size-32' : 'max-h-80 min-h-24 max-w-full'"
             @load="emit('sized')" @error="previewFailed = true"
           >
@@ -350,6 +352,12 @@ const canCopy = computed(() => !!m.value.body && typeof navigator !== 'undefined
       <div class="mt-1 flex flex-wrap items-center gap-1 rounded-full border bg-popover px-2 py-1 shadow-md">
         <button v-if="canReact" type="button" class="flex h-9 items-center gap-1.5 rounded-full px-2.5 hover:bg-muted" @click="emit('reply')">
           <IconArrowBackUp class="size-5" /><span class="text-xs">{{ t('whatsapp.reply') }}</span>
+        </button>
+        <button
+          v-if="canReact && m.type === 'image' && hasFile" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted"
+          :aria-label="t('whatsapp.markup.title')" :title="t('whatsapp.markup.title')" data-testid="draw" @click="emit('draw'); emit('select')"
+        >
+          <IconPencil class="size-5" />
         </button>
         <button v-if="canCopy" type="button" class="flex size-9 items-center justify-center rounded-full hover:bg-muted" :aria-label="t('whatsapp.copy')" :title="t('whatsapp.copy')" @click="copy(); emit('select')">
           <IconCopy class="size-5" />

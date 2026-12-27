@@ -17,6 +17,8 @@ struct ChatView: View {
     @State private var unreadAtOpen: Int?
     @State private var confirmRetry: WAMessage?
     @State private var viewedMedia: WAMessage?
+    /// The picture someone draws on to answer with it.
+    @State private var drawnOn: WAMessage?
     @State private var machineSheet: MachineSheet?
     @State private var isRenaming = false
     @State private var newName = ""
@@ -76,7 +78,15 @@ struct ChatView: View {
             service.saveNow()
         }
         .onChange(of: scenePhase) { _, _ in updateVisible() }
-        .fullScreenCover(item: $viewedMedia) { MediaViewer(message: $0, file: viewModel.file) }
+        .fullScreenCover(item: $viewedMedia) { message in
+            MediaViewer(message: message, file: viewModel.file,
+                        onDraw: canDraw(on: message) ? { image, caption in answer(message, with: image, caption: caption) } : nil)
+        }
+        .fullScreenCover(item: $drawnOn) { message in
+            MarkupEditor(load: { try await viewModel.file(message) }) { image, caption in
+                answer(message, with: image, caption: caption)
+            }
+        }
         .sheet(item: $machineSheet) { sheet in
             switch sheet {
             case .assign:
@@ -357,6 +367,25 @@ struct ChatView: View {
         return service.names[by] ?? (by == service.userId ? String(localized: "You") : nil)
     }
 
+    private func canDraw(on message: WAMessage) -> Bool {
+        message.type == .image && message.wamid != nil
+            && WhatsApp.windowLeft(conversation?.lastInboundAt) > 0
+            && conversation.map(service.isChannelEnabled) ?? false
+    }
+
+    /// The drawing goes out as a photo that quotes the picture it was drawn on.
+    private func answer(_ message: WAMessage, with image: UIImage, caption: String) {
+        Task {
+            do {
+                let item = try await WhatsAppAttachments.prepare(image)
+                viewModel.replyTo = message
+                viewModel.send([item], caption: caption, seenId: viewModel.seenId)
+            } catch {
+                viewModel.error = (error as? AttachmentError ?? .unreadable).errorDescription
+            }
+        }
+    }
+
     private func bubble(_ row: Row, _ proxy: ScrollViewProxy) -> some View {
         let message = row.message
         let windowOpen = WhatsApp.windowLeft(conversation?.lastInboundAt) > 0
@@ -375,6 +404,7 @@ struct ChatView: View {
             onReply: { viewModel.replyTo = message },
             onReact: { viewModel.react(message, $0) },
             onOpen: { viewedMedia = message },
+            onDraw: windowOpen && message.wamid != nil ? { drawnOn = message } : nil,
             onReloadMedia: { viewModel.reloadMedia(message) },
             onRetry: { if message.status == .unknown || viewModel.colleagueReplied(after: message) { confirmRetry = message } else { viewModel.retry(message) } },
             onDiscard: { if let clientId = message.clientId { service.discard(clientId) } },

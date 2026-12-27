@@ -3206,6 +3206,25 @@
     "reactionTeam": "Jullie (team)",
     "tapToRemove": "Tik om te verwijderen",
     "moreReactions": "Meer emoji’s",
+    "markup": {
+      "title": "Op foto tekenen",
+      "undo": "Ongedaan maken",
+      "canvas": "Foto om op te tekenen",
+      "discard": "Tekening weggooien?",
+      "tools": {
+        "pen": "Pen",
+        "arrow": "Pijl",
+        "circle": "Cirkel"
+      },
+      "colors": {
+        "red": "Rood",
+        "yellow": "Geel",
+        "green": "Groen",
+        "blue": "Blauw",
+        "white": "Wit",
+        "black": "Zwart"
+      }
+    },
     "newMessagesCount": "{n} nieuw bericht | {n} nieuwe berichten",
     "newMessages": "Nieuwe berichten",
     "windowClosed": "Het laatste bericht van de klant is ouder dan 24 uur. Vrije tekst kan weer zodra de klant antwoordt. Opnieuw contact opnemen kan alleen met een door Meta goedgekeurd sjabloon en kost geld.",

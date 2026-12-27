@@ -8,6 +8,7 @@ import type { ChatMessage } from '~/composables/useWhatsAppChat'
 import { WhatsAppError } from '~/composables/useWhatsAppInbox'
 import MessageBubble from './MessageBubble.vue'
 import MessageComposer from './MessageComposer.vue'
+import MarkupEditor from './MarkupEditor.vue'
 import MessageInfoDialog from './MessageInfoDialog.vue'
 import TemplateDialog from './TemplateDialog.vue'
 
@@ -191,6 +192,11 @@ const composer = ref<InstanceType<typeof MessageComposer> | null>(null)
 const replyTo = ref<ChatMessage | null>(null)
 const selected = ref<string | null>(null)
 const image = ref<string | null>(null)
+/** Whose picture is open, so one can draw on it to answer. */
+const imageOf = ref<ChatMessage | null>(null)
+/** Drawing on a picture to answer with it; the picture's address once loaded. */
+const drawing = ref<{ m: ChatMessage, url: string } | null>(null)
+const canDraw = (m: ChatMessage | null) => !!m && m.type === 'image' && !!m.wamid && !m.local && notice.value !== 'closed' && props.channelEnabled
 const infoFor = ref<string | null>(null)
 // Writing after the 24 h window: only an approved template, charged by Meta.
 const templateOpen = ref(false)
@@ -233,6 +239,19 @@ function retry(m: ChatMessage) {
       if (confirm(t('whatsapp.confirmResendReplied', { name, text: describe(reply) }))) await chat.retry(m, reply.id)
     }
   })
+}
+async function draw(m: ChatMessage) {
+  const url = m.local_url ?? (m.media_path ? await chat.fileUrl(m.media_path) : null)
+  if (url) drawing.value = { m, url }
+}
+/** The drawing goes out as a photo that quotes the picture it was drawn on. */
+function sendDrawing(file: File, caption: string) {
+  const m = drawing.value?.m
+  if (!m) return
+  chat.sendFile(file, caption, m, newestId.value)
+  drawing.value = null
+  replyTo.value = null
+  nextTick(toBottom)
 }
 function reply(m: ChatMessage) {
   replyTo.value = m
@@ -342,7 +361,7 @@ function drop(e: DragEvent) {
           :window-open="notice !== 'closed' && channelEnabled" :selected="selected === r.key" :file-url="chat.fileUrl"
           @select="selected = selected === r.key ? null : r.key"
           @reply="reply(r.m)" @react="react(r.m, $event)" @retry="retry(r.m)" @discard="chat.discard(r.m)"
-          @retry-media="attempt(() => chat.retryMedia(r.m))" @open-image="image = $event" @jump="jump(r.quotedKey)" @info="infoFor = r.m.id"
+          @retry-media="attempt(() => chat.retryMedia(r.m))" @open-image="image = $event; imageOf = r.m" @draw="draw(r.m)" @jump="jump(r.quotedKey)" @info="infoFor = r.m.id"
           @sized="atBottom && toBottom()"
         />
       </template>
@@ -407,12 +426,20 @@ function drop(e: DragEvent) {
       {{ t('whatsapp.dropHere') }}
     </div>
 
+    <MarkupEditor v-if="drawing" :url="drawing.url" @close="drawing = null" @send="sendDrawing" />
     <MessageInfoDialog :message-id="infoFor" :load="chat.messageInfo" :me="me ?? null" @close="infoFor = null" />
     <TemplateDialog :open="templateOpen" :customer-name="customerName" :load="chat.templates" :send="sendTemplate" @close="templateOpen = false" />
 
     <Teleport to="body">
       <div v-if="image" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-2" role="dialog" aria-modal="true" @click="image = null" @keydown.esc="image = null">
         <img :src="image" alt="" class="max-h-full max-w-full object-contain">
+        <button
+          v-if="canDraw(imageOf)" type="button"
+          class="absolute right-16 top-[max(0.75rem,env(safe-area-inset-top))] flex h-11 items-center gap-2 rounded-full bg-white/20 px-4 text-sm font-medium text-white"
+          data-testid="viewer-draw" @click.stop="draw(imageOf!); image = null"
+        >
+          <IconPencil class="size-5" /> {{ t('whatsapp.markup.title') }}
+        </button>
         <button type="button" autofocus class="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] flex size-11 items-center justify-center rounded-full bg-white/20 text-white" :aria-label="t('common.close')">
           <IconX class="size-6" />
         </button>

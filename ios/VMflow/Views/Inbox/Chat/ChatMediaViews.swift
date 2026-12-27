@@ -43,9 +43,12 @@ struct ChatImage: View {
 struct MediaViewer: View {
     let message: WAMessage
     let file: (WAMessage) async throws -> URL
+    /// Answer with a drawing on the picture; nil where that is not possible.
+    var onDraw: ((UIImage, String) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
+    @State private var drawing = false
     @State private var player: AVPlayer?
     @State private var shareFile: URL?
     @State private var error: String?
@@ -80,8 +83,19 @@ struct MediaViewer: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) { if let shareFile { ShareLink(item: shareFile) } }
+                if onDraw != nil, image != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { drawing = true } label: { Label("Draw on picture", systemImage: "pencil.tip.crop.circle") }
+                    }
+                }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
+        }
+        .fullScreenCover(isPresented: $drawing) {
+            MarkupEditor(load: { try await file(message) }) { image, caption in
+                onDraw?(image, caption)
+                dismiss()
+            }
         }
         .environment(\.colorScheme, .dark)
         .task { await load() }
@@ -148,6 +162,258 @@ private struct ZoomableImage: UIViewRepresentable {
             let point = tap.location(in: view)
             scroll.zoom(to: CGRect(x: point.x - 60, y: point.y - 60, width: 120, height: 120), animated: true)
         }
+    }
+}
+
+// MARK: - Drawing on a picture
+
+/// Shapes drawn on a picture to answer with it, as in WhatsApp and Telegram:
+/// "press here". The same tools, colours and sizes as on the web and Android.
+enum MarkupTool: String, CaseIterable, Identifiable {
+    case pen, arrow, circle
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .pen: "scribble"
+        case .arrow: "arrow.up.right"
+        case .circle: "circle"
+        }
+    }
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .pen: "Pen"
+        case .arrow: "Arrow"
+        case .circle: "Circle"
+        }
+    }
+}
+
+struct MarkupStroke {
+    var tool: MarkupTool
+    var color: Int
+    /// 0...1 of the picture, so the drawing fits the picture at any size.
+    var points: [CGPoint]
+}
+
+enum Markup {
+    /// Red, yellow, green, blue, white, black.
+    static let colors: [UIColor] = [0xFF3B30, 0xFFCC00, 0x34C759, 0x0A84FF, 0xFFFFFF, 0x000000].map { hex in
+        UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    }
+
+    /// A share of the picture's shorter side, so it looks the same on the phone and in the sent photo.
+    static func lineWidth(_ size: CGSize) -> CGFloat { max(2, min(size.width, size.height) * 0.012) }
+
+    /// An arrow or a circle needs a little length; a pen tap is a dot.
+    static func isMark(_ stroke: MarkupStroke) -> Bool {
+        guard stroke.tool != .pen, let a = stroke.points.first, let b = stroke.points.last else { return !stroke.points.isEmpty }
+        return hypot(b.x - a.x, b.y - a.y) > 0.02
+    }
+
+    static func path(_ stroke: MarkupStroke, in size: CGSize) -> Path {
+        let points = stroke.points.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) }
+        var path = Path()
+        guard let a = points.first, let b = points.last else { return path }
+        switch stroke.tool {
+        case .pen:
+            path.move(to: a)
+            if points.count == 1 { path.addLine(to: CGPoint(x: a.x + 0.1, y: a.y)) }
+            for point in points.dropFirst() { path.addLine(to: point) }
+        case .arrow:
+            let width = lineWidth(size)
+            let length = hypot(b.x - a.x, b.y - a.y)
+            let head = max(width * 3.5, min(length * 0.3, width * 7))
+            let angle = atan2(b.y - a.y, b.x - a.x)
+            path.move(to: a)
+            path.addLine(to: b)
+            for side in [-0.5, 0.5] {
+                path.move(to: b)
+                path.addLine(to: CGPoint(x: b.x - head * cos(angle + side), y: b.y - head * sin(angle + side)))
+            }
+        case .circle:
+            path.addEllipse(in: CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(b.x - a.x), height: abs(b.y - a.y)))
+        }
+        return path
+    }
+
+    /// The picture with the drawing burnt in, at the picture's own size.
+    static func render(_ image: UIImage, _ strokes: [MarkupStroke]) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let size = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            image.draw(in: CGRect(origin: .zero, size: size))
+            let cg = context.cgContext
+            cg.setLineCap(.round)
+            cg.setLineJoin(.round)
+            cg.setLineWidth(lineWidth(size))
+            for stroke in strokes {
+                cg.setStrokeColor(colors[stroke.color].cgColor)
+                cg.addPath(path(stroke, in: size).cgPath)
+                cg.strokePath()
+            }
+        }
+    }
+}
+
+/// Draw on a picture and send it back as an answer to it.
+struct MarkupEditor: View {
+    let load: () async throws -> URL
+    let onSend: (UIImage, String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var image: UIImage?
+    @State private var error: String?
+    @State private var strokes: [MarkupStroke] = []
+    @State private var current: MarkupStroke?
+    @State private var tool = MarkupTool.pen
+    @State private var color = 0
+    @State private var caption = ""
+    @State private var confirmDiscard = false
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if let image {
+                    canvas(image)
+                } else if let error {
+                    ContentUnavailableView {
+                        Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: {
+                        Button("Try again") { Task { await loadImage() } }.buttonStyle(.bordered)
+                    }
+                } else {
+                    ProgressView().tint(.white)
+                }
+            }
+            .safeAreaInset(edge: .bottom) { if image != nil { controls } }
+            .navigationTitle(Text("Draw on picture"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { if strokes.isEmpty { dismiss() } else { confirmDiscard = true } }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { _ = strokes.popLast() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                        .disabled(strokes.isEmpty)
+                }
+            }
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .confirmationDialog("Discard the drawing?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        .interactiveDismissDisabled()
+        .task { await loadImage() }
+    }
+
+    private func canvas(_ image: UIImage) -> some View {
+        GeometryReader { geo in
+            let fit = AVMakeRect(aspectRatio: image.size, insideRect: CGRect(origin: .zero, size: geo.size))
+            ZStack {
+                Image(uiImage: image).resizable()
+                Canvas { context, size in
+                    let style = StrokeStyle(lineWidth: Markup.lineWidth(size), lineCap: .round, lineJoin: .round)
+                    for stroke in strokes + [current].compactMap({ $0 }) {
+                        context.stroke(Markup.path(stroke, in: size), with: .color(Color(uiColor: Markup.colors[stroke.color])), style: style)
+                    }
+                }
+            }
+            .frame(width: fit.width, height: fit.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let point = CGPoint(x: min(max(value.location.x / fit.width, 0), 1),
+                                            y: min(max(value.location.y / fit.height, 0), 1))
+                        if current == nil {
+                            current = MarkupStroke(tool: tool, color: color, points: [point])
+                        } else if tool == .pen {
+                            current?.points.append(point)
+                        } else {
+                            current?.points = [current?.points.first ?? point, point]
+                        }
+                    }
+                    .onEnded { _ in
+                        if let current, Markup.isMark(current) { strokes.append(current) }
+                        current = nil
+                    }
+            )
+            .position(x: fit.midX, y: fit.midY)
+            .accessibilityLabel(Text("Picture to draw on"))
+        }
+        .padding(.vertical, 8)
+    }
+
+    private var controls: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                ForEach(MarkupTool.allCases) { item in
+                    Button { tool = item } label: {
+                        Image(systemName: item.icon)
+                            .font(.body.weight(.semibold))
+                            .frame(width: 40, height: 40)
+                            .foregroundStyle(tool == item ? .black : .white)
+                            .background(tool == item ? Color.white : Color.white.opacity(0.12), in: Circle())
+                    }
+                    .accessibilityLabel(Text(item.label))
+                    .accessibilityAddTraits(tool == item ? .isSelected : [])
+                }
+                Spacer(minLength: 8)
+                ForEach(Markup.colors.indices, id: \.self) { index in
+                    Button { color = index } label: {
+                        Circle()
+                            .fill(Color(uiColor: Markup.colors[index]))
+                            .frame(width: 24, height: 24)
+                            .overlay(Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1))
+                            .padding(3)
+                            .overlay(Circle().strokeBorder(.white, lineWidth: color == index ? 2 : 0))
+                    }
+                    .accessibilityLabel(Text(Self.colorNames[index]))
+                    .accessibilityAddTraits(color == index ? .isSelected : [])
+                }
+            }
+            HStack(spacing: 8) {
+                TextField("Add a caption", text: $caption, axis: .vertical)
+                    .lineLimit(1...4)
+                    .textFieldStyle(.roundedBorder)
+                Button(action: send) {
+                    Image(systemName: "paperplane.fill")
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(strokes.isEmpty ? AnyShapeStyle(Color.gray) : AnyShapeStyle(ChatColors.send), in: Circle())
+                }
+                .disabled(strokes.isEmpty || caption.utf16.count > WhatsApp.maxCaption)
+                .accessibilityLabel(Text("Send"))
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .background(.black.opacity(0.7))
+    }
+
+    private static let colorNames: [LocalizedStringKey] = ["Red", "Yellow", "Green", "Blue", "White", "Black"]
+
+    private func loadImage() async {
+        error = nil
+        do {
+            let url = try await load()
+            image = await Task.detached { WhatsAppAttachments.downsample(url, maxEdge: 2560).map { UIImage(cgImage: $0) } }.value
+            if image == nil { throw WAError(code: "file_not_found") }
+        } catch {
+            self.error = (error as? WAError ?? WAError(code: nil)).localizedDescription
+        }
+    }
+
+    private func send() {
+        guard let image else { return }
+        onSend(Markup.render(image, strokes), caption.trimmingCharacters(in: .whitespacesAndNewlines))
+        dismiss()
     }
 }
 

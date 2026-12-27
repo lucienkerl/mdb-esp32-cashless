@@ -1313,4 +1313,19 @@
         <item quantity="one">%1$d nouveau message</item>
         <item quantity="other">%1$d nouveaux messages</item>
     </plurals>
+    <string name="chat_draw">Dessiner sur l’image</string>
+    <string name="chat_draw_pen">Stylo</string>
+    <string name="chat_draw_arrow">Flèche</string>
+    <string name="chat_draw_circle">Cercle</string>
+    <string name="chat_draw_canvas">Image à annoter</string>
+    <string name="chat_draw_undo">Annuler</string>
+    <string name="chat_draw_send">Envoyer</string>
+    <string name="chat_draw_discard">Abandonner le dessin ?</string>
+    <string name="chat_draw_discard_action">Abandonner</string>
+    <string name="chat_draw_red">Rouge</string>
+    <string name="chat_draw_yellow">Jaune</string>
+    <string name="chat_draw_green">Vert</string>
+    <string name="chat_draw_blue">Bleu</string>
+    <string name="chat_draw_white">Blanc</string>
+    <string name="chat_draw_black">Noir</string>
 </resources>

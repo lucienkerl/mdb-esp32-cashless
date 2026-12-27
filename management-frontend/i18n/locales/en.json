@@ -3206,6 +3206,25 @@
     "reactionTeam": "You (team)",
     "tapToRemove": "Tap to remove",
     "moreReactions": "More emojis",
+    "markup": {
+      "title": "Draw on picture",
+      "undo": "Undo",
+      "canvas": "Picture to draw on",
+      "discard": "Discard the drawing?",
+      "tools": {
+        "pen": "Pen",
+        "arrow": "Arrow",
+        "circle": "Circle"
+      },
+      "colors": {
+        "red": "Red",
+        "yellow": "Yellow",
+        "green": "Green",
+        "blue": "Blue",
+        "white": "White",
+        "black": "Black"
+      }
+    },
     "newMessagesCount": "{n} new message | {n} new messages",
     "newMessages": "New messages",
     "windowClosed": "The customer’s last message is more than 24 hours old. Free text is possible again once the customer replies. Writing to them again needs a template approved by Meta and is charged.",

@@ -3206,6 +3206,25 @@
     "reactionTeam": "Vous (équipe)",
     "tapToRemove": "Toucher pour retirer",
     "moreReactions": "Plus d’emojis",
+    "markup": {
+      "title": "Dessiner sur l’image",
+      "undo": "Annuler",
+      "canvas": "Image à annoter",
+      "discard": "Abandonner le dessin ?",
+      "tools": {
+        "pen": "Stylo",
+        "arrow": "Flèche",
+        "circle": "Cercle"
+      },
+      "colors": {
+        "red": "Rouge",
+        "yellow": "Jaune",
+        "green": "Vert",
+        "blue": "Bleu",
+        "white": "Blanc",
+        "black": "Noir"
+      }
+    },
     "newMessagesCount": "{n} nouveau message | {n} nouveaux messages",
     "newMessages": "Nouveaux messages",
     "windowClosed": "Le dernier message du client date de plus de 24 heures. Le texte libre redevient possible quand le client répond. Le recontacter exige un modèle approuvé par Meta et est payant.",

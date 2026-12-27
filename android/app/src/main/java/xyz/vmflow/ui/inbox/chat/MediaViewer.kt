@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -63,7 +65,15 @@ import java.io.File
 
 /** Photo or video over the whole screen. [local] is the own copy while it is not uploaded yet. */
 @Composable
-fun MediaViewer(message: WhatsAppMessage, local: File?, sharing: Boolean, onShare: () -> Unit, onClose: () -> Unit) {
+fun MediaViewer(
+    message: WhatsAppMessage,
+    local: File?,
+    sharing: Boolean,
+    onShare: () -> Unit,
+    onClose: () -> Unit,
+    /** Answer with a drawing on the picture; null where that is not possible. */
+    onDraw: (() -> Unit)? = null,
+) {
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -72,13 +82,19 @@ fun MediaViewer(message: WhatsAppMessage, local: File?, sharing: Boolean, onShar
             if (message.type == "video") VideoView(message, local) else ImageView(message, local)
             Row(
                 modifier = Modifier.fillMaxWidth().safeDrawingPadding().padding(8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val colors = IconButtonDefaults.iconButtonColors(
                     containerColor = Color.Black.copy(alpha = 0.5f), contentColor = Color.White,
                 )
                 IconButton(onClick = onClose, colors = colors) {
                     Icon(Icons.Default.Close, stringResource(R.string.action_back))
+                }
+                Spacer(Modifier.weight(1f))
+                if (onDraw != null) {
+                    IconButton(onClick = onDraw, colors = colors) {
+                        Icon(Icons.Default.Draw, stringResource(R.string.chat_draw))
+                    }
                 }
                 if (message.mediaPath != null) {
                     IconButton(onClick = onShare, enabled = !sharing, colors = colors) {

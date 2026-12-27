@@ -1262,4 +1262,19 @@
         <item quantity="one">%1$d new message</item>
         <item quantity="other">%1$d new messages</item>
     </plurals>
+    <string name="chat_draw">Draw on picture</string>
+    <string name="chat_draw_pen">Pen</string>
+    <string name="chat_draw_arrow">Arrow</string>
+    <string name="chat_draw_circle">Circle</string>
+    <string name="chat_draw_canvas">Picture to draw on</string>
+    <string name="chat_draw_undo">Undo</string>
+    <string name="chat_draw_send">Send</string>
+    <string name="chat_draw_discard">Discard the drawing?</string>
+    <string name="chat_draw_discard_action">Discard</string>
+    <string name="chat_draw_red">Red</string>
+    <string name="chat_draw_yellow">Yellow</string>
+    <string name="chat_draw_green">Green</string>
+    <string name="chat_draw_blue">Blue</string>
+    <string name="chat_draw_white">White</string>
+    <string name="chat_draw_black">Black</string>
 </resources>

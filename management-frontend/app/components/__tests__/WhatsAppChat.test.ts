@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { config, flushPromises, mount } from '@vue/test-utils'
+import { config, DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 import { computed, defineComponent, h, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import de from '@/../i18n/locales/de.json'
 import type { WhatsAppMessage } from '@/lib/whatsapp'
@@ -195,6 +195,72 @@ describe('WhatsApp chat', () => {
     await bubble.trigger('click')
     expect(w.find('[data-testid=reply-bar]').exists()).toBe(true)
     expect(w.find('[data-testid=reaction-bar]').exists()).toBe(false)
+  })
+
+  it('a swipe over a picture replies and does not open it', async () => {
+    rows = [message('foto', { type: 'image', body: null, media_path: 'co/foto/p.jpg', media_status: 'ready' })]
+    const w = open()
+    await flushPromises()
+    const bubble = w.find('#wa-foto [data-testid=bubble]')
+    const at = (x: number) => ({ pointerType: 'touch', pointerId: 1, clientX: x, clientY: 100 })
+    await bubble.trigger('pointerdown', at(10))
+    await bubble.trigger('pointermove', at(40))
+    await bubble.trigger('pointermove', at(90))
+    await bubble.trigger('pointerup', at(90))
+    await w.find('#wa-foto [aria-label="Foto vergrößern"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid=reply-bar]').exists()).toBe(true)
+    expect(document.querySelector('[data-testid=viewer-draw]')).toBeNull()
+    expect(document.querySelector('[role=dialog] img')).toBeNull()
+  })
+
+  it('answers a picture with a drawing on it, quoting the picture', async () => {
+    rows = [message('foto', { type: 'image', body: null, media_path: 'co/foto/p.jpg', media_status: 'ready' })]
+    const calls: string[] = []
+    const ctx = new Proxy({}, { get: (_, k) => (...args: unknown[]) => { calls.push(`${String(k)}:${args.length}`) }, set: () => true })
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as any)
+    const toBlob = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (cb: BlobCallback) { cb(new Blob(['jpg'], { type: 'image/jpeg' })) }
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ blob: async () => new Blob(['img']) } as Response)
+    Object.defineProperty(HTMLImageElement.prototype, 'decode', { configurable: true, value: () => Promise.resolve() })
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalWidth', { configurable: true, get: () => 400 })
+    Object.defineProperty(HTMLImageElement.prototype, 'naturalHeight', { configurable: true, get: () => 300 })
+    answer = b => (b.action === 'media' ? saved(b, { type: 'image' }) : { data: { ok: true }, error: null })
+    const w = open()
+    await flushPromises()
+    // From the picture's own view.
+    await w.find('#wa-foto [aria-label="Foto vergrößern"]').trigger('click')
+    await flushPromises()
+    await new DOMWrapper(document.querySelector('[data-testid=viewer-draw]')!).trigger('click')
+    await flushPromises()
+    expect(document.querySelector('[data-testid=markup-editor]')).not.toBeNull()
+    const send = new DOMWrapper(document.querySelector('[data-testid=markup-send]')!)
+    expect(send.attributes('disabled')).toBeDefined()
+
+    const canvas = document.querySelector('[data-testid=markup-canvas]') as HTMLCanvasElement
+    canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 300 }) as DOMRect
+    const c = new DOMWrapper(canvas)
+    await new DOMWrapper(document.querySelector('[aria-label="Pfeil"]')!).trigger('click')
+    // A tap is no arrow.
+    await c.trigger('pointerdown', { pointerId: 1, clientX: 50, clientY: 50 })
+    await c.trigger('pointerup', { pointerId: 1, clientX: 51, clientY: 50 })
+    expect(send.attributes('disabled')).toBeDefined()
+    await c.trigger('pointerdown', { pointerId: 1, clientX: 300, clientY: 250 })
+    await c.trigger('pointermove', { pointerId: 1, clientX: 200, clientY: 150 })
+    await c.trigger('pointerup', { pointerId: 1, clientX: 200, clientY: 150 })
+    expect(send.attributes('disabled')).toBeUndefined()
+    await new DOMWrapper(document.querySelector('[data-testid=markup-editor] input')!).setValue('Hier drücken')
+    await send.trigger('submit')
+    await flushPromises()
+
+    expect(document.querySelector('[data-testid=markup-editor]')).toBeNull()
+    expect(uploads).toHaveLength(1)
+    const media = sends.find(s => s.action === 'media')
+    expect(media).toMatchObject({ type: 'image', mime_type: 'image/jpeg', file_name: 'drawing.jpg', text: 'Hier drücken', reply_to_message_id: 'foto' })
+    expect(calls.filter(x => x.startsWith('lineTo')).length).toBeGreaterThanOrEqual(3)
+    getContext.mockRestore()
+    HTMLCanvasElement.prototype.toBlob = toBlob
+    fetchSpy.mockRestore()
   })
 
   it('repeats a lost send with the same client_id and shows it once', async () => {

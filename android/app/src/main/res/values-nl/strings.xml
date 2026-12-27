@@ -1258,4 +1258,19 @@
         <item quantity="one">%1$d nieuw bericht</item>
         <item quantity="other">%1$d nieuwe berichten</item>
     </plurals>
+    <string name="chat_draw">Op foto tekenen</string>
+    <string name="chat_draw_pen">Pen</string>
+    <string name="chat_draw_arrow">Pijl</string>
+    <string name="chat_draw_circle">Cirkel</string>
+    <string name="chat_draw_canvas">Foto om op te tekenen</string>
+    <string name="chat_draw_undo">Ongedaan maken</string>
+    <string name="chat_draw_send">Versturen</string>
+    <string name="chat_draw_discard">Tekening weggooien?</string>
+    <string name="chat_draw_discard_action">Weggooien</string>
+    <string name="chat_draw_red">Rood</string>
+    <string name="chat_draw_yellow">Geel</string>
+    <string name="chat_draw_green">Groen</string>
+    <string name="chat_draw_blue">Blauw</string>
+    <string name="chat_draw_white">Wit</string>
+    <string name="chat_draw_black">Zwart</string>
 </resources>

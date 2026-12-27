@@ -375,6 +375,26 @@ class ChatViewModel(private val conversationId: String) : ViewModel() {
         editDraft("")
     }
 
+    /** A drawing on [picture] goes out as a photo that quotes it. */
+    fun sendDrawing(picture: WhatsAppMessage, file: java.io.File, caption: String) {
+        reply(picture)
+        dispatch(
+            listOf(
+                OutgoingMessage(
+                    clientId = UUID.randomUUID().toString(),
+                    conversationId = conversationId,
+                    type = "image",
+                    text = caption.take(WhatsAppLogic.MAX_CAPTION).takeIf { it.isNotEmpty() },
+                    file = file.name,
+                    mimeType = "image/jpeg",
+                    fileName = "drawing.jpg",
+                    fileSize = file.length(),
+                    createdAt = "",
+                ),
+            ),
+        )
+    }
+
     fun sendVoice() {
         // Before handing over: with the recording gone, the mark goes too.
         val seen = seen()

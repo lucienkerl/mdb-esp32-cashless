@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -188,6 +189,8 @@ fun ChatScreen(
     var infoFor by remember { mutableStateOf<String?>(null) }
     var unsentMenu by remember { mutableStateOf<Unsent?>(null) }
     var viewing by remember { mutableStateOf<WhatsAppMessage?>(null) }
+    /** The picture someone draws on to answer with it. */
+    var drawing by remember { mutableStateOf<WhatsAppMessage?>(null) }
     var confirmResend by remember { mutableStateOf<WhatsAppMessage?>(null) }
     var renaming by rememberSaveable { mutableStateOf(false) }
     var pickingMachine by rememberSaveable { mutableStateOf(false) }
@@ -426,6 +429,17 @@ fun ChatScreen(
             sharing = busy == message.id,
             onShare = { share(message) },
             onClose = { viewing = null },
+            onDraw = if (canWrite && message.type == "image" && message.wamid != null) {
+                { drawing = message; viewing = null }
+            } else null,
+        )
+    }
+    drawing?.let { message ->
+        MarkupEditor(
+            message = message,
+            local = message.clientId?.let(unsent::get)?.file,
+            onSend = { file, caption -> viewModel.sendDrawing(message, file, caption); drawing = null },
+            onClose = { drawing = null },
         )
     }
     menu?.let { message ->
@@ -439,6 +453,9 @@ fun ChatScreen(
                 viewModel.react(message, it); close()
             },
             onReply = { viewModel.reply(message); close() },
+            onDraw = if (message.type == "image" && (message.mediaPath != null || message.clientId?.let(unsent::get) != null)) {
+                { drawing = message; close() }
+            } else null,
             onCopy = {
                 scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("", message.body.orEmpty()))) }
                 close()
@@ -760,6 +777,7 @@ private fun MessageMenu(
     onDismiss: () -> Unit,
     onReact: (String) -> Unit,
     onReply: () -> Unit,
+    onDraw: (() -> Unit)?,
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onInfo: () -> Unit,
@@ -796,6 +814,7 @@ private fun MessageMenu(
             }
             Spacer(Modifier.height(8.dp))
             SheetItem(Icons.AutoMirrored.Filled.Reply, stringResource(R.string.chat_reply), onClick = onReply)
+            if (onDraw != null) SheetItem(Icons.Default.Draw, stringResource(R.string.chat_draw), onClick = onDraw)
         }
         if (hasText) SheetItem(Icons.Default.ContentCopy, stringResource(R.string.chat_copy), onClick = onCopy)
         if (message.mediaPath != null) SheetItem(Icons.Default.Share, stringResource(R.string.chat_share), onClick = onShare)

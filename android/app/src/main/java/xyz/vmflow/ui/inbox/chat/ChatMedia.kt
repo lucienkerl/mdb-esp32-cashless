@@ -100,7 +100,7 @@ suspend fun loadAttachment(context: Context, uri: Uri): Attachment = withContext
     Attachment(target, if (kind == "image") "document" else kind, mime, name)
 }
 
-private fun photoToJpeg(context: Context, uri: Uri): File? = try {
+internal fun photoToJpeg(context: Context, uri: Uri): File? = try {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }

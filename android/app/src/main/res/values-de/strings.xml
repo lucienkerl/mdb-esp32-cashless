@@ -1258,4 +1258,19 @@
         <item quantity="one">%1$d neue Nachricht</item>
         <item quantity="other">%1$d neue Nachrichten</item>
     </plurals>
+    <string name="chat_draw">Auf Bild zeichnen</string>
+    <string name="chat_draw_pen">Stift</string>
+    <string name="chat_draw_arrow">Pfeil</string>
+    <string name="chat_draw_circle">Kreis</string>
+    <string name="chat_draw_canvas">Bild zum Zeichnen</string>
+    <string name="chat_draw_undo">Rückgängig</string>
+    <string name="chat_draw_send">Senden</string>
+    <string name="chat_draw_discard">Zeichnung verwerfen?</string>
+    <string name="chat_draw_discard_action">Verwerfen</string>
+    <string name="chat_draw_red">Rot</string>
+    <string name="chat_draw_yellow">Gelb</string>
+    <string name="chat_draw_green">Grün</string>
+    <string name="chat_draw_blue">Blau</string>
+    <string name="chat_draw_white">Weiß</string>
+    <string name="chat_draw_black">Schwarz</string>
 </resources>
