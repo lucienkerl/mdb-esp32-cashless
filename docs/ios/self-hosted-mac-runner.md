@@ -12,8 +12,8 @@ acquired by Runner of type hosted even after multiple attempts"). The
   *Settings → Actions → General → Fork pull request workflows from outside
   collaborators* to **Require approval for all external contributors**, and
   never approve a fork run while the runner is online.
-- **Separate macOS user.** Run the runner under its own standard (non-admin)
-  user, e.g. `vmflow-ci`, not your own account. Signing certificates, SSH
+- **Separate macOS user (optional).** Running under your own account works;
+  for more isolation use a standard (non-admin) user such as `vmflow-ci`. Signing certificates, SSH
   agent, `~/.ssh/known_hosts`, gems and DerivedData then stay out of your
   keychain and home directory.
 - **No sudo, no global changes.** On the Mac the workflow selects Xcode 26 with
@@ -27,14 +27,13 @@ acquired by Runner of type hosted even after multiple attempts"). The
 
 ## Set up (once)
 
-1. Create the user `vmflow-ci` (System Settings → Users & Groups, standard
-   user) and log in as that user once. Xcode 26 must be in `/Applications`
+1. Optional: create the user `vmflow-ci` (System Settings → Users & Groups,
+   standard user) and log in as that user once. Xcode 26 must be in `/Applications`
    (shared by all users); open it once so it installs its components.
-2. As `vmflow-ci`: install Homebrew Ruby if `ruby -v` is below 3.3
+2. Install Homebrew Ruby if `ruby -v` is below 3.3
    (`brew install ruby`, Homebrew itself is installed by an admin).
 3. GitHub → repository *Settings → Actions → Runners → New self-hosted runner*
-   → macOS / ARM64. Run the shown download and `./config.sh` commands as
-   `vmflow-ci`, adding `--labels vmflow-mac --name lucien-mac`.
+   → macOS / ARM64. Run the shown download and `./config.sh` commands, adding `--labels vmflow-mac --name lucien-mac`.
 4. `./run.sh` → the runner shows as *Idle* on GitHub.
 
 ## Use
