@@ -8,9 +8,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.datetime.Clock
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -113,16 +111,8 @@ object MachineRepository {
             val warehouseProductIds = fetchWarehouseStockProductIds().getOrDefault(emptySet())
             val hasWarehouses = warehouseProductIds.isNotEmpty()
             val now = Clock.System.now()
-            val tz = TimeZone.currentSystemDefault()
-            val todayDate = now.toLocalDateTime(tz).date
-            val yesterdayDate = LocalDate(todayDate.year, todayDate.month, todayDate.dayOfMonth)
-                .let {
-                    val epochDays = it.toEpochDays() - 1
-                    LocalDate.fromEpochDays(epochDays)
-                }
-            val todayStart = "${todayDate}T00:00:00"
-            val yesterdayStart = "${yesterdayDate}T00:00:00"
-            val yesterdayEnd = "${todayDate}T00:00:00"
+            val (yesterdayStart, todayStart) = DashboardKpis.dayStarts(now, TimeZone.currentSystemDefault())
+                .let { (yesterday, today) -> yesterday.toString() to today.toString() }
 
             val machinesWithStats = machines.map { machine ->
                 try {
@@ -140,7 +130,7 @@ object MachineRepository {
                             filter {
                                 eq("machine_id", machine.id)
                                 gte("created_at", yesterdayStart)
-                                lt("created_at", yesterdayEnd)
+                                lt("created_at", todayStart)
                             }
                         }
                         .decodeList<Sale>()
@@ -237,12 +227,8 @@ object MachineRepository {
             val warehouseProductIds = fetchWarehouseStockProductIds().getOrDefault(emptySet())
 
             val now = Clock.System.now()
-            val tz = TimeZone.currentSystemDefault()
-            val todayDate = now.toLocalDateTime(tz).date
-            val yesterdayDate = LocalDate.fromEpochDays(todayDate.toEpochDays() - 1)
-            val todayStart = "${todayDate}T00:00:00"
-            val yesterdayStart = "${yesterdayDate}T00:00:00"
-            val yesterdayEnd = "${todayDate}T00:00:00"
+            val (yesterdayStart, todayStart) = DashboardKpis.dayStarts(now, TimeZone.currentSystemDefault())
+                .let { (yesterday, today) -> yesterday.toString() to today.toString() }
 
             val todaySales = postgrest.from("sales")
                 .select {
@@ -258,7 +244,7 @@ object MachineRepository {
                     filter {
                         eq("machine_id", machineId)
                         gte("created_at", yesterdayStart)
-                        lt("created_at", yesterdayEnd)
+                        lt("created_at", todayStart)
                     }
                 }
                 .decodeList<Sale>()
