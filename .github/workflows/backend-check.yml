@@ -44,7 +44,8 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # The last 2.x: 3.x rejects the [inbucket] section in config.toml.
+          version: 2.122.1
 
       - uses: denoland/setup-deno@v2
         with:
