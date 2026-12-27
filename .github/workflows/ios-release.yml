@@ -89,13 +89,17 @@ jobs:
           if [ "$RUNNER_KIND" = "mac" ]; then
             # No sudo on the Mac and no change to its global xcode-select:
             # DEVELOPER_DIR applies to this job only.
-            XCODE=""
+            # Apple wants the iOS 26 SDK *or later*, so any Xcode >= 26 will do;
+            # take the newest one installed.
+            XCODE=""; BEST=0
             for app in /Applications/Xcode*.app; do
               v=$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)
-              case "$v" in 26*) XCODE="$app";; esac
+              major=${v%%.*}
+              case "$major" in ''|*[!0-9]*) continue;; esac
+              if [ "$major" -ge 26 ] && [ "$major" -ge "$BEST" ]; then XCODE="$app"; BEST=$major; fi
             done
             if [ -z "$XCODE" ]; then
-              echo "::error::No Xcode 26 in /Applications on the Mac"; ls -d /Applications/Xcode*.app; exit 1
+              echo "::error::No Xcode 26 or later in /Applications on the Mac"; ls -d /Applications/Xcode*.app; exit 1
             fi
             echo "Using $XCODE for this job"
             echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"

@@ -28,7 +28,7 @@ acquired by Runner of type hosted even after multiple attempts"). The
 ## Set up (once)
 
 1. Optional: create the user `vmflow-ci` (System Settings → Users & Groups,
-   standard user) and log in as that user once. Xcode 26 must be in `/Applications`
+   standard user) and log in as that user once. Xcode 26 or later must be in `/Applications`
    (shared by all users); open it once so it installs its components.
 2. Install Homebrew Ruby if `ruby -v` is below 3.3
    (`brew install ruby`, Homebrew itself is installed by an admin).
