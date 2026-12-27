@@ -20,6 +20,7 @@ class PushTargetTest {
         assertEquals(PushTarget.Machine(id), target("type" to "low_stock", "machine_id" to id))
         assertEquals(PushTarget.Warehouse, target("type" to "low_stock", "products" to "[]"))
         assertEquals(PushTarget.Machine(id), target("type" to "machine_offline", "machine_id" to id))
+        assertEquals(PushTarget.Machine(id), target("type" to "ota_failed", "machine_id" to id))
         assertEquals(PushTarget.Machine(id), target("type" to "machine_online", "machine_id" to id))
         assertEquals(PushTarget.Dashboard, target("type" to "machine_offline", "machine_id" to "null"))
         assertEquals(PushTarget.Dashboard, target("type" to "sale", "embedded_id" to id))

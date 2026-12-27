@@ -39,6 +39,11 @@ export interface TranslationSet {
   machineOfflineBody: (machine: string, duration: string) => string
   machineOnlineTitle: string
   machineOnlineBody: (machine: string, duration: string) => string
+  otaFailedTitle: string
+  /** The device could not download or write the new firmware. */
+  otaFailedBody: (machine: string, version: string, running: string | null) => string
+  /** The new firmware did not work and the device went back. */
+  otaRolledBackBody: (machine: string, version: string, running: string | null) => string
   unknownMachine: string
   emailOpen: string
   emailFooter: string
@@ -69,6 +74,11 @@ const en: TranslationSet = {
   machineOfflineBody: (m, d) => `${m} has not been reachable for ${d}.`,
   machineOnlineTitle: 'Machine back online',
   machineOnlineBody: (m, d) => `${m} is reachable again after ${d} offline.`,
+  otaFailedTitle: 'Firmware update failed',
+  otaFailedBody: (m, v, r) =>
+    `${m}: ${v} could not be installed.` + (r ? ` ${r} is still running.` : ''),
+  otaRolledBackBody: (m, v, r) =>
+    `${m}: ${v} did not work. ` + (r ? `${r} is running again.` : 'The previous version is running again.'),
   unknownMachine: 'A machine',
   emailOpen: 'Open in VMflow',
   emailFooter: 'You are receiving this email because you turned on email for this notification in VMflow.',
@@ -98,6 +108,11 @@ const de: TranslationSet = {
   machineOfflineBody: (m, d) => `${m} ist seit ${d} nicht erreichbar.`,
   machineOnlineTitle: 'Automat wieder online',
   machineOnlineBody: (m, d) => `${m} ist nach ${d} wieder erreichbar.`,
+  otaFailedTitle: 'Firmware-Update fehlgeschlagen',
+  otaFailedBody: (m, v, r) =>
+    `${m}: ${v} konnte nicht installiert werden.` + (r ? ` ${r} läuft weiter.` : ''),
+  otaRolledBackBody: (m, v, r) =>
+    `${m}: ${v} hat nicht funktioniert. ` + (r ? `${r} läuft wieder.` : 'Die vorherige Version läuft wieder.'),
   unknownMachine: 'Ein Automat',
   emailOpen: 'In VMflow öffnen',
   emailFooter: 'Sie erhalten diese E-Mail, weil Sie für diese Benachrichtigung E-Mail in VMflow eingeschaltet haben.',
@@ -127,6 +142,11 @@ const fr: TranslationSet = {
   machineOfflineBody: (m, d) => `${m} est injoignable depuis ${d}.`,
   machineOnlineTitle: 'Machine de nouveau en ligne',
   machineOnlineBody: (m, d) => `${m} est de nouveau joignable après ${d} hors ligne.`,
+  otaFailedTitle: 'Échec de la mise à jour du firmware',
+  otaFailedBody: (m, v, r) =>
+    `${m} : ${v} n’a pas pu être installée.` + (r ? ` ${r} reste active.` : ''),
+  otaRolledBackBody: (m, v, r) =>
+    `${m} : ${v} n’a pas fonctionné. ` + (r ? `${r} est de nouveau active.` : 'La version précédente est de nouveau active.'),
   unknownMachine: 'Une machine',
   emailOpen: 'Ouvrir dans VMflow',
   emailFooter: 'Vous recevez cet e-mail car vous avez activé l’e-mail pour cette notification dans VMflow.',
@@ -156,6 +176,11 @@ const nl: TranslationSet = {
   machineOfflineBody: (m, d) => `${m} is al ${d} niet bereikbaar.`,
   machineOnlineTitle: 'Automaat weer online',
   machineOnlineBody: (m, d) => `${m} is na ${d} offline weer bereikbaar.`,
+  otaFailedTitle: 'Firmware-update mislukt',
+  otaFailedBody: (m, v, r) =>
+    `${m}: ${v} kon niet worden geïnstalleerd.` + (r ? ` ${r} blijft actief.` : ''),
+  otaRolledBackBody: (m, v, r) =>
+    `${m}: ${v} werkte niet. ` + (r ? `${r} is weer actief.` : 'De vorige versie is weer actief.'),
   unknownMachine: 'Een automaat',
   emailOpen: 'Openen in VMflow',
   emailFooter: 'Je ontvangt deze e-mail omdat je e-mail voor deze melding in VMflow hebt ingeschakeld.',

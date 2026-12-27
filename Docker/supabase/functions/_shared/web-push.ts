@@ -491,7 +491,8 @@ export function androidChannelId(type: unknown): string {
     case 'inbox': return 'messages'
     case 'low_stock': return 'stock'
     case 'machine_offline':
-    case 'machine_online': return 'machines'
+    case 'machine_online':
+    case 'ota_failed': return 'machines'
     case 'new_deals': return 'deals'
     default: return 'sales'
   }

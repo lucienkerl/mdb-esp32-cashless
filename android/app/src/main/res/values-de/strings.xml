@@ -1136,6 +1136,8 @@
     <string name="notif_machine_offline_desc">Ein Automat ist seit einigen Minuten nicht erreichbar.</string>
     <string name="notif_machine_online">Automat wieder online</string>
     <string name="notif_machine_online_desc">Ein gemeldeter Automat ist wieder erreichbar.</string>
+    <string name="notif_ota_failed">Firmware-Update fehlgeschlagen</string>
+    <string name="notif_ota_failed_desc">Ein Gerät konnte ein Update nicht installieren oder ist zur vorherigen Version zurückgekehrt.</string>
     <string name="notif_inbox">Kunden-Posteingang</string>
     <string name="notif_inbox_desc">Werden Sie benachrichtigt, wenn ein Kunde ein Problem meldet, Feedback gibt oder einen Produktwunsch einreicht.</string>
     <string name="notif_whatsapp">WhatsApp-Nachrichten</string>

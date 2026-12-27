@@ -2,6 +2,7 @@
 import {
   IconBell,
   IconCash,
+  IconCpu,
   IconInbox,
   IconMail,
   IconPackage,
@@ -25,6 +26,7 @@ const typeIcons = {
   package: IconPackage,
   'wifi-off': IconWifiOff,
   wifi: IconWifi,
+  cpu: IconCpu,
   inbox: IconInbox,
   tag: IconTag,
   whatsapp: IconBrandWhatsapp,

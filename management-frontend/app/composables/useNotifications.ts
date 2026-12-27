@@ -9,7 +9,7 @@ import { useSupabaseClient } from '#imports'
  * every registration (functions/_shared/push-capabilities.ts). The server
  * treats web subscriptions as capable anyway, since it serves this app.
  */
-export const PUSH_CAPABILITIES = ['whatsapp']
+export const PUSH_CAPABILITIES = ['whatsapp', 'ota_failed']
 
 export interface PushDevice {
   id: string
