@@ -52,7 +52,13 @@ Push needs the values of a Firebase Android app with the package name
 | `FIREBASE_API_KEY` | Web API key |
 | `FIREBASE_SENDER_ID` | Project number |
 
-The server must send through the same Firebase project.
+The defaults in `app/build.gradle` are the Firebase project **VMflow**
+(`vmflow-29de5`), whose service account the VMflow Push Relay uses; only
+`FIREBASE_API_KEY` has to come from outside (GitHub secret of the same name for
+the Android Release workflow, or `~/.gradle/gradle.properties` locally). A
+server with its own Firebase project overrides all four.
+
+The server (or the push relay) must send through the same Firebase project.
 
 ## Releasing to Google Play
 

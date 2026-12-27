@@ -68,8 +68,17 @@ android {
         // Push. Empty by default: the app then builds and runs without it.
         // The values identify the Firebase project and are not secret; the
         // server needs the service account of the same project.
-        ['FIREBASE_PROJECT_ID', 'FIREBASE_APPLICATION_ID', 'FIREBASE_API_KEY', 'FIREBASE_SENDER_ID'].each { key ->
-            def value = project.findProperty(key) ?: System.getenv(key) ?: ''
+        // Defaults: the Firebase project "VMflow" (vmflow-29de5), whose service
+        // account the VMflow Push Relay uses. The API key comes from the
+        // environment (GitHub secret FIREBASE_API_KEY); without it, no push.
+        def firebaseDefaults = [
+            FIREBASE_PROJECT_ID    : 'vmflow-29de5',
+            FIREBASE_APPLICATION_ID: '1:237285342762:android:07e95d72dbcbd540dd8d53',
+            FIREBASE_SENDER_ID     : '237285342762',
+            FIREBASE_API_KEY       : '',
+        ]
+        firebaseDefaults.each { key, fallback ->
+            def value = project.findProperty(key) ?: System.getenv(key) ?: fallback
             buildConfigField "String", key, "\"${value}\""
         }
     }
