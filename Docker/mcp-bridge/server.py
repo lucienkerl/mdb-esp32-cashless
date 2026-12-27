@@ -51,6 +51,10 @@ except ImportError:  # pragma: no cover - fallback for newer package layouts
 
 API_KEY_HEADER = "X-API-Key"
 
+# The `limit` default documented in the spec. The REST API itself returns every row
+# when no limit is given, which would flood an MCP client's context.
+DEFAULT_LIMIT = "20"
+
 
 def _env(name: str, default: str) -> str:
     value = os.environ.get(name)
@@ -89,6 +93,15 @@ async def forward_api_key(request: httpx.Request) -> None:
         request.headers[API_KEY_HEADER] = api_key
 
 
+async def apply_request_defaults(request: httpx.Request) -> None:
+    """httpx request hook: cap reads at the documented default limit, and ask for
+    created rows to be returned so the client learns their id."""
+    if request.method == "GET" and "limit" not in request.url.params:
+        request.url = request.url.copy_set_param("limit", DEFAULT_LIMIT)
+    elif request.method == "POST":
+        request.headers["Prefer"] = "return=representation"
+
+
 def build_route_maps() -> list[RouteMap]:
     """Build the tool deny-list. Everything in the spec becomes a tool unless a
     rule excludes it."""
@@ -115,7 +128,7 @@ def build_server() -> FastMCP:
     client = httpx.AsyncClient(
         base_url=API_BASE_URL,
         timeout=httpx.Timeout(30.0),
-        event_hooks={"request": [forward_api_key]},
+        event_hooks={"request": [forward_api_key, apply_request_defaults]},
     )
     return FastMCP.from_openapi(
         openapi_spec=spec,

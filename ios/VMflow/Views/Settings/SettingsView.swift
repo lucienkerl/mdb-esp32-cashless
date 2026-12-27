@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var auth: AuthService
     @StateObject private var notifications = NotificationService.shared
     @StateObject private var deals = DealsViewModel()
+    @ObservedObject private var whatsApp = WhatsAppService.shared
     @State private var isSendingTest = false
     @State private var showSignOutConfirm = false
     @State private var showDeleteAccount = false
@@ -189,10 +190,7 @@ struct SettingsView: View {
         }
         .alert("Sign Out", isPresented: $showSignOutConfirm) {
             Button("Sign Out", role: .destructive) {
-                Task {
-                    await notifications.cleanupOnLogout()
-                    await auth.logout()
-                }
+                Task { await auth.logout() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -280,7 +278,7 @@ struct SettingsView: View {
     /// One row per event type, one round toggle per channel (push, email).
     /// Account-wide, so it is shown whether or not push is on for this device.
     private var notificationMatrix: some View {
-        ForEach(NotificationService.notificationTypes) { type in
+        ForEach(NotificationService.notificationTypes.filter { $0.key != "whatsapp" || whatsApp.isAvailable }) { type in
             HStack(spacing: 12) {
                 Image(systemName: type.icon)
                     .font(.body)

@@ -4,6 +4,13 @@ import { useSupabaseClient } from '#imports'
 // useNotificationSettings() and app/lib/notificationSettings.ts. This
 // composable only handles this browser's push subscription and devices.
 
+/**
+ * Push types beyond the original ones this app can show and open, sent with
+ * every registration (functions/_shared/push-capabilities.ts). The server
+ * treats web subscriptions as capable anyway, since it serves this app.
+ */
+export const PUSH_CAPABILITIES = ['whatsapp']
+
 export interface PushDevice {
   id: string
   created_at: string
@@ -161,6 +168,7 @@ export function useNotifications() {
             p256dh: subJson.keys?.p256dh,
             auth: subJson.keys?.auth,
           },
+          capabilities: PUSH_CAPABILITIES,
         },
       })
 
@@ -259,6 +267,7 @@ export function useNotifications() {
                 p256dh: subJson.keys?.p256dh,
                 auth: subJson.keys?.auth,
               },
+              capabilities: PUSH_CAPABILITIES,
             },
           })
           console.info('[Push] Re-subscription successful')

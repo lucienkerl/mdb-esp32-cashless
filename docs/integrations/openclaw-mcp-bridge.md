@@ -37,17 +37,28 @@ cut access instantly. A request with no/invalid key gets a `401` from the API.
 Tools are generated from the OpenAPI spec, so the bridge is least-privilege by
 construction (the spec only documents the operations below — no raw deletes/updates).
 
-| Default (15 tools) | Read | Write |
+| Default (45 tools) | Read | Write |
 |---|---|---|
 | machines, sales, products, categories, devices, trays, warehouses, stock-batches, paxcounter, activity-log | ✅ list/get | create machine / product / tray |
+| purchase-prices, suppliers | ✅ list | add / update purchase price |
+| barcodes, min-stock, warehouse-transactions, warehouse-positions, tax-classes, tax-rates, firmware, deals, cash books, payments, diagnostics (MDB, DEX, restarts, OTA) and other read-only resources | ✅ list | |
 | send-credit | | ✅ |
 | **trigger-ota, send-config** | | 🚫 **hidden by default** (destructive device actions) |
 
-- **Read-only mode:** set `MCP_READONLY=true` (compose env) to expose only the 11
+- **Read-only mode:** set `MCP_READONLY=true` (compose env) to expose only the 39
   GET tools — no creates, no send-credit.
 - **Adjust the deny-list:** `MCP_EXCLUDE_PATTERNS` is a comma-separated list of
   path regexes (default `^/actions/trigger-ota$,^/actions/send-config$`). To also
   hide `send-credit`, add `^/actions/send-credit$`.
+
+### Querying
+
+Every list tool takes `limit` (default 20), `offset`, `order`, `select` and `and`, a
+PostgREST filter. The tool description names the available columns. Examples for `and`:
+
+- `(machine_id.eq.<uuid>)`
+- `(created_at.gte.2026-01-01,created_at.lt.2026-02-01)`
+- `(product_id.is.null)`
 
 ---
 
@@ -133,6 +144,7 @@ Ask your agent something like *"list my vending machines"* (read) or
 | `502` on `/mcp` after deploy | Kong cached a DNS miss before `mcp-bridge` existed. `docker compose restart kong`. |
 | Streaming responses hang / arrive late | Disable response buffering for `/mcp` at the **host** reverse proxy. nginx: `location /mcp { proxy_buffering off; proxy_read_timeout 3600s; ... }`. Caddy streams by default. |
 | Tools missing / extra | Check `MCP_READONLY` and `MCP_EXCLUDE_PATTERNS`; the spec at `Docker/supabase/functions/api-v1/openapi.yaml` is the source of truth. |
+| Spec change not visible | The bridge reads the spec at startup: `docker compose restart mcp-bridge` (`update.sh` does this). |
 | Bridge won't start | `docker compose logs mcp-bridge`. Most likely the spec mount path or a FastMCP version mismatch. |
 
 ## Security notes

@@ -6,6 +6,14 @@
 
 name: vmflow
 
+# Docker keeps container logs without a limit by default; Kong alone grew to
+# 400 MB. Every service needs `logging: *logging`.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
 
   # ==========================================================================
@@ -13,6 +21,7 @@ services:
   # ==========================================================================
 
   frontend:
+    logging: *logging
     image: ghcr.io/lucienkerl/mdb-esp32-cashless/frontend:latest
     build:
       context: ../management-frontend
@@ -42,6 +51,7 @@ services:
   # ==========================================================================
 
   broker:
+    logging: *logging
     image: eclipse-mosquitto:2.1.2-alpine
     restart: unless-stopped
     ports:
@@ -63,6 +73,7 @@ services:
       retries: 3
 
   forwarder:
+    logging: *logging
     build:
       context: ./mqtt/forwarder
     restart: unless-stopped
@@ -88,6 +99,7 @@ services:
   # ==========================================================================
 
   studio:
+    logging: *logging
     image: supabase/studio:2025.06.30-sha-6f5982d
     restart: unless-stopped
     # Docker-supplied init (tini) as PID 1. Node-based healthchecks below
@@ -133,6 +145,7 @@ services:
   # ==========================================================================
 
   kong:
+    logging: *logging
     image: kong:2.8.1
     restart: unless-stopped
     ports:
@@ -158,6 +171,7 @@ services:
   # ==========================================================================
 
   mcp-bridge:
+    logging: *logging
     build:
       context: ./mcp-bridge
     restart: unless-stopped
@@ -189,10 +203,51 @@ services:
       start_period: 20s
 
   # ==========================================================================
+  # WhatsApp media worker: fetches, converts (ffmpeg) and sends photos, videos
+  # and voice messages. Shared by all companies; see docs/integrations/whatsapp.md
+  # ==========================================================================
+
+  whatsapp-worker:
+    logging: *logging
+    build:
+      context: ./whatsapp-worker
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      SUPABASE_URL: http://kong:8000
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-true}
+      WHATSAPP_WORKER_CONCURRENCY: ${WHATSAPP_WORKER_CONCURRENCY:-2}
+      WHATSAPP_JOBS_PER_COMPANY: ${WHATSAPP_JOBS_PER_COMPANY:-1}
+      WHATSAPP_MAX_STORAGE_MB_PER_COMPANY: ${WHATSAPP_MAX_STORAGE_MB_PER_COMPANY:-0}
+    volumes:
+      # Same Graph API client as the edge functions.
+      - ./supabase/functions/_shared/whatsapp:/supabase/functions/_shared/whatsapp:ro
+    # It decodes files from strangers: no privileges, nothing writable but /tmp.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1500m
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+      - /deno-dir:size=64m,mode=1777
+    depends_on:
+      kong:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "[ -n \"$$(find /tmp/alive -mmin -2 2>/dev/null)\" ]"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # ==========================================================================
   # Supabase Auth (GoTrue)
   # ==========================================================================
 
   auth:
+    logging: *logging
     image: supabase/gotrue:v2.177.0
     restart: unless-stopped
     healthcheck:
@@ -252,6 +307,7 @@ services:
   # ==========================================================================
 
   rest:
+    logging: *logging
     image: postgrest/postgrest:v12.2.12
     restart: unless-stopped
     depends_on:
@@ -272,6 +328,7 @@ services:
   # ==========================================================================
 
   realtime:
+    logging: *logging
     container_name: realtime-dev.supabase-realtime
     image: supabase/realtime:v2.34.47
     restart: unless-stopped
@@ -323,6 +380,7 @@ services:
   # ==========================================================================
 
   storage:
+    logging: *logging
     image: supabase/storage-api:v1.25.7
     restart: unless-stopped
     volumes:
@@ -353,7 +411,9 @@ services:
       POSTGREST_URL: http://rest:3000
       PGRST_JWT_SECRET: ${JWT_SECRET}
       DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
-      FILE_SIZE_LIMIT: 52428800
+      # 100 MiB: the largest document WhatsApp delivers. Buckets have their own,
+      # lower limits. A reverse proxy in front must allow this size as well.
+      FILE_SIZE_LIMIT: 104857600
       STORAGE_BACKEND: file
       FILE_STORAGE_BACKEND_PATH: /var/lib/storage
       TENANT_ID: stub
@@ -367,6 +427,7 @@ services:
   # ==========================================================================
 
   imgproxy:
+    logging: *logging
     image: darthsim/imgproxy:v3.8.0
     restart: unless-stopped
     volumes:
@@ -387,6 +448,7 @@ services:
   # ==========================================================================
 
   meta:
+    logging: *logging
     image: supabase/postgres-meta:v0.91.0
     restart: unless-stopped
     # tini reaps the Node child processes spawned by the image's HEALTHCHECK
@@ -423,6 +485,7 @@ services:
   # ==========================================================================
 
   functions:
+    logging: *logging
     image: supabase/edge-runtime:v1.67.4
     restart: unless-stopped
     volumes:
@@ -453,6 +516,12 @@ services:
       APNS_PRIVATE_KEY: ${APNS_PRIVATE_KEY:-}
       APNS_TOPIC: ${APNS_TOPIC:-}
       APNS_PRODUCTION: ${APNS_PRODUCTION:-false}
+      # VMflow Push Relay: app pushes without own Apple/Firebase keys
+      # (docs/push-relay.md, set up by push-relay.sh).
+      PUSH_RELAY_URL: ${PUSH_RELAY_URL:-https://push-vmflow.kerl-handel.de}
+      PUSH_RELAY_SERVER_ID: ${PUSH_RELAY_SERVER_ID:-}
+      PUSH_RELAY_PRIVATE_KEY: ${PUSH_RELAY_PRIVATE_KEY:-}
+      PUSH_RELAY_DISABLED: ${PUSH_RELAY_DISABLED:-false}
       # Email notifications go out over the same SMTP server GoTrue uses for
       # the auth mails (SMTP_HOST=supabase-mail = not configured → no email
       # channel). SITE_URL builds the "open in VMflow" links in those mails.
@@ -463,6 +532,8 @@ services:
       SMTP_PASS: ${SMTP_PASS}
       SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL}
       SMTP_SENDER_NAME: ${SMTP_SENDER_NAME}
+      # "false" switches WhatsApp off for every company on this server.
+      WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-true}
     command: ["start", "--main-service", "/home/deno/functions/main"]
 
   # ==========================================================================
@@ -470,6 +541,7 @@ services:
   # ==========================================================================
 
   db:
+    logging: *logging
     image: supabase/postgres:15.8.1.060
     ports:
       - "[::1]:5432:5432"

@@ -103,7 +103,7 @@ port = 54324
 [storage]
 enabled = true
 # The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "50MiB"
+file_size_limit = "100MiB"
 
 [storage.buckets.product-images]
 public = true
@@ -115,6 +115,11 @@ public = true
 file_size_limit = "2MiB"
 # No SVG: an uploadable SVG in a public bucket is an XSS vector.
 allowed_mime_types = ["image/png", "image/jpeg", "image/webp"]
+
+# Customer media: private, members read it through signed URLs.
+[storage.buckets.whatsapp-media]
+public = false
+file_size_limit = "100MiB"
 
 [storage.buckets.firmware]
 public = true
@@ -387,6 +392,10 @@ APNS_TEAM_ID = "env(APNS_TEAM_ID)"
 APNS_PRIVATE_KEY = "env(APNS_PRIVATE_KEY)"
 APNS_TOPIC = "env(APNS_TOPIC)"
 APNS_PRODUCTION = "env(APNS_PRODUCTION)"
+PUSH_RELAY_URL = "env(PUSH_RELAY_URL)"
+PUSH_RELAY_SERVER_ID = "env(PUSH_RELAY_SERVER_ID)"
+PUSH_RELAY_PRIVATE_KEY = "env(PUSH_RELAY_PRIVATE_KEY)"
+PUSH_RELAY_DISABLED = "env(PUSH_RELAY_DISABLED)"
 SITE_URL = "env(SITE_URL)"
 SMTP_HOST = "env(SMTP_HOST)"
 SMTP_PORT = "env(SMTP_PORT)"
@@ -394,6 +403,7 @@ SMTP_USER = "env(SMTP_USER)"
 SMTP_PASS = "env(SMTP_PASS)"
 SMTP_ADMIN_EMAIL = "env(SMTP_ADMIN_EMAIL)"
 SMTP_SENDER_NAME = "env(SMTP_SENDER_NAME)"
+WHATSAPP_ENABLED = "env(WHATSAPP_ENABLED)"
 
 [analytics]
 enabled = true
@@ -538,6 +548,18 @@ verify_jwt = false
 import_map = "./functions/notification-channels/deno.json"
 entrypoint = "./functions/notification-channels/index.ts"
 
+[functions.push-relay-challenge]
+enabled = true
+verify_jwt = false
+import_map = "./functions/push-relay-challenge/deno.json"
+entrypoint = "./functions/push-relay-challenge/index.ts"
+
+[functions.push-relay-status]
+enabled = true
+verify_jwt = false
+import_map = "./functions/push-relay-status/deno.json"
+entrypoint = "./functions/push-relay-status/index.ts"
+
 [functions.check-low-stock]
 enabled = true
 verify_jwt = false
@@ -567,6 +589,24 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/submit-machine-feedback/deno.json"
 entrypoint = "./functions/submit-machine-feedback/index.ts"
+
+[functions.whatsapp-webhook]
+enabled = true
+verify_jwt = false
+import_map = "./functions/whatsapp-webhook/deno.json"
+entrypoint = "./functions/whatsapp-webhook/index.ts"
+
+[functions.whatsapp-send]
+enabled = true
+verify_jwt = false
+import_map = "./functions/whatsapp-send/deno.json"
+entrypoint = "./functions/whatsapp-send/index.ts"
+
+[functions.whatsapp-channel]
+enabled = true
+verify_jwt = false
+import_map = "./functions/whatsapp-channel/deno.json"
+entrypoint = "./functions/whatsapp-channel/index.ts"
 
 [functions.create-payment-intent]
 enabled = true

@@ -280,6 +280,9 @@ onResume(async () => {
   ])
 })
 
+// Realtime channels are opened after awaits, where onUnmounted() no longer registers.
+const addCleanup = useUnmountCleanup()
+
 onMounted(async () => {
   const id = route.params.id as string
   try {
@@ -330,7 +333,7 @@ onMounted(async () => {
       )
       .subscribe()
 
-    onUnmounted(() => supabase.removeChannel(salesChannel))
+    addCleanup(() => supabase.removeChannel(salesChannel))
 
     // Subscribe to embedded status updates (only if a device is assigned)
     if (machine.value?.embeddeds?.id) {
@@ -371,12 +374,12 @@ onMounted(async () => {
         )
         .subscribe()
 
-      onUnmounted(() => supabase.removeChannel(statusChannel))
+      addCleanup(() => supabase.removeChannel(statusChannel))
 
       // Fetch MDB log history + subscribe to live updates
       fetchMdbLogs(machine.value?.embeddeds.id)
       const unsubMdbLog = subscribeMdbLog(machine.value?.embeddeds.id)
-      onUnmounted(unsubMdbLog)
+      addCleanup(unsubMdbLog)
 
       // Fetch suppressed (brownout dedup) sales audit rows
       fetchSuppressed(machine.value?.embeddeds.id)
@@ -384,12 +387,12 @@ onMounted(async () => {
       // Fetch device restart history + subscribe to live updates
       fetchRestarts(machine.value?.embeddeds.id)
       const unsubRestarts = subscribeRestarts(machine.value?.embeddeds.id)
-      onUnmounted(unsubRestarts)
+      addCleanup(unsubRestarts)
     }
 
     // Subscribe to tray realtime updates
     const unsubTrays = subscribeToTrayUpdates(id)
-    onUnmounted(unsubTrays)
+    addCleanup(unsubTrays)
   } catch (err: unknown) {
     errorMsg.value = err instanceof Error ? err.message : t('machineDetail.failedToLoad')
   } finally {

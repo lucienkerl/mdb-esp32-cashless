@@ -94,13 +94,27 @@ struct ReviewStepView: View {
         return VStack(spacing: 12) {
             // Current product header
             HStack(spacing: 12) {
-                // Slot badge
-                Text("\(suggestion.slotNumber)")
-                    .font(.caption.bold())
-                    .monospacedDigit()
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(badgeColor(for: suggestion.reason)))
+                // Slot badge, with the slot's capacity (spiral depth) under
+                // it so the driver can judge whether a candidate fits before
+                // opening the picker. Android: `ReviewStep.kt` `SlotBadge`.
+                VStack(spacing: 2) {
+                    Text("\(suggestion.slotNumber)")
+                        .font(.caption.bold())
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(badgeColor(for: suggestion.reason)))
+
+                    if let capacity = targetSlot(forTrayId: suggestion.trayId)?.capacity {
+                        Text("holds \(capacity)")
+                            .font(.caption2)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                .accessibilityElement(children: .combine)
 
                 if isUnassigned {
                     // Placeholder icon in lieu of a product image.

@@ -33,3 +33,8 @@ Generated with FreeCAD from the board STEP export. Two variants:
 - [clips](mdb-slave-wroom-u1/clips): lid held by clips only.
 
 ![WROOM-1U enclosure](mdb-slave-wroom-u1/clips/preview_exploded.png)
+
+Print-then-cut stickers for the lid (terminal pinout), the board and the cables are in
+[stickers](mdb-slave-wroom-u1/stickers).
+
+![Lid sticker](mdb-slave-wroom-u1/stickers/preview/lid-wroom-1u_sticker_154x42.png)

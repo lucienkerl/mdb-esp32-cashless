@@ -217,6 +217,11 @@ plus three POST endpoints: `/api/v1/cellular/configure` `{apn, pin, lte_mode}`,
 `/api/v1/wifi/configure` `{ssid, password}` (rejected on cellular boards),
 and `/api/v1/claim` `{prov_code, srv_url}` (writes NVS + spawns
 `provision_claim_task` from `provision.h`).
+`POST /api/v1/cellular/mode` `{lte_mode}` changes only the LTE mode of a board that already
+has an APN (APN/PIN kept, `network_cellular_set_mode`) and reboots; the portal shows that
+selector (`lteModePanel`) whenever an APN is saved (`/system/info` `uplink.cellular.mode_cfg` =
+saved mode, 0 = none): while registering, on the registration view and after the claim,
+because the APN form is gone by then and "Auto" may have landed on NB-IoT.
 The captive portal HTML (`webui/index.html`, embedded via `EMBED_FILES`)
 is a vanilla-JS SPA: polls `/system/info` every 2 s, renders one of 7
 wizard-state views (booting, offline, cellular_config, cellular_registering,
@@ -224,6 +229,13 @@ wifi_connecting, ready_to_claim, claimed), shows a status banner with
 signal bars + operator + IP, and disables submit buttons during in-flight
 or registering states. The old combined `/api/v1/settings/set` endpoint
 was removed in P3.
+
+**No APN yet → WiFi**: when the probe finds a modem but NVS has no APN and the STA has saved
+credentials (e.g. a WiFi board that just got the LTE add-on), `network_init()` takes the WiFi
+branch for this boot (`s_wifi_awaiting_apn`, not persisted) instead of waiting offline on the
+portal. `/system/info` reports `variant:"wifi"` and `uplink_switch.awaiting_apn:true`; the portal
+then shows an APN form, and `network_cellular_configure()` saves it and reboots onto cellular.
+Without WiFi credentials the cellular branch asks for the APN as before. 
 
 **Uplink switch — WiFi instead of cellular (Option A)**: a modem-equipped board can be switched
 to run on WiFi instead of cellular, and back, via the captive portal — never both at once, and
@@ -264,7 +276,17 @@ modem), `modem_pdp_reset` / `modem_rf_reset`
 / `modem_soft_restart` (intermediate recovery layers), plus NVS helpers
 `modem_nvs_load`/`modem_nvs_save` (promoted to the public API in P2).
 All callers now go through `network.c` — no part of `app_main` touches
-`esp_modem_*` directly.
+`esp_modem_*` directly. Pins default to the SIM7080G board (RX 18, TX 17,
+PWRKEY 14); `modem_set_pins()` overrides them before `network_init()`.
+
+**LTE add-on on the WROOM-1U (`kicad/lte-addon-sim7080g`)**: the WROOM-1U has
+no modem of its own, so `app_main` calls `network_disable_modem_probe()` there
+(the default modem pins GPIO17/18 are custom inputs 2/3 on that board) —
+unless the plug-in SIM7080G module sits on its J2 socket. The module pulls
+GPIO42 up with 10k; `detect_lte_addon()` reads it with the internal pull-down
+and, when HIGH, selects RX 39 / TX 40 / PWRKEY 41 (same inverted PWRKEY drive)
+and lets the normal cellular boot run. The module's KiCad files are generated
+from `scripts/design.py` (KiCad 9, `scripts/build.sh` + `fab.sh`; see its README).
 
 ### mdb-master-esp32s3 Architecture
 
@@ -300,11 +322,16 @@ docker compose down -v --remove-orphans
 | `studio` (port 54323) | Supabase Studio dashboard |
 | `broker` (port 1883) | Eclipse Mosquitto MQTT |
 | `forwarder` | Deno MQTT→Supabase webhook bridge |
+| `whatsapp-worker` | Deno + ffmpeg: downloads, converts and sends WhatsApp media, housekeeping. No port, read-only filesystem, no capabilities |
 | `frontend` (port 3000) | Nuxt 4 management app |
 
 ### MQTT Forwarder
 
-`Docker/mqtt/forwarder/main.ts` is a Deno service that subscribes to MQTT topics `/+/+/sale`, `/+/+/status`, `/+/+/paxcounter`, `/+/+/mdb-log`, `/+/+/card` and forwards raw payloads (base64-encoded) to the `mqtt-webhook` Supabase edge function via HTTP POST with webhook secret authentication. The `mqtt-webhook` function decrypts XOR payloads, validates checksum + timestamp (±8s), and writes to Supabase tables. The `mdb-log` topic carries plaintext JSON diagnostics (no XOR encryption).
+`Docker/mqtt/forwarder/main.ts` is a Deno service that subscribes to MQTT topics `/+/+/sale`, `/+/+/status`, `/+/+/paxcounter`, `/+/+/mdb-log`, `/+/+/card` and forwards raw payloads (base64-encoded) to the `mqtt-webhook` Supabase edge function via HTTP POST with webhook secret authentication. The `mqtt-webhook` function decrypts XOR payloads, validates checksum + timestamp (±8s), and writes to Supabase tables. The `mdb-log` topic carries plaintext JSON diagnostics (no XOR encryption). Each message is stored in Deno KV before it is acknowledged to the broker and removed once the webhook took it (`inbox.ts`, tests: `deno test --unstable-kv --allow-read --allow-write` in that directory), so stopping the forwarder mid-request loses nothing; the same store is the retry queue.
+
+### WhatsApp media worker
+
+`Docker/whatsapp-worker/` (`main.ts` loop, `jobs.ts`, `media.ts` ffmpeg, `api.ts`) polls `whatsapp_claim_jobs` every 2 s and is shared by all companies: at most `WHATSAPP_JOBS_PER_COMPANY` jobs of one company run at a time, so one customer's videos cannot starve the others. Voice messages become M4A (in) and Ogg/Opus (out), HEVC becomes H.264. A send is marked `handed_over_at` right before Meta is called; after a crash such a message ends as `unknown`, never sent twice. It mounts `functions/_shared/whatsapp` read-only, so a change there needs a worker restart (`update.sh` does it). `WHATSAPP_ENABLED=false` turns the feature off for the whole server; `WHATSAPP_MAX_STORAGE_MB_PER_COMPANY` caps a company's files (0 = no cap).
 
 ### Supabase Local Development
 
@@ -336,7 +363,7 @@ supabase db reset # re-runs all migrations + seed
 Multi-tenancy model: users belong to `companies` via `organization_members`. All RLS policies use the helper functions `my_company_id()` and `i_am_admin()` which read from `organization_members` for the current JWT user.
 
 Tables:
-- `companies` – organisations; has `anthropic_api_key` (nullable) for AI insights, `velocity_days` (default 30) for sales velocity calculation
+- `companies` – organisations; **SELECT is granted per column**: `stripe_secret_key`, `stripe_webhook_secret` and `anthropic_api_key` cannot be selected by any client (admins set them with an UPDATE, see masked hints via `get_company_key_status()` and one full key at a time via `get_company_key(name)`, both admin-only), so `select *` fails for clients and a migration adding a column clients need must `GRANT SELECT (<column>) ON public.companies TO authenticated` (`company_secret_columns.test.sql` checks this; never follow PostgREST's hint to `GRANT SELECT ON public.companies`, that exposes the keys again). Has `velocity_days` (default 30) for sales velocity calculation
 - `organization_members` – `(company_id, user_id, role)` where role ∈ `{admin, viewer}`
 - `invitations` – email-scoped invite tokens with expiry
 - `embeddeds` – registered devices: `subdomain` (bigint, auto-increment), `mac_address`, `name` (nullable text, admin-assigned label), `passkey`, `status`, `mdb_diagnostics` (jsonb), `vmc_level` (int)
@@ -365,11 +392,12 @@ Tables:
 - `purchase_orders` / `purchase_order_lines` – orders marked as placed (`status` ordered → received / closed / cancelled); open lines count as "on the way" in the suggestion. `place_purchase_order` (admin, clears the ordered products' manual entries), `receive_purchase_order` (every member; books each delivered line as an `incoming` transaction with the supplier, `reference_id` = order id; a retry books nothing), `close_purchase_order` (every member; marks delivered without booking, for goods booked by hand or with an older app), `cancel_purchase_order` (admin)
 - `low_stock_notifications` – queue table for push alerts when stock drops below minimum; auto-enqueued via trigger
 - `stock_decrement_log` – audit log for stock decrements
-- `mdb_log` – MDB state-change diagnostics history per device
+- `mdb_log` – MDB state-change diagnostics history per device. Like `device_restarts` and `dex_snapshots` kept for 90 days: pg_cron runs `prune_device_logs()` daily, which keeps the newest older row per device as the starting point (test: `prune_device_logs.test.sql`)
 - `mdb_trace` – short-lived raw bus trace batches per device (`frames` jsonb, `dropped`), written by `mqtt-webhook` only while a trace runs, pruned after 1 h, realtime-published
-- `push_subscriptions` – browser push notification registrations (endpoint, keys, user_agent)
-- `notification_settings` – per-user notification matrix: `(user_id, notification_type, channel, enabled)`. A missing row = the channel's default: **push on, every other channel off (opt-in)** — same rule in `functions/_shared/notification-settings.ts`, web `app/lib/notificationSettings.ts` and iOS `NotificationService`. Channels are free text (`push`, `email`), so a new channel needs no migration. The legacy `notification_preferences` (one switch per type, still written by old app versions) is kept in sync with the `push` column in both directions by triggers. Event types: `sale`, `low_stock`, `machine_offline`, `machine_online`, `inbox`, `new_deals`
+- `push_subscriptions` – push registrations (web endpoint + keys, iOS/Android token, or `delivery = 'relay'` with `relay_device_id` + keys for the Push Relay), `user_agent`, `capabilities` (text[], what the app reported it understands; NULL = app from before that). **A push type added after `capabilities` existed goes only to devices that list it** — old apps keep exactly the old types (`LEGACY_PUSH_TYPES`) and get the icon badge without unread WhatsApp chats; web always counts as capable since this server serves it (`functions/_shared/push-capabilities.ts`). A new push type: add it to `PUSH_CAPABILITIES` in web `useNotifications.ts`, iOS `NotificationService` and Android `PushRepository` once that app handles it
+- `notification_settings` – per-user notification matrix: `(user_id, notification_type, channel, enabled)`. A missing row = the channel's default: **push on, every other channel off (opt-in)** — same rule in `functions/_shared/notification-settings.ts`, web `app/lib/notificationSettings.ts` and iOS `NotificationService`. Channels are free text (`push`, `email`), so a new channel needs no migration. The legacy `notification_preferences` (one switch per type, still written by old app versions) is kept in sync with the `push` column in both directions by triggers. Event types: `sale`, `low_stock`, `machine_offline`, `machine_online`, `inbox`, `new_deals`, `whatsapp`
 - **Machine offline / back online alerts**: pg_cron runs `dispatch_device_connectivity_alerts()` every minute. A device that stays `offline` longer than `companies.offline_alert_minutes` (default 5) gets one `machine_offline` notification (`embeddeds.offline_alerted_at` set); once it is `online` again a `machine_online` follows and the mark is cleared. Short blips stay silent in both directions. The dispatcher only decides when; `notify-device-status` phrases and sends
+- `whatsapp_channels` / `whatsapp_secrets` / `whatsapp_conversations` / `whatsapp_messages` / `whatsapp_jobs` / `whatsapp_early_statuses` – WhatsApp chats over the official Cloud API, opt-in per company. Members (admin **and** viewer) read chats through RLS and reply; every write goes through the edge functions or `whatsapp_mark_read` / `whatsapp_update_conversation`. `whatsapp_secrets` is service role only. A customer is identified by `wa_user_id` (always sent) and `wa_id` (phone number, may be missing); a number that shows up with another user id belongs to a new person and opens a new chat. Message statuses follow a ranking, never last-write-wins, and a status that overtakes our own send is parked in `whatsapp_early_statuses`. `unknown` = Meta never answered a send, so it is never retried automatically. Incoming and outgoing media are `whatsapp_jobs` rows worked off by the `whatsapp-worker` container. `whatsapp_presence` (who has a chat open or is typing; heartbeat through `whatsapp_presence_update`, a table instead of Realtime Presence because public channels would leak names between companies) is only a hint; what actually prevents two replies is `seen_message_id` on a send: `whatsapp_begin_send` locks the chat and answers `newer_reply` (409) when a colleague replied after the message the sender last saw. Contract for all clients: `docs/integrations/whatsapp.md`
 - `history` – activity log for audit trail
 
 Key RPC functions:
@@ -395,6 +423,7 @@ Buckets defined in `config.toml`:
 - `product-images` – public, max 2MiB, PNG/JPEG/WebP; images stored as `{product_id}.{ext}`
 - `company-logos` – public, max 2MiB, PNG/JPEG/WebP (no SVG: XSS vector in a public bucket); logo stored as `{company_id}.{ext}`, path in `companies.logo_path`
 - `firmware` – public, max 5MiB, binary files for OTA updates
+- `whatsapp-media` – **private**; `{company_id}/{message_id}/…` (worker) and `{company_id}/outgoing/{client_id}/…` (member uploads), read through signed URLs
 
 To apply only pending migrations without resetting data: `supabase migration up`
 
@@ -417,13 +446,18 @@ All functions use `verify_jwt = false` in `config.toml` (workaround for ES256 `C
 | `notification-channels` | yes | `GET`: which channels the server can deliver (push keys / SMTP) and the caller's email address; `POST {channel:'email'}`: test email to the caller |
 | `trigger-ota` | admin | Publishes OTA firmware URL to device MQTT topic |
 | `import-products` | admin | Bulk import products from Nayax Excel export |
-| `register-push` | yes | Register browser push notification subscription |
+| `register-push` | yes | Register a push subscription: web (endpoint + keys), native token (`fcm_token`) or Push Relay device (`relay_device_id` + keys) |
+| `push-relay-challenge` | none | Signs the Push Relay's ownership challenge with `PUSH_RELAY_PRIVATE_KEY` |
+| `push-relay-status` | admin | This server's app-push mode and its status at the Push Relay; `POST {action:'verify'}` repeats the ownership check |
 | `test-push` | yes | Send test push notification |
 | `send-device-config` | admin | Send device configuration update via MQTT |
 | `create-api-key` | admin | Generate API key for external integrations |
 | `check-low-stock` | internal | Reads unsent low-stock notifications, groups by company, sends push alerts, marks as sent |
 | `import-github-release` | admin | Import firmware binary from GitHub release tag into storage + firmware_versions |
 | `machine-insights` | yes | AI-powered analytics (Claude API): per-machine/company KPIs, recommendations, multi-language, 6h cache |
+| `whatsapp-webhook` | Meta signature | `?channel=<id>`: verifies the callback URL (GET) and stores messages, reactions and statuses (POST, HMAC over the raw body). `200` only once everything is stored, since Meta redelivers for 7 days but offers no way to fetch missed messages; sends the `whatsapp` push |
+| `whatsapp-send` | yes (any member) | `text` / media / `reaction` / `read` in a chat, `templates` / `template` to write again after the window. The app's `client_id` makes repeats safe; free text only within 24 h of the customer's last message (`window_closed`); after that only an approved template, which Meta charges (the clients say so before sending) |
+| `whatsapp-channel` | admin | Connect a number: credentials are checked against Meta before they are stored and never returned |
 | `search-product-images` | yes | DuckDuckGo image search for product catalog enrichment |
 
 ### Extension Points (Provider Pattern)
@@ -450,8 +484,10 @@ When adding a new env var that the frontend or edge functions need in production
 **Shared modules** (`Docker/supabase/functions/_shared/`):
 - `mqtt-publish.ts` – reusable MQTT publish helper (connects to broker, publishes, disconnects). Speaks MQTT 3.1.1 over a **native WebSocket** rather than `npm:mqtt`: the library's Node path builds the upgrade with `ws`, which sets `options.createConnection`, and the edge runtime's node compatibility layer does not implement that — every publish died with `Not implemented: ClientRequest.options.createConnection`. Unit + stub-broker tests in `mqtt-publish.test.ts`
 - `scale.ts` – EUR ↔ MDB scale-factor units. Use `eurToScaleUnits()` for anything going onto the wire; never `amount / Math.pow(10, -2)`, which lands below the integer and gets truncated (see the money-arithmetic note in the firmware section)
-- `web-push.ts` – push sender (web VAPID, APNs, FCM); recipients come from `notification_settings` (channel `push`)
+- `web-push.ts` – push sender (web VAPID, APNs, FCM); recipients come from `notification_settings` (channel `push`), devices filtered by `push-capabilities.ts` (test `push-capabilities.test.ts`)
+- `push-relay.ts` – client for the VMflow Push Relay (`push-vmflow.kerl-handel.de`, separate private repo): store-app push for servers without their own Apple/Firebase keys. `push_subscriptions.delivery = 'relay'` rows carry `relay_device_id` + `p256dh`/`auth` (no token); `web-push.ts` encrypts each push for the device (RFC 8291, `relayPlaintext`) and sends ciphertext only. Requests are signed with `PUSH_RELAY_PRIVATE_KEY` (Ed25519); `push-relay-challenge` proves URL ownership, `push-relay-status` feeds Settings → "Push for the apps", `notification-channels` GET tells the apps `native: {ios, android: direct|relay|none}`. Own `APNS_*`/`FCM_*` keys win per platform. Set up with `Docker/push-relay.sh register` (offered by `update.sh`, `--push-relay=yes|no`). Docs `docs/push-relay.md`, test `push-relay.test.ts`
 - `notify.ts` – **the entry point for every notification**: `notifyUsers(adminClient, companyId, type, (locale) => message)` sends over each channel the members turned on (push via `web-push.ts`, email via `smtp.ts` + `notification-email.ts`, which renders the same message as a mail with an "open in VMflow" link). Email uses the SMTP server GoTrue already uses (`SMTP_*` + `SITE_URL` are passed to the functions container); `SMTP_HOST=supabase-mail` (setup placeholder) = no email channel. Adding a channel: `NOTIFICATION_CHANNELS` + a sender in `notify.ts` + a column in the clients
+- `whatsapp/` – Cloud API: `parse.ts` (webhook → events, unknown types kept as `unsupported`), `signature.ts`, `client.ts` (`GRAPH_API_VERSION`; answers are ok / rejected / unknown), `push.ts`. Tests in `whatsapp.test.ts`
 - `smtp.ts` – zero-dependency SMTP client on `Deno.connect`/`startTls` (port 465 implicit TLS, else STARTTLS when offered; never sends a password unencrypted). Stub-server tests in `smtp.test.ts`
 
 ---
@@ -500,6 +536,7 @@ Public routes (no auth check): `/auth/login`, `/auth/register`, `/onboarding/*`
 - `useMdbLog()` – fetches MDB diagnostics history from `mdb_log` table with realtime subscription
 - `useCardAccounts()` – CRUD for prepaid RFID card accounts plus `adjustBalance()` (via the `card_account_topup` RPC, so the ledger always matches) and the per-account transaction history. Exports the unit-tested `extractCardSerials`/`keepsCardSerials` helpers the rename warning uses — dropping the serial from a name orphans the physical card
 - `useActivityLog()` – activity/audit log composable
+- `useWhatsAppInbox()` – shared chat list + unread count, `callWhatsApp()` (maps function errors to `WhatsAppError`), started once in `AppSidebar.vue`; `useWhatsAppChat()` – one chat: paging, realtime, outbox keyed by `client_id`, `held` (reply stopped by `newer_reply`), signed media URLs, read receipts only while the window has focus; `useWhatsAppPresence()` – who else is viewing or typing. The message menu's "Info" (`MessageInfoDialog.vue`, iOS `MessageInfoSheet` in `MessageBubble.swift`, Android `MessageInfoSheet` in `ChatScreen.kt`; all read `whatsapp_message_info`) shows exact times, delivery status times and who in the team read it when; read positions come from `whatsapp_member_seen` (`whatsapp_read_marks`, one row per forward move), sent by web, iOS and Android. Pure helpers in `app/lib/whatsapp.ts`, UI in `components/inbox/`. A received picture can be answered with a drawing on it (pen, arrow, circle, six colours, undo and redo, a select tool to move, recolour or delete a single stroke; burnt into a JPEG that goes out as an image quoting the picture): web `components/inbox/MarkupEditor.vue` + `app/lib/markup.ts` (test `markup.test.ts`), iOS `MarkupEditor`/`Markup` in `ChatMediaViews.swift`, Android `MarkupEditor.kt` (test `MarkupTest.kt`); same tools, colours and line width (1.2 % of the shorter side) on all three
 
 **Refill & insights:**
 - `useRefillWizard()` – multi-step refill tour state: packing → refill → summary; combined/per-machine picking modes, warehouse stock tracking, persistent state for resume. **Packing is one line per machine and product** (`PackLine`: `refill` + `rebuild` units, `slots`, `ticked`, `shortfall`, `max_quantity`; iOS `PackLine`, Android `ui/refill/PackLines.kt`): one tick ("in the box") and one stepper cover the machine's refill of the product and the units for its slot rebuilds (`rebuildPackNeeds` — stock that moves within the machine needs no warehouse stock). `toggleLine` ticks both parts, `setLineQuantity` fills the rebuild first, so packing less takes from the refill first. Ticked lines claim warehouse stock in the order they were ticked (`lineTickSeq`, ties by machine order; Android `SlotChange.commitRebuildInTickOrder`), so a later tick never takes units away from a line already in the box; only ticked units are booked out. Each line reads "needs 9 / 12" (what the product's slots lack / their summed capacity, `refillCapacity`; one "slot 12: 4/4" entry per slot under it when the product sits in several, `refillSlots`) so the refiller can weigh whether a nearly full spiral is worth the trip — the packed amount is the stepper. Product cards in warehouse order (`combinedPackCards`), a box counter (`packBox`) and machines ready, and a confirmation listing the lines not in the box (`openPackLines`; only of machines with at least one ticked line, since an unticked machine was left out on purpose — every machine when nothing is ticked) before the tour starts. A machine's change note (`RefillChangeNote.vue`) is an info-only collapsible banner ("Rebuild 3 slots · 12, 14, 23") plus the spirals to take along. At the machine `RefillRebuildSection.vue` is a tick list (one row per slot: new product, spiral/price/age tags, units going in; iOS `RefillRebuildSection.swift`, Android `RebuildSection`): one tap on the circle marks a slot done, a new price or age limit is confirmed on that tap, and the row opens the removed/filled amounts and "Not possible today", all recorded before `apply_slot_change`; the filled amount is capped by `maxRebuildFilled` (units taken out of the machine's other changed slots + packed − other slots of the product), a skipped source slot is explained (`skippedSourceSlots`), and "rebuilt" needs the price/age confirmation (`needsConfirmation`). Each machine's leftovers are kept in the tour state and booked in one go on the summary step (`RefillTourLeftovers.vue`, `return_slot_change_leftovers`). The `stock_refill_tour` history entry lists the rebuilt slots next to the refilled ones (`rebuild: true`)
@@ -550,6 +587,7 @@ Bar charts (dashboard, machine sales tab, product detail, analytics trend) use `
 - `/refill` – Multi-step guided refill wizard: select warehouse → pack items (combined/per-machine mode) → refill trays → summary with tour stats
 - `/tour-history` – Expandable list of completed refill tours with per-machine details, user names, timestamps
 - `/reports/nayax-reconciliation` – Upload Nayax sales export (.xlsx), wizard with persistent Nayax↔VM mapping (in `vendingMachine.nayax_machine_id`), greedy time-tolerant matcher, three result buckets (matched / missing-in-DB / ghost-in-DB), bulk import of missing as manual sales via `insert_manual_sale`, per-row ghost delete via `delete_sale_and_restore_stock`, CSV diff export. Auditing tagged with `source: nayax_reconciliation` in `activity_log`.
+- `/inbox` – one customer inbox (`components/inbox/InboxView.vue`): WhatsApp chats and the machine page's tickets (fault reports, feedback, product wishes; `useInboxTickets`) in one list (`InboxList.vue`) with status chips (open/unread/done/all) and kind chips (WhatsApp/fault/feedback/wish), detail on the right (`ChatView.vue` or `TicketView.vue`). `?conversation=<id>` opens a chat, `?ticket=f-<id>|w-<id>` a ticket. Pure helpers in `app/lib/inbox.ts`. A chat can be put back on unread (`whatsapp_conversations.marked_unread`, team-wide, set through `whatsapp_update_conversation`, cleared by `whatsapp_member_seen`/`whatsapp_mark_read` when somebody opens it; counts in filters and badges). The sidebar counter is unread chats + new tickets. iOS (`InboxView.swift`, `InboxEntry.list`) and Android (`InboxScreen.kt`, `data/InboxEntries.kt`, test `InboxEntriesTest.kt`) show the same one list with the same filters
 - `/history` – Activity/audit log
 - `/devices` – Admin device management: registered embedded devices table, register new device with provisioning code + QR, pending tokens, delete device
 - `/firmware` – Firmware version management: upload .bin files + import from GitHub releases, deploy OTA to devices, delete versions
@@ -589,6 +627,8 @@ Slot re-assignment: `app/lib/__tests__/slotChange.test.ts`, `app/components/__te
 
 Warehouse ordering: `app/lib/__tests__/orderSuggestion.test.ts`, `app/components/__tests__/WarehouseOrderTab.test.ts`; DB side `Docker/supabase/tests/purchase_ordering.test.sql`; iOS port `ios/HostTests/OrderSuggestion/run.sh` and Android `OrderSuggestionTest.kt` (same cases as the web test). The `Android Check` workflow builds the app and runs its unit tests on every PR touching `android/`.
 
+WhatsApp: `app/lib/__tests__/whatsapp.test.ts`, `app/components/__tests__/WhatsAppChat.test.ts` and `WhatsAppCard.test.ts`; DB side `Docker/supabase/tests/whatsapp_inbox.test.sql` (company isolation, two people in one chat) and `whatsapp_read_marks.test.sql` (who read how far, status times), `whatsapp_machine_ref.test.sql` (the poster's `#<machine code>` in the prefilled text assigns the chat), `whatsapp_templates.test.sql` (templates after the 24 h window, retry, no worker job); Deno `_shared/whatsapp/templates.test.ts`; worker `Docker/whatsapp-worker/worker.test.ts` (needs ffmpeg, so run it in the worker image); iOS `ios/HostTests/WhatsApp/run.sh`, Android `WhatsAppLogicTest.kt` and `ChatStoreTest.kt` (the same rules as `app/lib/whatsapp.ts`, keep the three in step). Android push needs the four `FIREBASE_*` build values (`android/README.md`); without them the app builds and runs, only without push.
+
 Firmware host-side tests need no board and compile the real sources:
 - `mdb-slave-esp32s3/test/rfid/run.sh` — the F02DC frame parser
   (`main/rfid_reader.c` against a few ESP-IDF stubs): framing, XOR validation,
@@ -599,5 +639,12 @@ Firmware host-side tests need no board and compile the real sources:
 - `mdb-slave-esp32s3/test/cred_backup/run.sh` — `main/cred_backup_format.h`:
   round trip, erased/torn/bit-flipped images are rejected, identical content
   gives identical bytes (no needless flash rewrite).
+
+Board hardware test (flashed, not host-side): `mdb-slave-esp32s3/hwtest/lte-addon/` — standalone
+ESP-IDF app for the SIM7080G LTE add-on on the WROOM-1U's J2 (GPIO42 detect, 41 PWRKEY, 40 TX,
+39 RX). Runs detect → PWRKEY/AT → identity/VBAT → SIM → registration → signal → data (modem-internal
+CNACT, DNS, ping, TCP) and prints a German PASS/FAIL report, then an AT terminal on the USB console.
+Core IDF components only, so it builds offline (`espressif/idf:v5.5.1` image works in the cloud
+sandbox where the component registry is blocked). Same partition layout as production; NVS untouched.
 
 Edge function tests (Deno): `Docker/supabase/functions/mqtt-webhook/*.test.ts` (`mdb-log`, `suppress`, `slot-offset`, `tray-mapping`, `stock-urgency`, `product-stock`, `card-payload`) and `Docker/supabase/functions/_shared/*.test.ts` (`notification-i18n`, `notification-settings`, `notification-email`, `smtp`, `scale`, `mqtt-publish` — the last drives the publisher against an in-process stub broker), run with `deno test -A` from the respective directory

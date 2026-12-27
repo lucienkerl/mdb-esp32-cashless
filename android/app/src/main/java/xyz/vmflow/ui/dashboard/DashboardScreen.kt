@@ -21,8 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,14 +56,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import xyz.vmflow.R
 import xyz.vmflow.data.ActivityFeedBuilder
 import xyz.vmflow.data.DashboardKpis
+import xyz.vmflow.data.InboxCounter
 import xyz.vmflow.models.MachineWithStats
 import xyz.vmflow.ui.common.dayLabel
+import xyz.vmflow.ui.settings.PushPermissionPrompt
 import xyz.vmflow.ui.theme.OnlineGreen
 import xyz.vmflow.ui.theme.StockOrange
 import xyz.vmflow.ui.theme.StockRed
@@ -74,6 +82,8 @@ private val SectionPadding = Modifier.padding(horizontal = 16.dp)
 fun DashboardScreen(
     onNavigateToMachine: (String) -> Unit,
     onNavigateToDeals: () -> Unit,
+    onNavigateToInbox: () -> Unit,
+    onNavigateToNotifications: () -> Unit,
     onLogout: () -> Unit,
     viewModel: DashboardViewModel = viewModel()
 ) {
@@ -85,6 +95,14 @@ fun DashboardScreen(
         }
     }
     var expandedIds by remember { mutableStateOf(setOf<String>()) }
+
+    val inboxCount by InboxCounter.count.collectAsState()
+    val whatsAppUnread by InboxCounter.whatsAppUnread.collectAsState()
+    LifecycleResumeEffect(Unit) {
+        val refresh = scope.launch { InboxCounter.refresh() }
+        onPauseOrDispose { refresh.cancel() }
+    }
+    PushPermissionPrompt()
 
     Scaffold(
         topBar = {
@@ -102,10 +120,30 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onNavigateToInbox) {
+                        BadgedBox(badge = {
+                            if (inboxCount > 0) Badge { Text(if (inboxCount > 99) "99+" else "$inboxCount") }
+                        }) {
+                            Icon(
+                                Icons.Outlined.Inbox,
+                                contentDescription = if (inboxCount > 0) {
+                                    stringResource(R.string.inbox_open_count, inboxCount)
+                                } else {
+                                    stringResource(R.string.inbox_title)
+                                },
+                            )
+                        }
+                    }
                     IconButton(onClick = onNavigateToDeals) {
                         Icon(
                             Icons.Filled.LocalOffer,
                             contentDescription = stringResource(R.string.deals_open),
+                        )
+                    }
+                    IconButton(onClick = onNavigateToNotifications) {
+                        Icon(
+                            Icons.Outlined.Notifications,
+                            contentDescription = stringResource(R.string.notif_title),
                         )
                     }
                     IconButton(onClick = {
@@ -145,6 +183,17 @@ fun DashboardScreen(
                     contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    // A customer waiting for an answer comes before today's numbers.
+                    if (whatsAppUnread > 0) {
+                        item(key = "whatsapp-banner") {
+                            DashboardBanner(
+                                icon = Icons.Filled.Forum,
+                                text = pluralStringResource(R.plurals.dashboard_whatsapp_unread, whatsAppUnread, whatsAppUnread),
+                                onClick = onNavigateToInbox,
+                                modifier = SectionPadding,
+                            )
+                        }
+                    }
                     if (uiState.newDealsCount > 0) {
                         item(key = "deals-banner") {
                             NewDealsBanner(
@@ -306,7 +355,16 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun NewDealsBanner(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NewDealsBanner(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) =
+    DashboardBanner(Icons.Filled.LocalOffer, pluralDealsLabel(count), onClick, modifier)
+
+@Composable
+private fun DashboardBanner(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -317,13 +375,13 @@ private fun NewDealsBanner(count: Int, onClick: () -> Unit, modifier: Modifier =
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Filled.LocalOffer,
+            imageVector = icon,
             contentDescription = null,
             tint = OnlineGreen,
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = pluralDealsLabel(count),
+            text = text,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = OnlineGreen,

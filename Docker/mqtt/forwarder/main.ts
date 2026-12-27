@@ -1,5 +1,6 @@
 import mqtt from "npm:mqtt@5";
 import { encodeBase64 } from "jsr:@std/encoding/base64";
+import { type ForwardResult, Inbox } from "./inbox.ts";
 
 const MQTT_HOST = Deno.env.get("MQTT_HOST") ?? "broker";
 const MQTT_USER = Deno.env.get("MQTT_ADMIN_USER") ?? "admin";
@@ -7,6 +8,9 @@ const MQTT_PASS = Deno.env.get("MQTT_ADMIN_PASS") ?? "admin";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("MQTT_WEBHOOK_SECRET") ?? "";
 const DLQ_PATH = Deno.env.get("DLQ_PATH") ?? "/data/dlq.db";
+// A sale also sends its push and email notifications before it answers, so this
+// is generous; it only has to catch a request that would never come back.
+const WEBHOOK_TIMEOUT_MS = 60_000;
 
 function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -52,47 +56,13 @@ function isLiveOnlyTopic(topic: string): boolean {
   return topic.endsWith("/mdb-trace") || topic.endsWith("/io");
 }
 
-// Deno KV is the local dead-letter queue. When a webhook call fails with a
-// retryable error (5xx, network) we persist the (topic, payload, attempt,
-// last_error, first_seen) tuple so a separate drain loop can retry it later.
-// KV writes go to DLQ_PATH which is a persistent Docker volume, so the DLQ
-// survives forwarder restarts and longer Supabase outages than the broker's
-// retention window.
+// Messages are stored here before they are acknowledged, and stay until the
+// webhook took them (see inbox.ts). DLQ_PATH is on a persistent Docker volume,
+// so they survive forwarder restarts and Supabase outages longer than the
+// broker's retention window.
 const kv = await Deno.openKv(DLQ_PATH);
 
-interface DlqEntry {
-  topic: string;
-  payload_b64: string;
-  first_seen: number;
-  last_attempt: number;
-  attempts: number;
-  last_error: string;
-}
-
-async function enqueueDlq(topic: string, payload_b64: string, err: string) {
-  const id = `${Date.now()}-${crypto.randomUUID()}`;
-  const entry: DlqEntry = {
-    topic,
-    payload_b64,
-    first_seen: Date.now(),
-    last_attempt: Date.now(),
-    attempts: 1,
-    last_error: err,
-  };
-  await kv.set(["dlq", id], entry);
-  console.warn(`DLQ enqueue ${topic} id=${id} err=${err}`);
-}
-
-// Retryable = transient infrastructure errors. 4xx responses indicate a
-// permanent issue (bad payload, missing device) — retrying won't help, so
-// we drop those. 5xx / network / timeout all go to DLQ.
-function isRetryable(status: number | null): boolean {
-  if (status === null) return true; // network / fetch threw
-  if (status >= 500) return true;
-  return false;
-}
-
-async function forward(topic: string, payload_b64: string): Promise<{ ok: boolean; status: number | null; error?: string }> {
+async function forward(topic: string, payload_b64: string): Promise<ForwardResult> {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/mqtt-webhook`, {
       method: "POST",
@@ -101,8 +71,12 @@ async function forward(topic: string, payload_b64: string): Promise<{ ok: boolea
         "X-Webhook-Secret": WEBHOOK_SECRET,
       },
       body: JSON.stringify({ topic, payload: payload_b64 }),
+      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
-    if (res.ok) return { ok: true, status: res.status };
+    if (res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return { ok: true, status: res.status };
+    }
     const body = await res.text().catch(() => "<no body>");
     return { ok: false, status: res.status, error: `HTTP ${res.status}: ${body.slice(0, 200)}` };
   } catch (err) {
@@ -110,58 +84,25 @@ async function forward(topic: string, payload_b64: string): Promise<{ ok: boolea
   }
 }
 
-// DLQ drain loop. Runs every 30s, replaying oldest entries first. On
-// success the entry is removed; on failure attempts++ and last_error is
-// updated. We cap retries at 500 attempts (~1 week at 30s) to prevent
-// malformed entries from looping forever.
-async function drainDlq() {
+const inbox = new Inbox(kv, forward, isIgnoredTopic);
+
+async function drainLoop() {
   while (true) {
     try {
-      const now = Date.now();
-      const entries = kv.list<DlqEntry>({ prefix: ["dlq"] });
-      let drained = 0;
-      let dropped = 0;
-      for await (const { key, value } of entries) {
-        // Drop stale DLQ entries whose topic is now on the ignore list —
-        // otherwise they would keep retrying forever after a hot-fix
-        // adds a prefix to IGNORED_TOPIC_PREFIXES.
-        if (isIgnoredTopic(value.topic)) {
-          await kv.delete(key);
-          dropped++;
-          continue;
-        }
-
-        // Exponential backoff capped at 5min: retry after 5s, 10s, 20s, ..., 5min.
-        const sinceLast = now - value.last_attempt;
-        const backoffMs = Math.min(300_000, 5000 * Math.pow(2, Math.min(value.attempts, 6)));
-        if (sinceLast < backoffMs) continue;
-
-        const { ok, status, error } = await forward(value.topic, value.payload_b64);
-        if (ok) {
-          await kv.delete(key);
-          drained++;
-        } else if (!isRetryable(status) || value.attempts >= 500) {
-          console.error(`DLQ drop ${value.topic} after ${value.attempts} attempts: ${error}`);
-          await kv.delete(key);
-          dropped++;
-        } else {
-          const updated: DlqEntry = {
-            ...value,
-            attempts: value.attempts + 1,
-            last_attempt: now,
-            last_error: error ?? "unknown",
-          };
-          await kv.set(key, updated);
-        }
-      }
-      if (drained || dropped) {
-        console.log(`DLQ drain: sent=${drained} dropped=${dropped}`);
-      }
+      const { sent, dropped } = await inbox.drain();
+      if (sent || dropped) console.log(`DLQ drain: sent=${sent} dropped=${dropped}`);
     } catch (err) {
       console.error("DLQ drain loop error:", errMessage(err));
     }
     await new Promise((r) => setTimeout(r, 30_000));
   }
+}
+
+try {
+  const replayed = await inbox.replayInterrupted();
+  if (replayed) console.log(`Replayed ${replayed} message(s) interrupted by the last stop`);
+} catch (err) {
+  console.error("Replay of interrupted messages failed:", errMessage(err));
 }
 
 const client = mqtt.connect(`mqtt://${MQTT_HOST}:1883`, {
@@ -181,30 +122,35 @@ client.on("connect", (connack: { sessionPresent: boolean }) => {
   });
 });
 
-client.on("message", async (topic: string, payload: Buffer) => {
-  if (isIgnoredTopic(topic)) return;
-  const payload_b64 = encodeBase64(new Uint8Array(payload));
+async function forwardLive(topic: string, payload_b64: string) {
   const { ok, status, error } = await forward(topic, payload_b64);
-  const liveOnly = isLiveOnlyTopic(topic);
-  if (ok) {
-    if (!liveOnly) console.log(`${topic} -> ${status}`);
-    return;
+  if (!ok) console.warn(`${topic} -> ${status ?? "ERR"} (live-only, dropping): ${error}`);
+}
+
+// mqtt.js sends the PUBACK when handleMessage calls back. (A "message" listener
+// would not do: the ACK does not wait for it.) An error means no ACK, so the
+// broker delivers the message again after the next reconnect.
+client.handleMessage = (packet, callback) => {
+  const topic = packet.topic.toString();
+  if (isIgnoredTopic(topic)) return callback();
+  const payload = typeof packet.payload === "string" ? new TextEncoder().encode(packet.payload) : new Uint8Array(packet.payload);
+  const payload_b64 = encodeBase64(payload);
+  if (isLiveOnlyTopic(topic)) {
+    forwardLive(topic, payload_b64);
+    return callback();
   }
-  if (liveOnly) {
-    console.warn(`${topic} -> ${status ?? "ERR"} (live-only, dropping): ${error}`);
-    return;
-  }
-  if (!isRetryable(status)) {
-    console.warn(`${topic} -> ${status} (permanent, dropping): ${error}`);
-    return;
-  }
-  console.error(`${topic} -> ${status ?? "ERR"} (retryable, to DLQ): ${error}`);
-  await enqueueDlq(topic, payload_b64, error ?? "unknown");
-});
+  inbox.accept(topic, payload_b64).then(
+    () => callback(),
+    (err) => {
+      console.error(`${topic} not acknowledged: ${errMessage(err)}`);
+      callback(err instanceof Error ? err : new Error(String(err)));
+    },
+  );
+};
 
 client.on("error", (err: Error) => console.error("MQTT error:", err));
 client.on("reconnect", () => console.log("Reconnecting to MQTT..."));
 client.on("close", () => console.log("MQTT connection closed"));
 
-// Start DLQ drain loop (fire-and-forget — runs for the lifetime of the process)
-drainDlq();
+// Retry loop (fire-and-forget — runs for the lifetime of the process)
+drainLoop();

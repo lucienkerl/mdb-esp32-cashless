@@ -193,6 +193,12 @@ private data class ReviewRowState(
     val trayId: String,
     val machineName: String,
     val slotNumber: Int,
+    /**
+     * The slot's capacity (spiral depth), shown under the slot badge so the
+     * driver can judge whether a candidate fits. `null` when the tray is not
+     * in the machine's tray set — the badge then shows the number alone.
+     */
+    val capacity: Int?,
     val reason: ReplacementReason,
     /**
      * The product sitting in the slot now, already resolved: a missing name
@@ -240,6 +246,12 @@ private fun reviewRows(uiState: RefillUiState): List<ReviewRowState> {
             trayId = suggestion.trayId,
             machineName = suggestion.machineName,
             slotNumber = suggestion.slotNumber,
+            capacity = uiState.machines
+                .find { it.machine.id == suggestion.machineId }
+                ?.trays
+                ?.find { it.tray.id == suggestion.trayId }
+                ?.tray
+                ?.capacity,
             reason = suggestion.reason,
             currentProductLabel = suggestion.currentProductName?.takeIf { it.isNotBlank() }
                 ?: context.getString(
@@ -318,7 +330,7 @@ private fun ReplacementCard(
                 // name, and a centred badge would then float.
                 verticalAlignment = Alignment.Top
             ) {
-                SlotBadge(slotNumber = row.slotNumber, color = reasonColor)
+                SlotBadge(slotNumber = row.slotNumber, capacity = row.capacity, color = reasonColor)
                 Spacer(modifier = Modifier.width(12.dp))
                 ProductImage(
                     imagePath = row.currentProductImage,
@@ -424,15 +436,39 @@ private fun ReplacementCard(
  * a pale red would not carry.
  *
  * A bare number reads as "5" to a screen reader, so the badge is relabelled
- * "Slot 5" — the existing string, reused as-is.
+ * "Slot 5" (or "Slot 5, holds 8" when the capacity is shown under it).
  */
 @Composable
-private fun SlotBadge(slotNumber: Int, color: Color) {
-    val label = stringResource(R.string.machine_card_unassigned_slot, slotNumber)
+private fun SlotBadge(slotNumber: Int, capacity: Int?, color: Color) {
+    val label = if (capacity != null) {
+        stringResource(R.string.refill_review_slot_capacity_a11y, slotNumber, capacity)
+    } else {
+        stringResource(R.string.machine_card_unassigned_slot, slotNumber)
+    }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clearAndSetSemantics { contentDescription = label }
+    ) {
+        SlotBadgeCircle(slotNumber = slotNumber, color = color)
+        // iOS `ReviewStepView.replacementCard`: "holds 8" under the badge.
+        capacity?.let {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(R.string.refill_review_slot_capacity, it),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+@Composable
+private fun SlotBadgeCircle(slotNumber: Int, color: Color) {
     Surface(
         modifier = Modifier
-            .defaultMinSize(minWidth = 28.dp, minHeight = 28.dp)
-            .clearAndSetSemantics { contentDescription = label },
+            .defaultMinSize(minWidth = 28.dp, minHeight = 28.dp),
         shape = RoundedCornerShape(percent = 50),
         color = color
     ) {

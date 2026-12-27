@@ -8,10 +8,10 @@ so MCP clients such as OpenClaw can auto-discover and call it as tools.
 ## Files
 
 - `server.py` — FastMCP `from_openapi` server. Loads the OpenAPI spec, forwards the
-  inbound client's `X-API-Key` per request to the upstream API, applies the tool
-  deny-list, serves Streamable HTTP at `$MCP_PATH`.
+  inbound client's `X-API-Key` per request to the upstream API, caps reads at 20 rows
+  unless the client passes `limit`, returns created rows, applies the tool deny-list, serves Streamable HTTP at `$MCP_PATH`.
 - `Dockerfile` — `python:3.12-slim` + `fastmcp`/`httpx`/`pyyaml`.
-- `test_bridge.py` — smoke test for tool generation + the safety deny-list.
+- `test_bridge.py` — smoke test for tool generation, the safety deny-list and sample calls.
 
 ## Config (env)
 
@@ -33,7 +33,7 @@ docker build -t vmflow-mcp-bridge .
 docker run -d --name mcp-test -p 18080:8080 \
   -v "$PWD/../supabase/functions/api-v1/openapi.yaml:/app/openapi.yaml:ro" \
   -v "$PWD/test_bridge.py:/app/test_bridge.py:ro" vmflow-mcp-bridge
-docker exec mcp-test python test_bridge.py                  # default: 15 tools
-docker exec -e MCP_READONLY=true mcp-test python test_bridge.py   # readonly: 11 tools
+docker exec mcp-test python test_bridge.py                  # default: 45 tools
+docker exec -e MCP_READONLY=true mcp-test python test_bridge.py   # readonly: 39 tools
 docker rm -f mcp-test
 ```

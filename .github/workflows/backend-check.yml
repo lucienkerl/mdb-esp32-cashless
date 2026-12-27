@@ -1,0 +1,70 @@
+name: Backend Check
+
+# Runs the Deno tests, applies every migration to an empty database and runs the
+# SQL tests, on every pull request that touches the backend.
+on:
+  pull_request:
+    paths:
+      - 'Docker/supabase/**'
+      - 'Docker/mqtt/forwarder/**'
+      - '.github/workflows/backend-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deno:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      # The WhatsApp worker tests convert real voice messages and videos, like
+      # the worker image does (it ships ffmpeg too).
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      # Each function has its own deno.json, so every directory with tests is a
+      # run of its own. sync-softap-password needs a running backend: see below.
+      # --no-lock: esm.sh rebuilds files under the same URL, which breaks the hashes
+      # in the few committed lock files.
+      - name: Deno tests
+        run: |
+          fail=0
+          for dir in $(git ls-files 'Docker/*.test.ts' | xargs -n1 dirname | sort -u | grep -v '/sync-softap-password$'); do
+            echo "::group::$dir"
+            (cd "$dir" && deno test --no-lock -A --unstable-kv ./*.test.ts) || { fail=1; echo "::error::Deno tests failed in $dir"; }
+            echo "::endgroup::"
+          done
+          exit $fail
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: supabase/setup-cli@v1
+        with:
+          # The last 2.x: 3.x rejects the [inbucket] section in config.toml.
+          version: 2.122.1
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Start Supabase and apply all migrations
+        working-directory: Docker/supabase
+        run: supabase start -x studio,imgproxy,logflare,vector,mailpit,postgres-meta,supavisor
+
+      - name: SQL tests
+        run: bash Docker/supabase/tests/run-sql-tests.sh
+
+      - name: Tests against the running functions
+        working-directory: Docker/supabase/functions/sync-softap-password
+        run: deno test --no-lock -A

@@ -19,18 +19,26 @@ interface NotifyParams {
   preview: string
 }
 
+export interface InboxBadges {
+  /** Open tickets plus WhatsApp chats with unread messages. */
+  badge?: number
+  /** Open tickets only, for an app without the WhatsApp inbox (push-capabilities.ts). */
+  badgeWithoutWhatsapp?: number
+}
+
 /**
- * Count all currently-open inbox tickets across BOTH source tables for a
- * company. Used as the iOS app icon badge value. Failures fall back to
- * `undefined` (badge stays unchanged) so a transient query error never
+ * The iOS app icon badge: all currently-open inbox tickets across BOTH source
+ * tables for a company, plus the WhatsApp chats with unread messages (the
+ * count without the chats goes to apps that have no WhatsApp inbox). A failed
+ * query leaves both unset (badge stays unchanged) so a transient error never
  * blocks the push from going out.
  */
-export async function getOpenInboxCount(
+export async function getInboxBadges(
   adminClient: SupabaseClient,
   companyId: string,
-): Promise<number | undefined> {
+): Promise<InboxBadges> {
   try {
-    const [fbRes, wishRes] = await Promise.all([
+    const [fbRes, wishRes, chatRes] = await Promise.all([
       adminClient
         .from('machine_feedback')
         .select('id', { count: 'exact', head: true })
@@ -41,13 +49,18 @@ export async function getOpenInboxCount(
         .select('id', { count: 'exact', head: true })
         .eq('company_id', companyId)
         .eq('status', 'new'),
+      adminClient
+        .from('whatsapp_conversations')
+        .select('id', { count: 'exact', head: true })
+        .eq('company_id', companyId)
+        .or('unread_count.gt.0,marked_unread.is.true'),
     ])
-    const fbCount = fbRes.count ?? 0
-    const wishCount = wishRes.count ?? 0
-    return fbCount + wishCount
+    if (fbRes.error || wishRes.error) throw fbRes.error ?? wishRes.error
+    const tickets = (fbRes.count ?? 0) + (wishRes.count ?? 0)
+    return { badge: tickets + (chatRes.count ?? 0), badgeWithoutWhatsapp: tickets }
   } catch (err) {
     console.warn('[inbox-notify] open-count query failed:', err)
-    return undefined
+    return {}
   }
 }
 
@@ -103,9 +116,9 @@ export async function notifyInbox(params: NotifyParams): Promise<void> {
   const { adminClient, companyId, machineId, kind, preview } = params
 
   // Fire-and-forget the auxiliary lookups in parallel.
-  const [machineName, badge] = await Promise.all([
+  const [machineName, badges] = await Promise.all([
     getMachineName(adminClient, machineId),
-    getOpenInboxCount(adminClient, companyId),
+    getInboxBadges(adminClient, companyId),
   ])
 
   const { title, body } = formatPush(kind, machineName)
@@ -121,7 +134,7 @@ export async function notifyInbox(params: NotifyParams): Promise<void> {
     await notifyUsers(adminClient, companyId, 'inbox', () => ({
       title,
       body: finalBody,
-      badge,
+      ...badges,
       link: '/inbox',
       data: {
         type: 'inbox',

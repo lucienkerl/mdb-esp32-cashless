@@ -1,0 +1,93 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow uses the camera to scan QR codes and product barcodes, to take product photos and to send photos and videos to customers."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow nutzt die Kamera, um QR-Codes und Produkt-Barcodes zu scannen, Produktfotos aufzunehmen und Fotos und Videos an Kunden zu senden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow utilise l'appareil photo pour scanner des QR codes et des codes-barres, prendre des photos de produits et envoyer des photos et vidéos aux clients."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow gebruikt de camera om QR-codes en barcodes te scannen, productfoto's te maken en foto's en video's naar klanten te sturen."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow uses the microphone to record voice messages and videos you send to customers."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow nutzt das Mikrofon, um Sprachnachrichten und Videos aufzunehmen, die du an Kunden sendest."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow utilise le micro pour enregistrer les messages vocaux et les vidéos que vous envoyez aux clients."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow gebruikt de microfoon om spraakberichten en video's op te nemen die u naar klanten stuurt."
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow saves photos and videos from chats to your library when you choose to."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow speichert Fotos und Videos aus Chats in deiner Mediathek, wenn du das auswählst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow enregistre des photos et vidéos des discussions dans votre photothèque lorsque vous le demandez."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "VMflow bewaart foto's en video's uit chats in uw bibliotheek wanneer u daarvoor kiest."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

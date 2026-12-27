@@ -7,6 +7,7 @@ struct DashboardView: View {
     @EnvironmentObject var auth: AuthService
     @StateObject private var viewModel = DashboardViewModel()
     @EnvironmentObject private var realtime: RealtimeService
+    @ObservedObject private var whatsApp = WhatsAppService.shared
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     /// Selected date for chart drag-to-scrub. nil = no tooltip visible.
@@ -38,6 +39,8 @@ struct DashboardView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                whatsAppBanner
+
                 newDealsBanner
 
                 // KPI Cards
@@ -111,6 +114,45 @@ struct DashboardView: View {
     }
 
     // MARK: - New deals banner
+
+    /// Unread WhatsApp chats, right at the top: a customer waiting for an
+    /// answer matters more than today's numbers. Opens the inbox on WhatsApp.
+    @ViewBuilder
+    private var whatsAppBanner: some View {
+        let unread = WhatsApp.unreadChats(whatsApp.conversations)
+        if whatsApp.isAvailable && unread > 0 {
+            Button {
+                UserDefaults.standard.set(InboxView.Segment.whatsapp.rawValue, forKey: InboxView.segmentKey)
+                onNavigate(.inbox)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                        .foregroundStyle(.green)
+                    Text(unread == 1
+                        ? String(localized: "1 unread WhatsApp chat")
+                        : String(localized: "\(unread) unread WhatsApp chats"))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundStyle(.green.opacity(0.7))
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(.green.opacity(0.12))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .stroke(.green.opacity(0.3), lineWidth: 1)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Opens the WhatsApp inbox"))
+        }
+    }
 
     /// Green banner shown when the daily refresh brought in new/unhandled deals.
     /// Tapping deep-links into Deals so the user can pin or archive them.

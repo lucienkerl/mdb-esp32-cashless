@@ -9,5 +9,10 @@
 		<string>webcredentials:app.kerl-handel.de</string>
 		<string>webcredentials:app-test.kerl-handel.de</string>
 	</array>
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+		<string>$(AppIdentifierPrefix)de.kerl-handel.app.push</string>
+	</array>
 </dict>
 </plist>

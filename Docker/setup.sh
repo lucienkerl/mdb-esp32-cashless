@@ -530,6 +530,16 @@ VAPID_SUBJECT=${VAPID_SUBJECT}
 GITHUB_FIRMWARE_REPO=
 
 ##########
+# WhatsApp inbox: limits for all companies on this server
+# (docs/integrations/whatsapp.md)
+#########
+
+WHATSAPP_ENABLED=true
+WHATSAPP_WORKER_CONCURRENCY=2
+WHATSAPP_JOBS_PER_COMPANY=1
+WHATSAPP_MAX_STORAGE_MB_PER_COMPANY=0
+
+##########
 # Frontend Environment Indicator
 # Empty / "prod" / "production" → no banner. Otherwise → banner with this name.
 # Color: red, amber, orange, purple, blue (default: amber)
@@ -731,5 +741,8 @@ echo -e "  2. Configure a reverse proxy (Caddy or Nginx) — see PROD.md"
 if [ "$CONFIGURE_SMTP" = false ]; then
 echo -e "  3. ${YELLOW}Configure SMTP in .env before going to production${NC}"
 fi
+echo -e "  4. Push for the iOS/Android apps, once ${CYAN}${SUPABASE_PUBLIC_URL}${NC} is reachable:"
+echo -e "     ${CYAN}bash push-relay.sh register${NC}  (VMflow Push Relay, no Apple/Firebase keys needed —"
+echo -e "     docs/push-relay.md; update.sh offers it too)"
 echo
 info "Done! See PROD.md for reverse proxy setup, MQTT hardening, and backups."

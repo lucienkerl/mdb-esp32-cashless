@@ -45,6 +45,15 @@ dump_looks_like_sql "$HERE/fixtures/backslash-dump.sql";       check_rc "backsla
 check "truncate stmt" "$(build_truncate_stmt 'public.a, public.b')" \
   "TRUNCATE public.a, public.b, auth.users CASCADE;"
 
+# --- keep lists (same helpers as sync-prod-to-test.sh) ---
+valid_keep_list "push_subscriptions whatsapp_%";  check_rc "keep list valid"            "$?" "0"
+valid_keep_list "push_subscriptions; drop";       check_rc "keep list rejects ;"         "$?" "1"
+check "dump args" "$(build_keep_dump_args 'push_subscriptions whatsapp_%')" \
+  "--exclude-table-data='public.push_subscriptions' --exclude-table-data='public.whatsapp_*'"
+check "like array escapes _" "$(sql_like_array 'push_subscriptions whatsapp_%')" \
+  "ARRAY['push\_subscriptions','whatsapp\_%']::text[]"
+check "defaults are valid" "$(valid_keep_list "$SYNC_KEEP_TABLES_DEFAULT $SYNC_KEEP_COMPANY_COLUMNS_DEFAULT"; echo $?)" "0"
+
 echo "----"
 echo "passed: $pass, failed: $fail"
 [[ "$fail" -eq 0 ]]

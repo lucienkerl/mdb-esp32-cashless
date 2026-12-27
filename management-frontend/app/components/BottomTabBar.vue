@@ -11,6 +11,7 @@ import { useSidebar } from '@/components/ui/sidebar'
 const route = useRoute()
 const { toggleSidebar } = useSidebar()
 const { t } = useI18n()
+const { unread } = useWhatsAppInbox()
 
 const tabs = [
   { label: 'nav.dashboard', icon: IconDashboard, to: '/' },
@@ -46,7 +47,10 @@ const isMoreActive = computed(() => !tabs.some((t) => isActive(t.to)))
         :class="isMoreActive ? 'text-primary font-medium' : 'text-muted-foreground'"
         @click="toggleSidebar()"
       >
-        <IconMenu2 class="size-5" :stroke-width="isMoreActive ? 2.2 : 1.5" />
+        <span class="relative">
+          <IconMenu2 class="size-5" :stroke-width="isMoreActive ? 2.2 : 1.5" />
+          <span v-if="unread" class="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-semibold text-white">{{ unread }}</span>
+        </span>
         <span>{{ t('common.more') }}</span>
       </button>
     </div>

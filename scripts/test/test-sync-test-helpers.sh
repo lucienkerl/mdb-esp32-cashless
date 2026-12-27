@@ -50,10 +50,23 @@ domain_in_url "https://test.vmflow.example" "test.vmflow.example"; check_rc "dom
 domain_in_url "https://prod.vmflow.example" "test.vmflow.example"; check_rc "domain mismatch"    "$?" "1"
 domain_in_url "https://test.vmflow.example" "";                    check_rc "empty domain rc=1"  "$?" "1"
 
-# --- migrations_match (Guard C decision): args = prod_max prod_count test_max test_count ---
-migrations_match "20260608_x" "100" "20260608_x" "100"; check_rc "migrations equal"        "$?" "0"
-migrations_match "20260608_x" "100" "20260608_x" "99";  check_rc "migrations count differs" "$?" "1"
-migrations_match "20260608_x" "100" "20260607_y" "100"; check_rc "migrations max differs"   "$?" "1"
+# --- migrations_compare (Guard C decision): args = prod names, test names ---
+out="$(migrations_compare $'m1\nm2' $'m2\nm1')";      check_rc "migrations equal"           "$?" "0"; check "equal: no output" "$out" ""
+out="$(migrations_compare $'m1\nm2' $'m1\nm2\nm3')";  check_rc "test ahead rc=2"            "$?" "2"; check "test ahead lists extra" "$out" "m3"
+out="$(migrations_compare $'m1\nm2\nm3' $'m1\nm2')";  check_rc "prod ahead rc=1"            "$?" "1"; check "prod ahead lists missing" "$out" "m3"
+out="$(migrations_compare $'m1\nm3' $'m1\nm2')";      check_rc "diverged counts as prod ahead" "$?" "1"; check "diverged lists prod-only" "$out" "m3"
+
+# --- keep lists ---
+valid_keep_list "push_subscriptions whatsapp_%";  check_rc "keep list valid"              "$?" "0"
+valid_keep_list "push_subscriptions; drop";       check_rc "keep list rejects ;"           "$?" "1"
+valid_keep_list "Companies";                      check_rc "keep list rejects uppercase"   "$?" "1"
+valid_keep_list "a'b";                            check_rc "keep list rejects quote"       "$?" "1"
+check "dump args" "$(build_keep_dump_args 'push_subscriptions whatsapp_%')" \
+  "--exclude-table-data='public.push_subscriptions' --exclude-table-data='public.whatsapp_*'"
+check "like array escapes _" "$(sql_like_array 'push_subscriptions whatsapp_%')" \
+  "ARRAY['push\_subscriptions','whatsapp\_%']::text[]"
+check "name array" "$(sql_name_array 'a b')" "ARRAY['a','b']::text[]"
+check "defaults are valid" "$(valid_keep_list "$SYNC_KEEP_TABLES_DEFAULT $SYNC_KEEP_COMPANY_COLUMNS_DEFAULT"; echo $?)" "0"
 
 echo "----"
 echo "passed: $pass, failed: $fail"

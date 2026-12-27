@@ -397,7 +397,8 @@
         '<div class="spinner"></div>' +
         '<h2 style="margin-top:14px">Establishing mobile connection…</h2>' +
         '<p class="muted" style="margin-top:6px">The modem is attaching to the cellular network and obtaining an IP address. This can take up to 60 seconds.</p>' +
-      '</div>'
+      '</div>' +
+      lteModePanel()
     );
   }
 
@@ -431,6 +432,37 @@
     );
   }
 
+  /* LTE mode switch: the APN form is gone once an APN is saved, so this is
+   * the place to change Auto/LTE-M/NB-IoT afterwards (registration, while
+   * registering, after the claim). Saves the mode (APN and PIN stay) and
+   * reboots. Shown only when an APN is saved (mode_cfg > 0). */
+  function lteModePanel() {
+    var cell = lastInfo && lastInfo.uplink && lastInfo.uplink.cellular;
+    if (!cell || !cell.mode_cfg) return "";
+    var cfg = cell.mode_cfg;
+    var opt = function (v, label) {
+      return '<option value="' + v + '"' + (cfg === v ? ' selected' : '') + '>' + label + '</option>';
+    };
+    var now = (cell.registered && cell.mode && cell.mode !== "Auto")
+      ? 'Connected via ' + escapeHtml(cell.mode) + '. ' : '';
+    return (
+      '<div class="panel" id="form_mode" style="text-align:left;padding:14px;margin-top:14px">' +
+        '<strong>LTE mode</strong>' +
+        '<p class="muted" style="font-size:12px;margin:4px 0 10px">' +
+          now + 'Changing the mode keeps the APN and reboots the device.' +
+        '</p>' +
+        '<select id="i_mode_claim">' +
+          opt(3, "Auto (LTE-M + NB-IoT)") + opt(1, "LTE-M (Cat-M1)") + opt(2, "NB-IoT") +
+        '</select>' +
+        '<div class="err-banner"></div>' +
+        '<button type="button" id="mode_submit" style="margin-top:10px">Apply &amp; reboot</button>' +
+      '</div>'
+    );
+  }
+  function bindLteMode() {
+    if (el("mode_submit")) el("mode_submit").onclick = submitLteMode;
+  }
+
   function viewClaim() {
     /* NB-IoT warning. NB-IoT round-trips are 1.5–10 s; a TLS handshake
      * to a Cloudflare-fronted endpoint typically needs 3 round-trips
@@ -446,10 +478,10 @@
           '<span style="font-weight:400">NB-IoT round-trips are too slow ' +
           'for TLS handshakes to Cloudflare-fronted endpoints — the ' +
           'claim will likely fail. Try moving to a location with LTE-M ' +
-          'coverage, or set LTE mode to <b>LTE-M (Cat-M1)</b> instead ' +
-          'of Auto and reboot.</span>' +
+          'coverage, or switch the LTE mode below to <b>LTE-M (Cat-M1)</b>.</span>' +
         '</div>';
     }
+    var modePanel = lteModePanel();
     return (
       '<div class="panel" id="form_claim">' +
         '<h2>Register device</h2>' +
@@ -470,8 +502,32 @@
           '<span class="spinner sm"></span><span id="claim_progress_text">Request sent…</span>' +
         '</div>' +
         '<div id="uplink_switch" style="margin-top:14px;text-align:left"></div>' +
-      '</div>'
+      '</div>' +
+      modePanel
     );
+  }
+
+  function submitLteMode() {
+    var btn = el("mode_submit");
+    var mode = parseInt(el("i_mode_claim").value, 10) || 3;
+    setError("#form_mode", "");
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    postJson("/api/v1/cellular/mode", { lte_mode: mode }).then(function (j) {
+      if (j && j.ok) {
+        el("form_mode").innerHTML =
+          '<div class="info-banner"><span class="spinner sm"></span> Rebooting with the new LTE mode… ' +
+          'Rejoin the VMflow WiFi if this page does not come back by itself.</div>';
+      } else {
+        setError("#form_mode", (j && j.error) || "Failed to save the LTE mode.");
+        btn.disabled = false;
+        btn.textContent = "Apply & reboot";
+      }
+    }).catch(function () {
+      setError("#form_mode", "Network error.");
+      btn.disabled = false;
+      btn.textContent = "Apply & reboot";
+    });
   }
 
   function viewClaimed() {
@@ -494,7 +550,8 @@
           'Reset this device' +
         '</button>' +
         '<div class="info-banner" id="reset_progress" style="display:none;margin-top:10px"></div>' +
-      '</div>'
+      '</div>' +
+      lteModePanel()
     );
   }
 
@@ -530,6 +587,57 @@
     var usw = info.uplink_switch || { available: false, preference: "cellular" };
     if (!usw.available) {
       if (uplinkSwitchMode !== "hidden") { uplinkSwitchMode = "hidden"; box.innerHTML = ""; }
+      return;
+    }
+
+    if (usw.awaiting_apn) {
+      if (uplinkSwitchMode === "apn_form") return;
+      uplinkSwitchMode = "apn_form";
+      box.innerHTML =
+        '<div class="panel" id="form_uplink_apn" style="text-align:left;padding:14px">' +
+          '<strong>Uplink:</strong> WiFi (no APN set yet)' +
+          '<p class="muted" style="font-size:12px;margin:4px 0 10px">' +
+            'A mobile modem is fitted. Enter the APN of your SIM to switch to the mobile connection; ' +
+            'the device reboots onto cellular.' +
+          '</p>' +
+          '<label class="first">APN</label>' +
+          '<input id="i_apn_sw" placeholder="e.g. sensor.net" autocapitalize="none" autocorrect="off">' +
+          '<label>SIM PIN <span class="muted" style="font-weight:400">(optional)</span></label>' +
+          '<input id="i_pin_sw" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="leave empty if no PIN">' +
+          '<label>LTE mode</label>' +
+          '<select id="i_mode_sw">' +
+            '<option value="3">Auto (LTE-M + NB-IoT)</option>' +
+            '<option value="1">LTE-M (Cat-M1)</option>' +
+            '<option value="2">NB-IoT</option>' +
+          '</select>' +
+          '<div class="err-banner"></div>' +
+          '<button type="button" id="uplink_apn_submit" style="margin-top:10px">Switch to cellular &amp; reboot</button>' +
+        '</div>';
+      var apnBtn = el("uplink_apn_submit");
+      apnBtn.onclick = function () {
+        var apn = (el("i_apn_sw").value || "").trim();
+        if (!apn) { setError("#form_uplink_apn", "APN is required."); return; }
+        apnBtn.disabled = true;
+        apnBtn.textContent = "Switching…";
+        postJson("/api/v1/cellular/configure", {
+          apn: apn,
+          pin: (el("i_pin_sw").value || "").trim(),
+          lte_mode: parseInt(el("i_mode_sw").value, 10) || 3
+        }).then(function (j) {
+          if (j && j.ok) {
+            uplinkSwitchMode = "switching";
+            box.innerHTML = '<div class="info-banner"><span class="spinner sm"></span> Rebooting onto cellular…</div>';
+          } else {
+            setError("#form_uplink_apn", (j && j.error) || "Failed to save the APN.");
+            apnBtn.disabled = false;
+            apnBtn.textContent = "Switch to cellular & reboot";
+          }
+        }).catch(function () {
+          setError("#form_uplink_apn", "Network error.");
+          apnBtn.disabled = false;
+          apnBtn.textContent = "Switch to cellular & reboot";
+        });
+      };
       return;
     }
 
@@ -720,26 +828,39 @@
     );
   }
 
-  function viewClaimedConnecting() {
+  /* justClaimed: the claim was submitted from this page. Only then is it
+   * "Setup complete" with the open-to-protected WiFi warning; a claimed
+   * board that is just (re)connecting, e.g. after a reboot, shows neither. */
+  function viewClaimedConnecting(justClaimed) {
     return (
       '<div class="panel center">' +
-        '<div style="font-size:48px;margin-bottom:8px">✓</div>' +
-        '<h2>Setup complete</h2>' +
-        '<p class="muted" style="margin-top:6px;margin-bottom:18px">' +
-          'Registration successful. The device is now establishing its connection.' +
-        '</p>' +
+        (justClaimed
+          ? '<div style="font-size:48px;margin-bottom:8px">✓</div>' +
+            '<h2>Setup complete</h2>' +
+            '<p class="muted" style="margin-top:6px;margin-bottom:18px">' +
+              'Registration successful. The device is now establishing its connection.' +
+            '</p>'
+          : '<h2>Connecting</h2>' +
+            '<p class="muted" style="margin-top:6px;margin-bottom:18px">' +
+              'This device is registered and is establishing its connection.' +
+            '</p>') +
         '<div class="spinner"></div>' +
         '<p id="cc_substatus" class="muted" style="margin-top:14px">Establishing connection…</p>' +
         '<p id="cc_hint" class="muted" style="margin-top:6px;font-size:12px">' +
           'This usually takes 10-30 seconds.' +
         '</p>' +
-        '<div class="info-banner warn" style="margin-top:18px;text-align:left">' +
-          '<strong>Important:</strong> when the device finishes restarting, its ' +
-          'WiFi will switch from open to password-protected. Your phone will be ' +
-          'disconnected. To reconnect, open the management UI on a different ' +
-          'device, find this unit under <em>Devices</em>, tap the Wi-Fi icon, ' +
-          'and use the new SSID + password shown there.' +
-        '</div>' +
+        (justClaimed
+          ? '<div class="info-banner warn" style="margin-top:18px;text-align:left">' +
+              '<strong>Important:</strong> when the device finishes restarting, its ' +
+              'WiFi will switch from open to password-protected. Your phone will be ' +
+              'disconnected. To reconnect, open the management UI on a different ' +
+              'device, find this unit under <em>Devices</em>, tap the Wi-Fi icon, ' +
+              'and use the new SSID + password shown there.' +
+            '</div>'
+          : '') +
+        /* Filled only when a modem board waits on WiFi for its APN (the
+         * saved WiFi may be out of reach, so this view can stay up). */
+        '<div id="uplink_switch" style="margin-top:14px;text-align:left"></div>' +
       '</div>'
     );
   }
@@ -1083,6 +1204,7 @@
         break;
       case "cellular_registering":
         view.innerHTML = viewCellularRegistering();
+        bindLteMode();
         break;
       case "wifi_and_claim":
         view.innerHTML = viewWifiAndClaim();
@@ -1093,16 +1215,18 @@
       case "claim":
         view.innerHTML = viewClaim();
         el("claim_form").onsubmit = submitClaim;
+        bindLteMode();
         break;
       case "submitting":
         view.innerHTML = viewSubmitting();
         break;
       case "claimed_connecting":
-        view.innerHTML = viewClaimedConnecting();
+        view.innerHTML = viewClaimedConnecting(claimSubmittedAt > 0);
         claimedConnectingStart = Date.now();
         break;
       case "claimed":
         view.innerHTML = viewClaimed();
+        bindLteMode();
         break;
     }
   }
@@ -1120,6 +1244,7 @@
       renderUplinkSwitch(info);
     } else if (currentView === "claimed_connecting") {
       renderClaimedConnecting(info);
+      if (info.uplink_switch && info.uplink_switch.awaiting_apn) renderUplinkSwitch(info);
     } else if (currentView === "cellular_config") {
       /* Same control as the post-claim "claimed" view — pre-claim, this is
        * the only reliably reachable place to switch to WiFi: the

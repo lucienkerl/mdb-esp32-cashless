@@ -1,9 +1,14 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { parseCapabilities } from '../_shared/push-capabilities.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',
+}
+
+function isB64url(v: unknown, min: number, max: number): v is string {
+  return typeof v === 'string' && v.length >= min && v.length <= max && /^[A-Za-z0-9_-]+={0,2}$/.test(v)
 }
 
 Deno.serve(async (req) => {
@@ -32,8 +37,49 @@ Deno.serve(async (req) => {
 
     if (req.method === 'POST') {
       const userAgent = req.headers.get('User-Agent') ?? null
+      // Which push types the app understands; missing = an app from before
+      // that, which only gets the old types (_shared/push-capabilities.ts).
+      const capabilities = parseCapabilities(body.capabilities)
 
-      if (body.fcm_token) {
+      if (body.relay_device_id) {
+        // Native app reached through the VMflow Push Relay: the app registered
+        // its token with the relay and hands over only the relay's device id
+        // and the keys this server encrypts each push with
+        // (_shared/push-relay.ts, docs/push-relay.md).
+        const deviceId = String(body.relay_device_id)
+        const p256dh = body.keys?.p256dh
+        const auth = body.keys?.auth
+        if (!/^dev_[A-Za-z0-9_-]{8,64}$/.test(deviceId) || !isB64url(p256dh, 80, 100) || !isB64url(auth, 16, 32)) {
+          return new Response(JSON.stringify({ error: 'Missing or invalid relay_device_id or keys' }), {
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          })
+        }
+        const platform = body.platform === 'ios' ? 'ios' : 'android'
+
+        // One binding is one device: whoever registered it before loses it
+        // (same rule as the token takeover below).
+        const { error: takeoverError } = await adminClient
+          .from('push_subscriptions')
+          .delete()
+          .eq('relay_device_id', deviceId)
+        if (takeoverError) throw takeoverError
+
+        const { error } = await adminClient
+          .from('push_subscriptions')
+          .insert({
+            user_id: user.id,
+            platform,
+            delivery: 'relay',
+            relay_device_id: deviceId,
+            p256dh,
+            auth,
+            user_agent: userAgent,
+            apns_topic: body.bundle_id ?? null,
+            capabilities,
+          })
+        if (error) throw error
+      } else if (body.fcm_token) {
         // Native registration (iOS/Android via APNs/FCM).
         // Uses delete+insert instead of upsert because the unique index on
         // (user_id, fcm_token) is a PARTIAL index (WHERE fcm_token IS NOT NULL)
@@ -44,11 +90,16 @@ Deno.serve(async (req) => {
         // Uses delete+insert instead of upsert because the unique index on
         // (user_id, fcm_token) is a PARTIAL index (WHERE fcm_token IS NOT NULL)
         // and PostgREST's upsert cannot match partial indexes.
-        await adminClient
+        //
+        // For EVERY user, not just this one: the token is this device. If
+        // someone else was signed in on it before (possibly from another
+        // company on this server) and never signed out properly, the device
+        // would keep receiving their customers' messages.
+        const { error: takeoverError } = await adminClient
           .from('push_subscriptions')
           .delete()
-          .eq('user_id', user.id)
           .eq('fcm_token', body.fcm_token)
+        if (takeoverError) throw takeoverError
 
         const { error } = await adminClient
           .from('push_subscriptions')
@@ -58,6 +109,7 @@ Deno.serve(async (req) => {
             platform,
             user_agent: userAgent,
             apns_topic: body.bundle_id ?? null,
+            capabilities,
           })
 
         if (error) throw error
@@ -71,6 +123,14 @@ Deno.serve(async (req) => {
           })
         }
 
+        // Same as above: one browser, one recipient.
+        const { error: takeoverError } = await adminClient
+          .from('push_subscriptions')
+          .delete()
+          .eq('endpoint', endpoint)
+          .neq('user_id', user.id)
+        if (takeoverError) throw takeoverError
+
         const { error } = await adminClient
           .from('push_subscriptions')
           .upsert(
@@ -81,6 +141,7 @@ Deno.serve(async (req) => {
               auth: keys.auth,
               platform: 'web',
               user_agent: userAgent,
+              capabilities,
             },
             { onConflict: 'user_id,endpoint' },
           )
@@ -96,7 +157,15 @@ Deno.serve(async (req) => {
 
     if (req.method === 'DELETE') {
       // Unregister push subscription
-      if (body.fcm_token) {
+      if (body.relay_device_id) {
+        const { error } = await adminClient
+          .from('push_subscriptions')
+          .delete()
+          .eq('user_id', user.id)
+          .eq('relay_device_id', String(body.relay_device_id))
+
+        if (error) throw error
+      } else if (body.fcm_token) {
         // Native unregistration
         const { error } = await adminClient
           .from('push_subscriptions')

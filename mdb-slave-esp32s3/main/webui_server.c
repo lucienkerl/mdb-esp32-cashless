@@ -132,7 +132,10 @@ static esp_err_t system_info_get_handler(httpd_req_t *req) {
     bool modem_present = modem_is_present();
 
     cJSON *root = cJSON_CreateObject();
-    cJSON_AddStringToObject(root, "variant", modem_present ? "cellular" : "wifi");
+    /* A modem board running on WiFi until an APN is set behaves like a
+     * WiFi board in the wizard (WiFi forms, not the cellular ones). */
+    cJSON_AddStringToObject(root, "variant",
+                            (modem_present && !network_wifi_awaiting_apn()) ? "cellular" : "wifi");
 
     /* Uplink switch (Option A): only offered once this board has ever
      * confirmed modem hardware (network_has_cellular_hw persists across
@@ -143,6 +146,9 @@ static esp_err_t system_info_get_handler(httpd_req_t *req) {
     cJSON_AddBoolToObject(usw, "available", network_has_cellular_hw());
     cJSON_AddStringToObject(usw, "preference",
                              network_get_uplink_preference() ? "wifi" : "cellular");
+    /* Modem present but no APN yet, so this boot runs on WiFi; the
+     * portal offers the APN form, and saving it reboots onto cellular. */
+    cJSON_AddBoolToObject(usw, "awaiting_apn", network_wifi_awaiting_apn());
 
     /* Wizard state mapping. SOFTAP_ONLY needs special handling because it
      * means different things on the two variants.
@@ -170,7 +176,7 @@ static esp_err_t system_info_get_handler(httpd_req_t *req) {
     } else if (!network_modem_probe_complete()) {
         ws = "probing";
     } else if (st.state == NETWORK_STATE_SOFTAP_ONLY) {
-        ws = modem_present ? "cellular_config" : "wifi_connecting";
+        ws = (modem_present && !network_wifi_awaiting_apn()) ? "cellular_config" : "wifi_connecting";
     } else {
         ws = wizard_state_str(st.state);
     }
@@ -192,6 +198,7 @@ static esp_err_t system_info_get_handler(httpd_req_t *req) {
         cJSON *c = cJSON_AddObjectToObject(uplink, "cellular");
         cJSON_AddStringToObject(c, "operator",  st.cellular_operator);
         cJSON_AddStringToObject(c, "mode",      lte_mode_str(st.cellular_mode));
+        cJSON_AddNumberToObject(c, "mode_cfg",  network_cellular_configured_mode());
         cJSON_AddNumberToObject(c, "rssi_dbm",  st.cellular_rssi_dbm);
         cJSON_AddStringToObject(c, "ip",        st.cellular_ip);
         cJSON_AddBoolToObject(c,   "registered", st.cellular_registered);
@@ -403,6 +410,25 @@ static esp_err_t cellular_configure_handler(httpd_req_t *req) {
     cJSON_Delete(root);
 
     if (err == ESP_ERR_INVALID_STATE) return send_err_json(req, "bring-up already in progress");
+    if (err != ESP_OK)                return send_err_json(req, esp_err_to_name(err));
+    return send_ok(req);
+}
+
+/* POST /api/v1/cellular/mode  body: {lte_mode}  1=CatM 2=NBIoT 3=Both
+ * Keeps APN and PIN, saves the mode and reboots (see network_cellular_set_mode). */
+static esp_err_t cellular_mode_handler(httpd_req_t *req) {
+    char buf[128];
+    if (recv_json_body(req, buf, sizeof(buf)) != ESP_OK) return ESP_OK;
+
+    cJSON *root = cJSON_Parse(buf);
+    if (!root) return send_err_json(req, "invalid JSON");
+    cJSON *jmode = cJSON_GetObjectItem(root, "lte_mode");
+    int mode = (jmode && cJSON_IsNumber(jmode)) ? (int)jmode->valuedouble : 0;
+    cJSON_Delete(root);
+    if (mode < 1 || mode > 3) return send_err_json(req, "lte_mode must be 1, 2 or 3");
+
+    esp_err_t err = network_cellular_set_mode((modem_lte_mode_t)mode);
+    if (err == ESP_ERR_INVALID_STATE) return send_err_json(req, "no APN configured yet");
     if (err != ESP_OK)                return send_err_json(req, esp_err_to_name(err));
     return send_ok(req);
 }
@@ -689,7 +715,7 @@ void start_rest_server(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     /* Allow more handler slots than the default 8 — we register eight
      * exact API URIs plus a clutch of captive-portal probe paths. */
-    config.max_uri_handlers = 18;
+    config.max_uri_handlers = 20;
     httpd_start(&rest_server, &config);
 
     static const httpd_uri_t uris[] = {
@@ -698,6 +724,7 @@ void start_rest_server(void) {
         { .uri = "/api/v1/system/skip-probe",  .method = HTTP_POST, .handler = skip_probe_handler         },
         { .uri = "/api/v1/wifi/scan",          .method = HTTP_GET,  .handler = wifi_scan_get_handler      },
         { .uri = "/api/v1/cellular/configure", .method = HTTP_POST, .handler = cellular_configure_handler },
+        { .uri = "/api/v1/cellular/mode",      .method = HTTP_POST, .handler = cellular_mode_handler      },
         { .uri = "/api/v1/wifi/configure",     .method = HTTP_POST, .handler = wifi_configure_handler     },
         { .uri = "/api/v1/uplink/prefer",      .method = HTTP_POST, .handler = uplink_prefer_handler      },
         { .uri = "/api/v1/claim",              .method = HTTP_POST, .handler = claim_handler              },

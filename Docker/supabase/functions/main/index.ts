@@ -107,6 +107,9 @@ serve(async (req: Request) => {
       noModuleCache,
       importMapPath,
       envVars,
+      // Workers only see their bundled code. Files they read at runtime, such as
+      // api-v1/openapi.yaml, have to be listed here.
+      staticPatterns: [`${servicePath}/*.yaml`],
     })
     return await worker.fetch(req)
   } catch (e) {

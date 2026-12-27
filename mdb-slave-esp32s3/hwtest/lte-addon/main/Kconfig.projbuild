@@ -1,0 +1,15 @@
+menu "LTE add-on test"
+
+config LTE_TEST_APN
+    string "Default APN"
+    default ""
+    help
+        APN used when none is stored (console: !apn <name>). Empty = the
+        APN stored by the production firmware (NVS vmflow/apn), else the
+        network-provided default.
+
+config LTE_TEST_REG_TIMEOUT_S
+    int "Network registration timeout (s)"
+    default 240
+
+endmenu
