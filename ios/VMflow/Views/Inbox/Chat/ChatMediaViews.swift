@@ -389,10 +389,6 @@ struct MarkupEditor: View {
                     Button { selected = nil; history.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
                         .disabled(!history.canRedo)
                 }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { captionFocused = false }
-                }
             }
             .toolbarBackground(.hidden, for: .navigationBar)
             .confirmationDialog("Discard the drawing?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -516,6 +512,17 @@ struct MarkupEditor: View {
                     .lineLimit(1...4)
                     .textFieldStyle(.roundedBorder)
                     .focused($captionFocused)
+                // Next to the field, not above the keyboard: a keyboard toolbar
+                // floats over this bar and hid the field.
+                if captionFocused {
+                    Button { captionFocused = false } label: {
+                        Image(systemName: "keyboard.chevron.compact.down")
+                            .foregroundStyle(.white)
+                            .frame(width: 40, height: 40)
+                            .background(Color.white.opacity(0.12), in: Circle())
+                    }
+                    .accessibilityLabel(Text("Done"))
+                }
                 Button(action: send) {
                     Image(systemName: "paperplane.fill")
                         .foregroundStyle(.white)
