@@ -26,12 +26,14 @@ jobs:
 
       # Each function has its own deno.json, so every directory with tests is a
       # run of its own. sync-softap-password needs a running backend: see below.
+      # --no-lock: esm.sh rebuilds files under the same URL, which breaks the hashes
+      # in the few committed lock files.
       - name: Deno tests
         run: |
           fail=0
           for dir in $(git ls-files 'Docker/*.test.ts' | xargs -n1 dirname | sort -u | grep -v '/sync-softap-password$'); do
             echo "::group::$dir"
-            (cd "$dir" && deno test -A --unstable-kv ./*.test.ts) || { fail=1; echo "::error::Deno tests failed in $dir"; }
+            (cd "$dir" && deno test --no-lock -A --unstable-kv ./*.test.ts) || { fail=1; echo "::error::Deno tests failed in $dir"; }
             echo "::endgroup::"
           done
           exit $fail
@@ -60,4 +62,4 @@ jobs:
 
       - name: Tests against the running functions
         working-directory: Docker/supabase/functions/sync-softap-password
-        run: deno test -A
+        run: deno test --no-lock -A
