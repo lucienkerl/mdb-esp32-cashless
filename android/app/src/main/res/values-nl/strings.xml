@@ -1137,6 +1137,8 @@
     <string name="notif_machine_offline_desc">Een automaat is al enkele minuten niet bereikbaar.</string>
     <string name="notif_machine_online">Automaat weer online</string>
     <string name="notif_machine_online_desc">Een gemelde automaat is weer bereikbaar.</string>
+    <string name="notif_ota_failed">Firmware-update mislukt</string>
+    <string name="notif_ota_failed_desc">Een apparaat kon een update niet installeren of is teruggekeerd naar de vorige versie.</string>
     <string name="notif_inbox">Klantinbox</string>
     <string name="notif_inbox_desc">Ontvang een melding wanneer een klant een probleem meldt, feedback geeft of een productwens indient.</string>
     <string name="notif_whatsapp">WhatsApp-berichten</string>

@@ -6,6 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { renderMarkdown } from '@/lib/markdown'
+import OtaUpdateList from '@/components/firmware/OtaUpdateList.vue'
 
 const { t } = useI18n()
 const { role } = useOrganization()
@@ -137,6 +138,9 @@ const availableDevices = computed(() => {
       firmware_build_date: m.embeddeds.firmware_build_date ?? null,
     }))
 })
+
+/** Device id → machine name, for the list of recent updates. */
+const deviceNames = computed(() => new Map(availableDevices.value.map(d => [d.id, d.name])))
 
 const filteredDevices = computed(() => {
   let list = availableDevices.value
@@ -482,6 +486,8 @@ function formatSize(bytes: number | null) {
       </table>
     </div>
     </div>
+
+    <OtaUpdateList :device-names="deviceNames" />
 
     <!-- GitHub Releases section -->
     <template v-if="githubRepo">

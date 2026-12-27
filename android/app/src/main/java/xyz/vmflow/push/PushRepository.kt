@@ -40,7 +40,7 @@ object PushRepository {
      * Sent with every registration; the server sends a newer type only to
      * phones that list it (functions/_shared/push-capabilities.ts).
      */
-    val PUSH_CAPABILITIES = listOf("whatsapp")
+    val PUSH_CAPABILITIES = listOf("whatsapp", "ota_failed")
 
     private val prefs get() = VMflowApp.instance.getSharedPreferences("vmflow_push", Context.MODE_PRIVATE)
 

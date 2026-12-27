@@ -713,7 +713,11 @@ paths:
       summary: List OTA update events (read-only)
       tags: [Diagnostics]
       description: |
-        Columns: id, created_at, embedded_id, firmware_version_id, triggered_by, status.
+        Columns: id, created_at, embedded_id, firmware_version_id, triggered_by, status,
+        finished_at, running_version.
+        status: triggered (no answer yet), installed, failed (not downloaded or written),
+        rolled_back (did not work, the previous version runs again), unknown (sent before
+        results were recorded).
       parameters:
         - $ref: '#/components/parameters/limit'
         - $ref: '#/components/parameters/offset'

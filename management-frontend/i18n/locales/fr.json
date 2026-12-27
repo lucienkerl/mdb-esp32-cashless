@@ -1413,6 +1413,20 @@
     }
   },
   "firmware": {
+    "updates": {
+      "title": "Mises à jour récentes",
+      "inProgress": "En cours",
+      "noResponse": "Sans réponse",
+      "installed": "Installée",
+      "failed": "Échec",
+      "rolledBack": "Annulée",
+      "unknown": "Non enregistré",
+      "inProgressHint": "En attente du retour de l’appareil.",
+      "noResponseHint": "L’appareil n’a pas répondu. Il est peut-être hors ligne.",
+      "failedHint": "L’appareil n’a pas pu télécharger ou installer le firmware.",
+      "rolledBackHint": "Le nouveau firmware n’a pas fonctionné : l’appareil est revenu à la version précédente.",
+      "running": "Version active : {version}"
+    },
     "title": "Firmware",
     "uploadFirmware": "Téléverser un firmware",
     "githubReleases": "Versions GitHub",
@@ -1730,6 +1744,10 @@
       "machine_online": {
         "label": "Machine de nouveau en ligne",
         "description": "Une machine signalée est de nouveau joignable."
+      },
+      "ota_failed": {
+        "label": "Échec de mise à jour du firmware",
+        "description": "Un appareil n’a pas pu installer une mise à jour ou est revenu à sa version précédente."
       },
       "inbox": {
         "label": "Boîte de réception clients",

@@ -1413,6 +1413,20 @@
     }
   },
   "firmware": {
+    "updates": {
+      "title": "Letzte Updates",
+      "inProgress": "Läuft",
+      "noResponse": "Keine Antwort",
+      "installed": "Installiert",
+      "failed": "Fehlgeschlagen",
+      "rolledBack": "Zurückgesetzt",
+      "unknown": "Nicht erfasst",
+      "inProgressHint": "Warten auf die Rückmeldung des Geräts.",
+      "noResponseHint": "Das Gerät hat sich nicht zurückgemeldet. Möglicherweise ist es offline.",
+      "failedHint": "Das Gerät konnte die Firmware nicht herunterladen oder installieren.",
+      "rolledBackHint": "Die neue Firmware hat nicht funktioniert, deshalb ist das Gerät zur vorherigen Version zurückgekehrt.",
+      "running": "Aktiv: {version}"
+    },
     "title": "Firmware",
     "uploadFirmware": "Firmware hochladen",
     "githubReleases": "GitHub-Releases",
@@ -1730,6 +1744,10 @@
       "machine_online": {
         "label": "Automat wieder online",
         "description": "Ein gemeldeter Automat ist wieder erreichbar."
+      },
+      "ota_failed": {
+        "label": "Firmware-Update fehlgeschlagen",
+        "description": "Ein Gerät konnte ein Update nicht installieren oder ist zur vorherigen Version zurückgekehrt."
       },
       "inbox": {
         "label": "Kunden-Posteingang",

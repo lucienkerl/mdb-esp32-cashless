@@ -17,7 +17,7 @@ export const NOTIFICATION_CHANNELS: NotificationChannel[] = ['push', 'email']
 export interface NotificationEventType {
   key: string
   /** Tabler icon name hint for the UI. */
-  icon: 'cash' | 'package' | 'wifi-off' | 'wifi' | 'inbox' | 'tag' | 'whatsapp'
+  icon: 'cash' | 'package' | 'wifi-off' | 'wifi' | 'cpu' | 'inbox' | 'tag' | 'whatsapp'
 }
 
 /** Row order in the matrix. Labels/descriptions: i18n `settings.notifTypes.<key>`. */
@@ -26,6 +26,7 @@ export const NOTIFICATION_EVENT_TYPES: NotificationEventType[] = [
   { key: 'low_stock', icon: 'package' },
   { key: 'machine_offline', icon: 'wifi-off' },
   { key: 'machine_online', icon: 'wifi' },
+  { key: 'ota_failed', icon: 'cpu' },
   { key: 'inbox', icon: 'inbox' },
   { key: 'whatsapp', icon: 'whatsapp' },
   { key: 'new_deals', icon: 'tag' },

@@ -197,6 +197,7 @@ private fun eventText(type: String): Pair<Int, Int> = when (type) {
     "low_stock" -> R.string.notif_low_stock to R.string.notif_low_stock_desc
     "machine_offline" -> R.string.notif_machine_offline to R.string.notif_machine_offline_desc
     "machine_online" -> R.string.notif_machine_online to R.string.notif_machine_online_desc
+    "ota_failed" -> R.string.notif_ota_failed to R.string.notif_ota_failed_desc
     "whatsapp" -> R.string.notif_whatsapp to R.string.notif_whatsapp_desc
     "inbox" -> R.string.notif_inbox to R.string.notif_inbox_desc
     else -> R.string.notif_new_deals to R.string.notif_new_deals_desc

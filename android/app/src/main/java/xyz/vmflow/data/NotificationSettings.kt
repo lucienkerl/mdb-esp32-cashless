@@ -40,7 +40,7 @@ data class NotificationChannelInfo(
 object NotificationSettings {
     val CHANNELS = listOf("push", "email")
     val EVENT_TYPES = listOf(
-        "sale", "low_stock", "machine_offline", "machine_online", "whatsapp", "inbox", "new_deals",
+        "sale", "low_stock", "machine_offline", "machine_online", "ota_failed", "whatsapp", "inbox", "new_deals",
     )
 
     fun channelDefault(channel: String): Boolean = channel == "push"

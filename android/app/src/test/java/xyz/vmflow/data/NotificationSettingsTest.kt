@@ -37,7 +37,7 @@ class NotificationSettingsTest {
     @Test
     fun `every event the server sends can be switched`() {
         assertEquals(
-            setOf("sale", "low_stock", "machine_offline", "machine_online", "whatsapp", "inbox", "new_deals"),
+            setOf("sale", "low_stock", "machine_offline", "machine_online", "ota_failed", "whatsapp", "inbox", "new_deals"),
             NotificationSettings.EVENT_TYPES.toSet(),
         )
     }

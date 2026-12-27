@@ -29,7 +29,7 @@ sealed interface PushTarget {
             "new_deals" -> Deals
             // Without a machine it is the warehouse that ran low.
             "low_stock" -> uuid(data("machine_id"))?.let(::Machine) ?: Warehouse
-            "machine_offline", "machine_online" -> uuid(data("machine_id"))?.let(::Machine) ?: Dashboard
+            "machine_offline", "machine_online", "ota_failed" -> uuid(data("machine_id"))?.let(::Machine) ?: Dashboard
             "sale" -> Dashboard
             else -> null
         }

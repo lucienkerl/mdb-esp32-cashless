@@ -27431,6 +27431,50 @@
         }
       }
     },
+    "Firmware Update Failed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firmware-Update fehlgeschlagen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échec de mise à jour du firmware"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firmware-update mislukt"
+          }
+        }
+      }
+    },
+    "A device could not install an update or went back to its previous version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Gerät konnte ein Update nicht installieren oder ist zur vorherigen Version zurückgekehrt"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un appareil n’a pas pu installer une mise à jour ou est revenu à sa version précédente"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Een apparaat kon een update niet installeren of is teruggekeerd naar de vorige versie"
+          }
+        }
+      }
+    },
     "Machine Back Online": {
       "localizations": {
         "de": {

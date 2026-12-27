@@ -63,6 +63,8 @@ self.addEventListener('notificationclick', (event) => {
     targetUrl = `/machines/${data.machine_id}`
   } else if (data?.type === 'machine_offline' || data?.type === 'machine_online') {
     targetUrl = '/devices'
+  } else if (data?.type === 'ota_failed') {
+    targetUrl = '/firmware'
   }
 
   event.waitUntil(

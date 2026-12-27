@@ -106,6 +106,12 @@ final class NotificationService: ObservableObject {
             icon: "wifi"
         ),
         NotificationType(
+            key: "ota_failed",
+            label: String(localized: "Firmware Update Failed"),
+            description: String(localized: "A device could not install an update or went back to its previous version"),
+            icon: "cpu"
+        ),
+        NotificationType(
             key: "inbox",
             label: String(localized: "Customer Inbox"),
             description: String(localized: "Get notified when a customer reports a problem, leaves feedback, or submits a product wish"),
@@ -138,7 +144,7 @@ final class NotificationService: ObservableObject {
     /// Push types beyond the original ones that this app can show and open.
     /// Sent with every registration; the server sends a newer type only to
     /// devices that list it (`functions/_shared/push-capabilities.ts`).
-    static let pushCapabilities = ["whatsapp"]
+    static let pushCapabilities = ["whatsapp", "ota_failed"]
 
     /// What a registration covered: owner plus capabilities, so an update that
     /// learns a new push type registers again even though the token is the same.

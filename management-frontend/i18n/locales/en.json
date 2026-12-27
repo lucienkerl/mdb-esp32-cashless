@@ -1413,6 +1413,20 @@
     }
   },
   "firmware": {
+    "updates": {
+      "title": "Recent updates",
+      "inProgress": "In progress",
+      "noResponse": "No response",
+      "installed": "Installed",
+      "failed": "Failed",
+      "rolledBack": "Rolled back",
+      "unknown": "Not recorded",
+      "inProgressHint": "Waiting for the device to report back.",
+      "noResponseHint": "The device has not reported back. It may be offline.",
+      "failedHint": "The device could not download or install the firmware.",
+      "rolledBackHint": "The new firmware did not work, so the device went back to the previous version.",
+      "running": "Running: {version}"
+    },
     "title": "Firmware",
     "uploadFirmware": "Upload Firmware",
     "githubReleases": "GitHub Releases",
@@ -1730,6 +1744,10 @@
       "machine_online": {
         "label": "Machine back online",
         "description": "A machine you were alerted about is reachable again."
+      },
+      "ota_failed": {
+        "label": "Firmware update failed",
+        "description": "A device could not install an update or went back to its previous version."
       },
       "inbox": {
         "label": "Customer inbox",

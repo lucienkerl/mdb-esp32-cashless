@@ -1141,6 +1141,8 @@
     <string name="notif_machine_offline_desc">A machine has not been reachable for a few minutes.</string>
     <string name="notif_machine_online">Machine back online</string>
     <string name="notif_machine_online_desc">A machine you were alerted about is reachable again.</string>
+    <string name="notif_ota_failed">Firmware update failed</string>
+    <string name="notif_ota_failed_desc">A device could not install an update or went back to its previous version.</string>
     <string name="notif_inbox">Customer inbox</string>
     <string name="notif_inbox_desc">Get notified when a customer reports a problem, leaves feedback, or submits a product wish.</string>
     <string name="notif_whatsapp">WhatsApp messages</string>

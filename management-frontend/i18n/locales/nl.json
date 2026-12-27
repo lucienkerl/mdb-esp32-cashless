@@ -1413,6 +1413,20 @@
     }
   },
   "firmware": {
+    "updates": {
+      "title": "Recente updates",
+      "inProgress": "Bezig",
+      "noResponse": "Geen reactie",
+      "installed": "Geïnstalleerd",
+      "failed": "Mislukt",
+      "rolledBack": "Teruggedraaid",
+      "unknown": "Niet geregistreerd",
+      "inProgressHint": "Wachten op bericht van het apparaat.",
+      "noResponseHint": "Het apparaat heeft niet gereageerd. Mogelijk is het offline.",
+      "failedHint": "Het apparaat kon de firmware niet downloaden of installeren.",
+      "rolledBackHint": "De nieuwe firmware werkte niet, daarom is het apparaat teruggekeerd naar de vorige versie.",
+      "running": "Actief: {version}"
+    },
     "title": "Firmware",
     "uploadFirmware": "Firmware uploaden",
     "githubReleases": "GitHub-releases",
@@ -1730,6 +1744,10 @@
       "machine_online": {
         "label": "Automaat weer online",
         "description": "Een gemelde automaat is weer bereikbaar."
+      },
+      "ota_failed": {
+        "label": "Firmware-update mislukt",
+        "description": "Een apparaat kon een update niet installeren of is teruggekeerd naar de vorige versie."
       },
       "inbox": {
         "label": "Klantinbox",

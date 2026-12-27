@@ -15,8 +15,8 @@ Deno.test('FCM message for Android', () => {
 })
 
 Deno.test('Android channels', () => {
-  assertEquals(['sale', 'low_stock', 'machine_offline', 'inbox', 'new_deals', undefined].map(androidChannelId),
-    ['sales', 'stock', 'machines', 'messages', 'deals', 'sales'])
+  assertEquals(['sale', 'low_stock', 'machine_offline', 'ota_failed', 'inbox', 'new_deals', undefined].map(androidChannelId),
+    ['sales', 'stock', 'machines', 'machines', 'messages', 'deals', 'sales'])
 })
 
 Deno.test('only token errors remove a device', () => {

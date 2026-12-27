@@ -1190,6 +1190,8 @@
     <string name="notif_machine_offline_desc">Une machine est injoignable depuis quelques minutes.</string>
     <string name="notif_machine_online">Machine de nouveau en ligne</string>
     <string name="notif_machine_online_desc">Une machine signalée est de nouveau joignable.</string>
+    <string name="notif_ota_failed">Échec de mise à jour du firmware</string>
+    <string name="notif_ota_failed_desc">Un appareil n’a pas pu installer une mise à jour ou est revenu à sa version précédente.</string>
     <string name="notif_inbox">Boîte de réception clients</string>
     <string name="notif_inbox_desc">Soyez notifié lorsqu’un client signale un problème, laisse un avis ou propose un produit.</string>
     <string name="notif_whatsapp">Messages WhatsApp</string>

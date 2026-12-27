@@ -10,6 +10,7 @@ import { clampCredit, decodeCardPayload } from './card-payload.ts';
 import { deliverCredit } from '../_shared/deliver-credit.ts';
 import { InvalidTraceError, parseMdbTrace, PRUNE_EVERY_N_BATCHES, TRACE_RETENTION_MS, type MdbTraceBatch } from './mdb-trace.ts';
 import { InvalidIoStateError, parseIoState, type IoState } from './io-state.ts';
+import { otaResultFromRestart, otaResultFromStatus, recordOtaResult, type OtaResult } from './ota-result.ts';
 import { applyHeartbeatSignal, applyStatusNetwork, parseStatusExtras } from './network-status.ts';
 
 // Sale payload format version carried in byte 1 of the 19-byte XOR-encrypted
@@ -17,6 +18,57 @@ import { applyHeartbeatSignal, applyStatusNetwork, parseStatusExtras } from './n
 // flag (byte 12 bit 0) so replays from the firmware queue or broker retention
 // can be de-duplicated at the DB layer.
 const SALE_PAYLOAD_V2 = 0x02;
+
+/**
+ * Stores the result of an OTA update and tells the members when it went wrong.
+ * Best effort: the status or restart itself is already saved, and an error here
+ * would make the forwarder deliver it again.
+ */
+async function handleOtaResult(
+  adminClient: SupabaseClient,
+  companyId: string,
+  deviceId: string,
+  result: OtaResult,
+  reportedVersion?: unknown,
+): Promise<void> {
+  try {
+    const { data: device } = await adminClient
+      .from('embeddeds')
+      .select('name, subdomain, firmware_version')
+      .eq('id', deviceId)
+      .eq('company', companyId)
+      .maybeSingle();
+    if (!device) return;
+
+    const running = typeof reportedVersion === 'string' && reportedVersion
+      ? reportedVersion
+      : (device.firmware_version as string | null);
+    const update = await recordOtaResult(adminClient, deviceId, result, running);
+    if (!update || result === 'installed') return;
+
+    const { data: machine } = await adminClient
+      .from('vendingMachine')
+      .select('id, name')
+      .eq('embedded', deviceId)
+      .maybeSingle();
+    const label = (machine?.name as string | null) ??
+      (device.name as string | null) ??
+      (device.subdomain != null ? `#${device.subdomain}` : null);
+
+    await notifyUsers(adminClient, companyId, 'ota_failed', (locale: Locale) => {
+      const s = t(locale);
+      const body = result === 'rolled_back' ? s.otaRolledBackBody : s.otaFailedBody;
+      return {
+        title: `⚠️ ${s.otaFailedTitle}`,
+        body: body(label ?? s.unknownMachine, update.versionLabel, running),
+        link: '/firmware',
+        data: { type: 'ota_failed', machine_id: machine?.id ?? null, embedded_id: deviceId },
+      };
+    });
+  } catch (err) {
+    console.error('OTA result error:', err);
+  }
+}
 
 function fromScaleFactor(p: number, x: number, y: number): number {
   return p * x * Math.pow(10, -y);
@@ -176,6 +228,10 @@ Deno.serve(async (req) => {
         .eq('id', deviceId);
 
       if (error) throw error;
+
+      const otaResult = otaResultFromStatus(status);
+      if (otaResult) await handleOtaResult(adminClient, companyId, deviceId, otaResult);
+
       return new Response(JSON.stringify({ ok: true }), { status: 200 });
     }
 
@@ -421,6 +477,9 @@ Deno.serve(async (req) => {
         .eq('id', deviceId);
 
       if (updateErr) throw updateErr;
+
+      const otaResult = otaResultFromRestart(reason);
+      if (otaResult) await handleOtaResult(adminClient, companyId, deviceId, otaResult, data.fw);
 
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,

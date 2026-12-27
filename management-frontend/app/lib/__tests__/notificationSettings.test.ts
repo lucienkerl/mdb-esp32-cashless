@@ -42,5 +42,6 @@ describe('notification settings matrix', () => {
     const keys = NOTIFICATION_EVENT_TYPES.map(t => t.key)
     expect(keys).toContain('machine_offline')
     expect(keys).toContain('machine_online')
+    expect(keys).toContain('ota_failed')
   })
 })
