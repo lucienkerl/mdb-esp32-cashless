@@ -110,6 +110,10 @@ MQTT message -> base64 encode -> HTTP POST {topic, payload} -> mqtt-webhook
 - `SUPABASE_URL` - Edge function base URL
 - `MQTT_WEBHOOK_SECRET` - Shared secret for webhook auth
 
+### WhatsApp (`whatsapp-webhook`, `whatsapp-send`, `Docker/whatsapp-worker/`)
+
+Optional, per company. Meta calls `whatsapp-webhook?channel=<id>` (signature checked with that company's app secret), which stores the message and sends the push. Members reply through `whatsapp-send`. Photos, videos and voice messages are queued and handled by the `whatsapp-worker` container (Deno + ffmpeg). Details: [docs/integrations/whatsapp.md](docs/integrations/whatsapp.md).
+
 ### 4. Supabase Backend (`Docker/supabase/`)
 
 Self-hosted Supabase stack: PostgreSQL + GoTrue auth + Kong API gateway + Deno edge runtime.

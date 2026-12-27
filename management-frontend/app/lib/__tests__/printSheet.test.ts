@@ -19,6 +19,7 @@ import {
   tileLayout,
   tilesPerSheet,
   toWaNumber,
+  whatsappMachineRef,
 } from '../printSheet'
 import type {
   PosterCompany,
@@ -273,8 +274,20 @@ describe('slot sources', () => {
     const sheet = build({ layout: { slots: { main: { source: 'whatsapp' } } } })
     expect(sheet.slots.main!.target).toBe(
       'https://wa.me/4915122334455?text=' +
-        encodeURIComponent('Hallo, ich habe ein Problem am Automat 12.'),
+        encodeURIComponent('Hallo, ich habe ein Problem am Automat 12. #m-1'),
     )
+  })
+
+  // The inbox assigns the chat by this code (whatsapp_machine_ref), so it must
+  // be there even when the operator's template is empty.
+  it('ends the WhatsApp text with the machine code', () => {
+    expect(whatsappMachineRef('1A2B3C4D-0000-4000-8000-000000000000')).toBe('#1a2b3c4d')
+    const sheet = buildPrintSheetBase({
+      machine, company, publicOrigin: 'https://app.muster-vending.de',
+      slotDeclarations: ONE_SLOT, layout: { slots: { main: { source: 'whatsapp' } } }, t,
+      fallbackMachineName: 'Automat',
+    })
+    expect(sheet.slots.main!.target).toBe('https://wa.me/4915122334455?text=%23m-1')
   })
 
   it('resolves a custom slot to the operator link', () => {

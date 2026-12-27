@@ -20,6 +20,8 @@ const isAdmin = computed(() => role.value === 'admin')
       <SettingsLowStockCard />
       <SettingsRemovalCooldownCard />
       <SettingsStripeCard />
+      <SettingsWhatsAppCard />
+      <SettingsPushRelayCard />
       <SettingsDealSearchCard />
       <SettingsTaxCard />
       <NuxtLink

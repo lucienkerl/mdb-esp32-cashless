@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { IconSparkles, IconEye, IconEyeOff, IconTrash } from '@tabler/icons-vue'
+import StoredKey from './StoredKey.vue'
 
 const { t } = useI18n()
 const supabase = useSupabaseClient()
@@ -16,19 +17,14 @@ const aiKeyVisible = ref(false)
 
 async function loadAiKey() {
   if (!organization.value?.id) return
-  const { data } = await supabase
-    .from('companies')
-    .select('anthropic_api_key')
-    .eq('id', organization.value.id)
-    .single()
-  const key = (data as any)?.anthropic_api_key
-  if (key) {
-    aiKeyHasKey.value = true
-    aiKeyMasked.value = key.substring(0, 10) + '...' + key.substring(key.length - 4)
-  } else {
-    aiKeyHasKey.value = false
-    aiKeyMasked.value = ''
+  // Only a masked hint; StoredKey fetches the full key when asked to.
+  const { data, error } = await (supabase as any).rpc('get_company_key_status')
+  if (error) {
+    aiKeyError.value = error.message
+    return
   }
+  aiKeyMasked.value = data?.anthropic_api_key ?? ''
+  aiKeyHasKey.value = !!aiKeyMasked.value
 }
 
 async function saveAiKey() {
@@ -97,7 +93,7 @@ watch(() => organization.value?.id, (id) => {
     <div v-if="aiKeyHasKey" class="mb-4 flex items-center justify-between rounded-lg border bg-muted/50 px-3 py-2">
       <div class="min-w-0">
         <p class="text-sm font-medium">{{ t('settings.aiKeyActive') }}</p>
-        <p class="text-xs font-mono text-muted-foreground truncate">{{ aiKeyMasked }}</p>
+        <StoredKey name="anthropic_api_key" :masked="aiKeyMasked" />
       </div>
       <button
         :disabled="aiKeyLoading"

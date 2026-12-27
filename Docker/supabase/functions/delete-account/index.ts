@@ -111,6 +111,27 @@ Deno.serve(async (req) => {
             )
           }
         }
+
+        // WhatsApp media: customers' photos and voice messages. Same
+        // best-effort rule; in batches, there can be many.
+        for (;;) {
+          const { data: media, error: listError } = await adminClient.rpc(
+            'whatsapp_media_paths',
+            { p_company_id: membership.company_id }
+          )
+          if (!listError && !media?.length) break
+          const { data: removed, error: mediaError } = listError
+            ? { data: null, error: listError }
+            : await adminClient.storage.from('whatsapp-media').remove(media)
+          // Nothing removed would list the same files forever.
+          if (mediaError || !removed?.length) {
+            console.error(
+              `delete-account: company ${membership.company_id} deleted but ` +
+                `WhatsApp media remain: ${mediaError?.message ?? 'nothing removed'}`
+            )
+            break
+          }
+        }
       }
       // Admin with another admin present → ordinary path: nothing company-side;
       // their organization_members row cascades from auth.users.

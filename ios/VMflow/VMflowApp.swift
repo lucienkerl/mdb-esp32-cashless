@@ -14,6 +14,10 @@ struct VMflowApp: App {
             // UI test's anchor-element waits (design decision 3 in
             // docs/superpowers/plans/2026-07-17-ios-screenshot-automation.md).
             UIView.setAnimationsEnabled(false)
+            // `-UITestConversation <id>`: as if a WhatsApp push started the app.
+            if let id = UserDefaults.standard.string(forKey: "UITestConversation") {
+                NotificationService.shared.handleNotificationTap(type: "whatsapp", userInfo: ["conversation_id": id])
+            }
         }
         #endif
     }
@@ -63,6 +67,7 @@ struct RootView: View {
                 NoOrganizationView()
             } else {
                 AdaptiveRootView()
+                    .id(auth.organization?.id)
             }
         }
         .animation(.easeInOut(duration: 0.3), value: auth.isAuthenticated)

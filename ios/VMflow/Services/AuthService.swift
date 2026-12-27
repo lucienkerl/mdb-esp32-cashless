@@ -39,6 +39,7 @@ final class AuthService: ObservableObject {
     /// Called on init and after server reconfiguration.
     func restartAuthListener() {
         authStateTask?.cancel()
+        WhatsAppService.shared.reset()
         startAuthListener()
     }
 
@@ -60,6 +61,8 @@ final class AuthService: ObservableObject {
                     self.firstName = ""
                     self.lastName = ""
                     self.userEmail = nil
+                    WhatsAppService.shared.reset()
+                    await NotificationService.shared.clearAccountState()
                 default:
                     break
                 }
@@ -135,6 +138,8 @@ final class AuthService: ObservableObject {
 
     /// Sign out and clear state.
     func logout() async {
+        // First: the server only takes the push token back from a signed-in user.
+        await NotificationService.shared.cleanupOnLogout()
         do {
             try await client.auth.signOut()
         } catch {
@@ -143,6 +148,7 @@ final class AuthService: ObservableObject {
         isAuthenticated = false
         organization = nil
         role = nil
+        WhatsAppService.shared.reset()
     }
 
     // MARK: - Profile

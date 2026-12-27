@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Product photos taken with the camera (ui/products/ProductPhoto.kt). -->
 <paths>
+    <!-- Product photos taken with the camera (ui/products/ProductPhoto.kt). -->
     <cache-path name="product_photos" path="product_photos/" />
+    <!-- Chat: camera shots, and files handed to other apps (data/ChatFiles.kt). -->
+    <cache-path name="chat_camera" path="whatsapp/camera/" />
+    <cache-path name="chat_files" path="whatsapp/shared/" />
 </paths>

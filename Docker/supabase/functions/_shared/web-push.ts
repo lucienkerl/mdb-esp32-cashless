@@ -11,6 +11,8 @@
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normalizeLocale, type Locale } from './notification-i18n.ts'
 import { loadRecipientIds } from './notification-recipients.ts'
+import { badgeFor, subscriptionAccepts } from './push-capabilities.ts'
+import { relayConfigFromEnv, relayReady, sendRelayBatch, type RelayMessage } from './push-relay.ts'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -23,6 +25,11 @@ interface PushSubscription {
   platform: 'web' | 'android' | 'ios'
   fcm_token: string | null
   apns_topic: string | null
+  /** What the app said it understands (push-capabilities.ts); null = app from before that. */
+  capabilities: string[] | null
+  /** 'relay': the app is reached through the VMflow Push Relay (push-relay.ts). */
+  delivery?: 'direct' | 'relay' | null
+  relay_device_id?: string | null
 }
 
 interface VapidConfig {
@@ -41,6 +48,10 @@ export interface PushPayload {
    * those surfaces don't expose a subtitle field.
    */
   subtitle?: string
+  /** Belongs together on the device, e.g. one chat (iOS thread-id). */
+  group?: string
+  /** A later push with the same tag replaces this one; unset = per event type on the web. */
+  tag?: string
   icon?: string
   image?: string
   data?: Record<string, unknown>
@@ -50,6 +61,12 @@ export interface PushPayload {
    * (browsers don't surface a badge count we can drive from server-side).
    */
   badge?: number
+  /**
+   * The badge for an app without the WhatsApp inbox, which can neither show
+   * nor clear unread chats (push-capabilities.ts `badgeFor`). Unset = `badge`.
+   * Never sent to the device itself.
+   */
+  badgeWithoutWhatsapp?: number
 }
 
 // ─── Base64url helpers ──────────────────────────────────────────────────────
@@ -148,7 +165,7 @@ function derToRaw(der: Uint8Array): Uint8Array {
 
 // ─── Web Push Encryption (RFC 8291 aes128gcm) ──────────────────────────────
 
-async function encryptPayload(
+export async function encryptPayload(
   plaintext: Uint8Array,
   subscriptionPubKey: Uint8Array, // 65-byte uncompressed P-256 public key
   authSecret: Uint8Array,         // 16-byte auth secret
@@ -167,7 +184,7 @@ async function encryptPayload(
   // 2. Import subscriber's public key
   const subscriberKey = await crypto.subtle.importKey(
     'raw',
-    subscriptionPubKey,
+    buf(subscriptionPubKey),
     { name: 'ECDH', namedCurve: 'P-256' },
     false,
     [],
@@ -209,7 +226,7 @@ async function encryptPayload(
   // 8. Encrypt with AES-128-GCM
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
-    cek,
+    buf(cek),
     { name: 'AES-GCM' },
     false,
     ['encrypt'],
@@ -217,9 +234,9 @@ async function encryptPayload(
 
   const ciphertext = new Uint8Array(
     await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv: nonce },
+      { name: 'AES-GCM', iv: buf(nonce) },
       cryptoKey,
-      padded,
+      buf(padded),
     ),
   )
 
@@ -247,9 +264,9 @@ async function hkdf(
   info: Uint8Array,
   length: number,
 ): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits'])
+  const key = await crypto.subtle.importKey('raw', buf(ikm), 'HKDF', false, ['deriveBits'])
   const bits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt, info },
+    { name: 'HKDF', hash: 'SHA-256', salt: buf(salt), info: buf(info) },
     key,
     length * 8,
   )
@@ -344,6 +361,7 @@ async function sendApnsNotification(
   if (typeof payload.badge === 'number') {
     aps.badge = payload.badge
   }
+  if (payload.group) aps['thread-id'] = payload.group
   const apnsPayload: Record<string, unknown> = { aps }
 
   // Merge custom data fields at top level (iOS reads them from userInfo)
@@ -466,14 +484,25 @@ async function getFcmAccessToken(sa: FcmServiceAccount): Promise<string> {
   return data.access_token
 }
 
-async function sendFcmNotification(
+/** Android notification channels, created by the app (push/NotificationChannels.kt). */
+export function androidChannelId(type: unknown): string {
+  switch (type) {
+    case 'whatsapp':
+    case 'inbox': return 'messages'
+    case 'low_stock': return 'stock'
+    case 'machine_offline':
+    case 'machine_online': return 'machines'
+    case 'new_deals': return 'deals'
+    default: return 'sales'
+  }
+}
+
+/** The FCM v1 `message`. Pure, unit-tested. */
+export function buildFcmMessage(
   fcmToken: string,
   platform: 'android' | 'ios',
   payload: PushPayload,
-  sa: FcmServiceAccount,
-): Promise<{ ok: boolean; expired: boolean }> {
-  const accessToken = await getFcmAccessToken(sa)
-
+): Record<string, unknown> {
   // FCM has no subtitle field — fold it into body so the content is preserved.
   const mergedBody = payload.subtitle
     ? `${payload.subtitle}\n${payload.body}`
@@ -494,9 +523,11 @@ async function sendFcmNotification(
   // Platform-specific config
   if (platform === 'android') {
     message.android = {
+      // Without it Android holds messages back while the phone sleeps.
+      priority: 'high',
       notification: {
-        click_action: 'FLUTTER_NOTIFICATION_CLICK',
-        ...(payload.icon ? { icon: payload.icon } : {}),
+        channel_id: androidChannelId(payload.data?.type),
+        ...(payload.tag ? { tag: payload.tag } : {}),
       },
     }
   } else {
@@ -513,6 +544,31 @@ async function sendFcmNotification(
     }
   }
 
+  return message
+}
+
+/**
+ * Only an answer about the token itself removes the device. INVALID_ARGUMENT
+ * also covers mistakes in our payload, and those must not sign phones off.
+ */
+export function isFcmTokenGone(status: number, body: unknown): boolean {
+  const error = (body as { error?: { details?: { errorCode?: string; fieldViolations?: { field?: string }[] }[] } })?.error
+  const details = error?.details ?? []
+  if (details.some((d) => d.errorCode === 'UNREGISTERED')) return true
+  return status === 400 &&
+    details.some((d) => d.fieldViolations?.some((v) => v.field === 'message.token'))
+}
+
+async function sendFcmNotification(
+  fcmToken: string,
+  platform: 'android' | 'ios',
+  payload: PushPayload,
+  sa: FcmServiceAccount,
+): Promise<{ ok: boolean; expired: boolean }> {
+  const accessToken = await getFcmAccessToken(sa)
+
+  const message = buildFcmMessage(fcmToken, platform, payload)
+
   const resp = await fetch(
     `https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`,
     {
@@ -527,13 +583,8 @@ async function sendFcmNotification(
 
   if (resp.ok) return { ok: true, expired: false }
 
-  // Token no longer valid (unregistered / app uninstalled)
-  if (resp.status === 404 || resp.status === 400) {
-    const body = await resp.json().catch(() => ({}))
-    const code = body?.error?.details?.[0]?.errorCode ?? body?.error?.code ?? ''
-    if (code === 'UNREGISTERED' || code === 'INVALID_ARGUMENT' || resp.status === 404) {
-      return { ok: false, expired: true }
-    }
+  if (isFcmTokenGone(resp.status, await resp.json().catch(() => null))) {
+    return { ok: false, expired: true }
   }
 
   console.warn(`FCM push failed for token ${fcmToken.slice(0, 8)}...: ${resp.status}`)
@@ -575,10 +626,67 @@ async function sendPushNotification(
       'Content-Length': String(body.length),
       Authorization: `vapid t=${jwt}, k=${vapid.publicKey}`,
       TTL: '86400',
-      Urgency: 'normal',
+      // 'normal' lets a sleeping phone hold the message back.
+      Urgency: payload.group ? 'high' : 'normal',
     },
-    body,
+    body: buf(body),
   })
+}
+
+/**
+ * Newer TypeScript types make Uint8Array generic over its buffer, and Web
+ * Crypto / fetch want one backed by a plain ArrayBuffer. Ours always are.
+ */
+function buf(u: Uint8Array): Uint8Array<ArrayBuffer> {
+  return u as Uint8Array<ArrayBuffer>
+}
+
+// ─── Push Relay (apps on servers without their own Apple/Firebase keys) ────
+
+function isRelaySubscription(s: PushSubscription): boolean {
+  return s.delivery === 'relay' && !!s.relay_device_id && !!s.p256dh && !!s.auth
+}
+
+/** Plaintext limit so the ciphertext stays under the relay's 3400 base64url characters. */
+const RELAY_PLAINTEXT_MAX = 2400
+
+/**
+ * What the app decrypts: the same fields as PushPayload. A body too long for
+ * one push is shortened (the app opens the full message anyway). Pure, tested.
+ */
+export function relayPlaintext(payload: PushPayload): Uint8Array {
+  const { badgeWithoutWhatsapp: _drop, badge: _badge, ...rest } = payload
+  const obj: Record<string, unknown> = { ...rest, type: payload.data?.type }
+  const enc = new TextEncoder()
+  let bytes = enc.encode(JSON.stringify(obj))
+  if (bytes.length > RELAY_PLAINTEXT_MAX) {
+    delete obj.image
+    let body = String(payload.body ?? '')
+    while (bytes.length > RELAY_PLAINTEXT_MAX && body.length > 0) {
+      body = body.slice(0, Math.max(0, body.length - Math.ceil((bytes.length - RELAY_PLAINTEXT_MAX) / 2) - 8))
+      obj.body = body + '…'
+      bytes = enc.encode(JSON.stringify(obj))
+    }
+  }
+  return bytes
+}
+
+async function buildRelayMessage(sub: PushSubscription, payload: PushPayload): Promise<RelayMessage> {
+  const { body } = await encryptPayload(
+    relayPlaintext(payload),
+    base64urlToUint8Array(sub.p256dh!),
+    base64urlToUint8Array(sub.auth!),
+  )
+  const msg: RelayMessage = {
+    device_id: sub.relay_device_id!,
+    ciphertext: uint8ArrayToBase64url(body),
+    priority: 'high',
+  }
+  if (typeof payload.badge === 'number') msg.badge = payload.badge
+  if (payload.group) msg.group = payload.group.slice(0, 64)
+  if (payload.tag) msg.collapse_id = payload.tag.slice(0, 64)
+  if (sub.platform === 'android') msg.channel = androidChannelId(payload.data?.type)
+  return msg
 }
 
 // ─── Main helper: send to all users in a company ────────────────────────────
@@ -639,8 +747,12 @@ export async function sendPushToUsers(
     }
   }
 
+  // Push Relay for the apps when this server has no Apple/Firebase keys of its own
+  const relay = relayConfigFromEnv()
+  const hasRelay = relayReady(relay)
+
   // If nothing is configured, skip entirely
-  if (!hasVapid && !apnsConfig && !fcmServiceAccount) {
+  if (!hasVapid && !apnsConfig && !fcmServiceAccount && !hasRelay) {
     return { sent: 0, expired: 0 }
   }
 
@@ -663,14 +775,17 @@ export async function sendPushToUsers(
 
   const { data: allSubs, error: subsError } = await adminClient
     .from('push_subscriptions')
-    .select('id, endpoint, p256dh, auth, user_id, platform, fcm_token, apns_topic')
+    .select('id, endpoint, p256dh, auth, user_id, platform, fcm_token, apns_topic, capabilities, delivery, relay_device_id')
     .in('user_id', [...recipientIds])
 
   if (subsError || !allSubs || allSubs.length === 0) {
     return { sent: 0, expired: 0 }
   }
 
-  const subscriptions = allSubs as PushSubscription[]
+  // A type newer than the app on a device never reaches that device: an old
+  // app would show it without being able to open it (push-capabilities.ts).
+  const subscriptions = (allSubs as PushSubscription[])
+    .filter((s) => subscriptionAccepts(s, notificationType))
 
   if (subscriptions.length === 0) {
     return { sent: 0, expired: 0 }
@@ -707,13 +822,39 @@ export async function sendPushToUsers(
   // Dispatch per locale group — each group sees a freshly-built payload
   // in its language.
   for (const [locale, groupSubs] of groupedByLocale) {
-    const payload = buildPayload(locale)
+    const built = buildPayload(locale)
+    // The badge can differ per device (push-capabilities.ts `badgeFor`).
+    const payloadFor = (sub: PushSubscription): PushPayload => {
+      const { badgeWithoutWhatsapp: _drop, ...rest } = built
+      return { ...rest, badge: badgeFor(built, sub) }
+    }
 
     const webSubs = groupSubs.filter(
       (s) => s.platform === 'web' && s.endpoint && s.p256dh && s.auth,
     )
-    const iosSubs = groupSubs.filter((s) => s.platform === 'ios' && s.fcm_token)
-    const androidSubs = groupSubs.filter((s) => s.platform === 'android' && s.fcm_token)
+    const relaySubs = groupSubs.filter(isRelaySubscription)
+    const direct = groupSubs.filter((s) => !isRelaySubscription(s))
+    const iosSubs = direct.filter((s) => s.platform === 'ios' && s.fcm_token)
+    const androidSubs = direct.filter((s) => s.platform === 'android' && s.fcm_token)
+
+    // Apps reached through the Push Relay: encrypted per device, the relay
+    // only forwards ciphertext (push-relay.ts).
+    if (hasRelay && relaySubs.length > 0) {
+      try {
+        const messages = await Promise.all(relaySubs.map((sub) => buildRelayMessage(sub, payloadFor(sub))))
+        const results = await sendRelayBatch(relay!, messages)
+        for (const sub of relaySubs) {
+          const status = results.get(sub.relay_device_id!)
+          if (status === 'ok') sent++
+          else if (status === 'gone') {
+            expired++
+            expiredIds.push(sub.id)
+          }
+        }
+      } catch (err) {
+        console.warn('Push relay error:', err)
+      }
+    }
 
     // Send web push notifications (VAPID)
     if (vapid && webSubs.length > 0) {
@@ -722,7 +863,7 @@ export async function sendPushToUsers(
           try {
             const response = await sendPushNotification(
               { endpoint: sub.endpoint!, p256dh: sub.p256dh!, auth: sub.auth! },
-              payload,
+              payloadFor(sub),
               vapid,
             )
             if (response.ok || response.status === 201) {
@@ -749,7 +890,7 @@ export async function sendPushToUsers(
             const perSubConfig = sub.apns_topic
               ? { ...apnsConfig!, topic: sub.apns_topic }
               : apnsConfig!
-            const result = await sendApnsNotification(sub.fcm_token!, payload, perSubConfig)
+            const result = await sendApnsNotification(sub.fcm_token!, payloadFor(sub), perSubConfig)
             if (result.ok) {
               sent++
             } else if (result.expired) {
@@ -771,7 +912,7 @@ export async function sendPushToUsers(
             const result = await sendFcmNotification(
               sub.fcm_token!,
               'android',
-              payload,
+              payloadFor(sub),
               fcmServiceAccount!,
             )
             if (result.ok) {

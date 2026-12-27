@@ -158,6 +158,7 @@ server {
 
     location / {
         proxy_pass http://127.0.0.1:8000;
+        client_max_body_size 100m;   # WhatsApp files and firmware uploads; nginx' default is 1 MB
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -191,6 +192,13 @@ server {
 sudo certbot --nginx -d supabase.yourdomain.com -d app.yourdomain.com
 sudo systemctl restart nginx
 ```
+
+### WhatsApp (optional)
+
+- Meta only delivers to a public HTTPS address with a valid certificate: `https://supabase.yourdomain.com/functions/v1/whatsapp-webhook` must be reachable without VPN or IP filter.
+- Each company connects its own number in the app under **Settings → WhatsApp**; there is nothing per company in `.env`.
+- Server-wide switches in `.env`: `WHATSAPP_ENABLED`, `WHATSAPP_WORKER_CONCURRENCY`, `WHATSAPP_JOBS_PER_COMPANY`, `WHATSAPP_MAX_STORAGE_MB_PER_COMPANY`.
+- Chats and files live on this server. Include the storage volume in your backups and plan disk space for videos.
 
 ---
 
@@ -393,12 +401,23 @@ cd Docker
 bash update.sh
 ```
 
+To try a branch on a **test server**, name it. The server stays on that branch, so later a plain `bash update.sh` updates it; `--branch main` goes back:
+
+```bash
+bash update.sh --branch feat/my-feature
+```
+
+On a branch the web app is built on the server (the published image only exists for `main`), which takes a few minutes and about 4 GB of free memory. Migrations of a branch stay in the database after switching back, so don't do this on a production server, and make a backup first.
+
 The script handles the full update process:
 
 1. **Pulls latest code** — `git pull --ff-only` (fast-forward only, won't auto-merge)
 2. **Applies new migrations** — uses a `_migrations` tracking table to skip already-applied SQL files, so only new migrations run
 3. **Rebuilds services** — rebuilds the frontend Docker image (multi-stage Nuxt build) and the MQTT forwarder, then restarts edge functions
 4. **Health check** — verifies services came back up
+5. **Clean-up** — removes the images this update replaced and build cache older than a week
+
+Before it changes anything, the script checks the free disk space (1.5 GB, or 3 GB when it builds the web app of a branch). If there is too little, it first removes old images and unused build cache, and stops if that is not enough. `MIN_FREE_MB=0 bash update.sh` skips the check. Container logs are limited to 3 × 10 MB per service in `docker-compose.yml`.
 
 ### What gets updated
 
@@ -642,6 +661,16 @@ Users configure their preferences in **Settings > Push Notifications**. All type
 - Site must be served over **HTTPS**
 - User must grant notification permission when prompted
 
+### Native apps without your own keys: VMflow Push Relay
+
+The store apps can only be reached with the publisher's Apple/Firebase keys. Without them, sign the server up at the VMflow Push Relay once (end-to-end encrypted, the relay cannot read the pushes):
+
+```bash
+cd Docker && bash push-relay.sh register
+```
+
+`update.sh` offers this too. Details, commands and troubleshooting: [docs/push-relay.md](docs/push-relay.md). The sections below are only needed if you build and publish your own apps.
+
 ### iOS Native App (APNs)
 
 The native iOS app uses Apple Push Notification service (APNs) instead of Web Push. To enable:
@@ -671,6 +700,7 @@ MIGTAgEA...your key contents...
 - [ ] All secrets in `.env` are unique, strong, and not the defaults
 - [ ] VAPID keys generated and present in both `Docker/.env` and `management-frontend/.env`
 - [ ] Push notifications tested (subscribe in Settings, trigger a sale, verify push arrives)
+- [ ] App push: own APNs/FCM keys, or `bash push-relay.sh status` shows `active`
 - [ ] APNs configured if using the native iOS app (`APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`)
 - [ ] `ENABLE_EMAIL_AUTOCONFIRM=false` -- users must verify email
 - [ ] SMTP configured with a real email provider (SendGrid, Mailgun, etc.)

@@ -64,6 +64,23 @@ android {
         // Anon keys are public by design — they ship inside every client.
         buildConfigField "String", "SUPABASE_URL", "\"${project.findProperty('SUPABASE_URL') ?: 'https://supabase.kerl-handel.de'}\""
         buildConfigField "String", "SUPABASE_ANON_KEY", "\"${project.findProperty('SUPABASE_ANON_KEY') ?: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzcyMzc3NzY3LCJleHAiOjIwODc3Mzc3Njd9.5Mu3-BgmHhekSP6vm0W20iwwT3mOjcYQPjO9b-oqgwA'}\""
+
+        // Push. Empty by default: the app then builds and runs without it.
+        // The values identify the Firebase project and are not secret; the
+        // server needs the service account of the same project.
+        // Defaults: the Firebase project "VMflow" (vmflow-29de5), whose service
+        // account the VMflow Push Relay uses. The API key comes from the
+        // environment (GitHub secret FIREBASE_API_KEY); without it, no push.
+        def firebaseDefaults = [
+            FIREBASE_PROJECT_ID    : 'vmflow-29de5',
+            FIREBASE_APPLICATION_ID: '1:237285342762:android:07e95d72dbcbd540dd8d53',
+            FIREBASE_SENDER_ID     : '237285342762',
+            FIREBASE_API_KEY       : '',
+        ]
+        firebaseDefaults.each { key, fallback ->
+            def value = project.findProperty(key) ?: System.getenv(key) ?: fallback
+            buildConfigField "String", key, "\"${value}\""
+        }
     }
 
     signingConfigs {
@@ -160,6 +177,11 @@ dependencies {
     implementation libs.ktor.client.android
     implementation libs.ktor.client.core
     implementation libs.ktor.utils
+
+    // Push + chat media
+    implementation libs.firebase.messaging
+    implementation libs.androidx.media3.exoplayer
+    implementation libs.androidx.media3.ui
 
     // Coil (image loading)
     implementation libs.coil.compose

@@ -8,6 +8,8 @@ struct CompactTabView: View {
     /// Deep-link target for the More tab — lets the dashboard open a More
     /// destination (e.g. Deals) when its banner is tapped.
     @State private var moreDeepLink: SidebarItem?
+    /// A new value rebuilds the More tab from its root.
+    @State private var moreStackId = 0
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -57,6 +59,7 @@ struct CompactTabView: View {
             .tag(AppTab.warehouse)
 
             MoreView(deepLink: $moreDeepLink)
+            .id(moreStackId)
             .tabItem {
                 Label("More", systemImage: "ellipsis.circle.fill")
             }
@@ -65,12 +68,20 @@ struct CompactTabView: View {
         .tint(.blue)
         // Notification tap deep-link routing. Inbox now lives under the More
         // tab, so route there and push the Inbox destination.
-        .onChange(of: notificationService.pendingDeepLink) { _, link in
+        // `initial`: after a cold start the tap is there before this view.
+        .onChange(of: notificationService.pendingDeepLink, initial: true) { _, link in
             guard let link else { return }
             switch link {
             case .inbox:
                 moreDeepLink = .inbox
                 selectedTab = .more
+            case .conversation(let id):
+                selectedTab = .more
+                guard WhatsAppService.shared.visibleConversationId != id else { break }
+                WhatsAppService.shared.requestedConversationId = id
+                // Whatever is open under More, the inbox must not be pushed twice.
+                moreStackId += 1
+                moreDeepLink = .inbox
             }
             notificationService.pendingDeepLink = nil
         }

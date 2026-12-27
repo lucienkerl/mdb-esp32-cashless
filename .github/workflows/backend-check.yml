@@ -24,6 +24,11 @@ jobs:
         with:
           deno-version: v2.x
 
+      # The WhatsApp worker tests convert real voice messages and videos, like
+      # the worker image does (it ships ffmpeg too).
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       # Each function has its own deno.json, so every directory with tests is a
       # run of its own. sync-softap-password needs a running backend: see below.
       # --no-lock: esm.sh rebuilds files under the same URL, which breaks the hashes

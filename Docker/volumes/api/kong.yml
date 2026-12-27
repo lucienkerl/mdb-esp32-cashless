@@ -1,6 +1,8 @@
 _format_version: '2.1'
 _transform: true
 
+# Read once when Kong starts; update.sh restarts Kong when this file changes.
+
 ###
 ### Consumers / Users
 ###

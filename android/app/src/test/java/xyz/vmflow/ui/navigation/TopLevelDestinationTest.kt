@@ -48,6 +48,14 @@ class TopLevelDestinationTest {
     }
 
     @Test
+    fun `inbox and notifications keep the dashboard tab marked`() {
+        for (route in listOf(Routes.INBOX, Routes.NOTIFICATIONS)) {
+            assertEquals(TopLevelDestination.DASHBOARD, TopLevelDestination.fromRouteRoot(route))
+            assertNull(TopLevelDestination.fromRoute(route))
+        }
+    }
+
+    @Test
     fun `a bare top level route still resolves by root`() {
         assertEquals(TopLevelDestination.MACHINES, TopLevelDestination.fromRouteRoot(Routes.MACHINES))
         assertEquals(TopLevelDestination.DASHBOARD, TopLevelDestination.fromRouteRoot(Routes.DASHBOARD))

@@ -14,21 +14,37 @@ cd "$SCRIPT_DIR"
 SKIP_FRONTEND=false
 REBUILD_ALL=false
 PULL_ALL=false
-for arg in "$@"; do
-    case "$arg" in
+BRANCH=""
+PUSH_RELAY=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --branch)
+            [ -n "${2:-}" ] || { echo "--branch needs a branch name" >&2; exit 1; }
+            BRANCH="$2"; shift ;;
+        --branch=*)      BRANCH="${1#--branch=}" ;;
         --no-frontend)   SKIP_FRONTEND=true ;;
         --rebuild-all)   REBUILD_ALL=true ;;
         --pull-all)      PULL_ALL=true ;;
+        --push-relay=*)  PUSH_RELAY="${1#--push-relay=}" ;;
         -h|--help)
             echo "Usage: bash update.sh [OPTIONS]"
+            echo "  --branch NAME    Switch to this branch first and stay on it (test servers)."
+            echo "                   Back to the released version: --branch main"
             echo "  --no-frontend    Skip frontend rebuild"
             echo "  --rebuild-all    Force rebuild & restart all services (incl. broker)"
             echo "  --pull-all       Pull latest images for every service from registry"
             echo "                   (Supabase, kong, mosquitto, …; forwarder is built"
             echo "                   locally so it's skipped). Use after bumping image"
             echo "                   tags in docker-compose.yml, or to refresh same-tag images."
+            echo "  --push-relay=yes Sign this server up at the VMflow Push Relay (app push"
+            echo "                   without own Apple/Firebase keys, docs/push-relay.md)."
+            echo "  --push-relay=no  Never use the relay and stop asking."
+            echo "  MIN_FREE_MB=N    (environment) Free disk space required to start; 0 = no check."
             exit 0 ;;
+        *)
+            echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
     esac
+    shift
 done
 
 # ── Colors ────────────────────────────────────────────────────────────────────
@@ -52,6 +68,48 @@ step()    { echo; echo -e "${BOLD}═══ $1 ═══${NC}"; echo; }
 
 [ -f .env ] || error ".env not found. Run setup.sh first."
 docker compose ps --services >/dev/null 2>&1 || error "Docker stack is not running. Start it with: docker compose up -d"
+
+# ─────────────────────────────────────────────────────────────
+# Free disk space
+# ─────────────────────────────────────────────────────────────
+# A disk that fills up during the build also crashes Postgres (seen on the test
+# server on 2026-12-26), so stop before anything is changed.
+
+# Free MB on the fuller of the two file systems involved: Docker's data
+# directory and this folder (database, uploads).
+free_mb() {
+    local root mb min="" dir
+    root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
+    for dir in "$root" "$SCRIPT_DIR"; do
+        [ -n "$dir" ] && [ -d "$dir" ] || continue
+        mb="$(df -Pm "$dir" | awk 'NR==2 {print $4}')"
+        if [ -z "$min" ] || [ "$mb" -lt "$min" ]; then min="$mb"; fi
+    done
+    echo "$min"
+}
+
+# Images an update replaced: untagged, used by no container, and ours. The
+# filters leave untagged images of other projects on this host alone.
+prune_old_images() {
+    docker image prune -f --filter label=com.docker.compose.project=vmflow >/dev/null || true
+    docker image prune -f --filter label=org.opencontainers.image.title=mdb-esp32-cashless >/dev/null || true
+}
+
+TARGET_BRANCH="${BRANCH:-$(git symbolic-ref --quiet --short HEAD || true)}"
+if [ "$TARGET_BRANCH" != "main" ] && [ "$SKIP_FRONTEND" = false ]; then
+    NEEDED_MB="${MIN_FREE_MB:-3000}"   # builds the web app on this server
+else
+    NEEDED_MB="${MIN_FREE_MB:-1500}"
+fi
+FREE_MB="$(free_mb)"
+if [ "$FREE_MB" -lt "$NEEDED_MB" ]; then
+    warn "Only ${FREE_MB} MB free, ${NEEDED_MB} MB needed — removing old images and unused build cache..."
+    prune_old_images
+    docker builder prune -f >/dev/null || true
+    FREE_MB="$(free_mb)"
+    [ "$FREE_MB" -ge "$NEEDED_MB" ] || error "Still only ${FREE_MB} MB free. The update was not started. Enlarge the disk or free space, then run the update again (see: docker system df)."
+fi
+success "${FREE_MB} MB of disk space free"
 
 # ─────────────────────────────────────────────────────────────
 # Clear stray volumes/db/*.sql directories before `git pull`
@@ -80,8 +138,27 @@ step "1/4 — Pulling Latest Code"
 cd "$SCRIPT_DIR/.."
 
 BEFORE=$(git rev-parse HEAD)
-git pull --ff-only
+if [ -n "$BRANCH" ]; then
+    git fetch origin "+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}" \
+        || error "Branch '${BRANCH}' not found on origin."
+    if git show-ref --verify --quiet "refs/heads/${BRANCH}"; then
+        git switch "$BRANCH"
+    else
+        git switch --no-track -c "$BRANCH" "refs/remotes/origin/${BRANCH}"
+    fi
+fi
+CURRENT_BRANCH=$(git symbolic-ref --quiet --short HEAD || true)
+if [ -n "$CURRENT_BRANCH" ] && ! git rev-parse --verify --quiet '@{upstream}' >/dev/null; then
+    git pull --ff-only origin "$CURRENT_BRANCH"
+else
+    git pull --ff-only
+fi
 AFTER=$(git rev-parse HEAD)
+
+if [ "$CURRENT_BRANCH" != "main" ]; then
+    warn "This server runs '${CURRENT_BRANCH:-a detached commit}', not main."
+    info "Database migrations of a branch stay applied when you switch back to main."
+fi
 
 if [ "$BEFORE" = "$AFTER" ]; then
     info "Already up to date (${BEFORE:0:7})"
@@ -328,6 +405,11 @@ if [ -z "${APNS_KEY_ID:-}" ]; then
     info "APNS_KEY_ID not set — iOS push notifications disabled"
 else
     success "APNs configured (Key ID: ${APNS_KEY_ID}, Team: ${APNS_TEAM_ID:-?}, Topic: ${APNS_TOPIC:-?})"
+fi
+
+# ─── Push relay (informational; set up after the restart below) ────────────
+if [ -n "${PUSH_RELAY_SERVER_ID:-}" ]; then
+    success "App push through the VMflow Push Relay (${PUSH_RELAY_SERVER_ID})"
 fi
 
 # ─── GITHUB_FIRMWARE_REPO (informational only) ───────────────────────────────
@@ -614,6 +696,13 @@ step "3/4 — Rebuilding & Restarting Services"
 # ── Frontend ─────────────────────────────────────────────────────────────────
 if [ "$SKIP_FRONTEND" = true ]; then
     info "Frontend update skipped (--no-frontend)"
+elif [ "$CURRENT_BRANCH" != "main" ]; then
+    # The registry image is only built from main: pulling it here would run the
+    # branch's backend with main's web app.
+    info "Building the frontend of this branch locally (takes a few minutes)..."
+    GIT_HASH="$AFTER" BUILD_DATE="$(git -C "$SCRIPT_DIR/.." show -s --format=%cI "$AFTER")" \
+        docker compose build frontend
+    success "Frontend image built from ${CURRENT_BRANCH:-$AFTER}"
 else
     info "Pulling latest frontend image..."
     if docker compose pull frontend 2>/dev/null; then
@@ -650,6 +739,25 @@ if [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFOR
     RESTART_MCP_BRIDGE=true
 fi
 
+# ── WhatsApp media worker ────────────────────────────────────────────────────
+# Mounts the Graph client from the edge functions and reads it at startup, so a
+# change there needs a restart as well.
+# After switching back to a version without the worker, the service is gone; the
+# reconcile below removes its container.
+RESTART_WHATSAPP_WORKER=false
+COMPOSE_SERVICES="$(docker compose config --services)"
+if ! grep -qx whatsapp-worker <<< "$COMPOSE_SERVICES"; then
+    info "No whatsapp-worker in this version"
+elif [ "$REBUILD_ALL" = true ] || { [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/whatsapp-worker/"; }; then
+    info "Rebuilding whatsapp-worker..."
+    docker compose build whatsapp-worker
+    success "whatsapp-worker image built"
+    RESTART_WHATSAPP_WORKER=true
+fi
+if grep -qx whatsapp-worker <<< "$COMPOSE_SERVICES" && [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/supabase/functions/_shared/whatsapp/"; then
+    RESTART_WHATSAPP_WORKER=true
+fi
+
 # ── Pull all images from registry (opt-in) ──────────────────────────────────
 # Off by default because it adds 5-10s of registry round-trips per service
 # and most updates don't touch the Supabase stack. Use `--pull-all` when:
@@ -674,6 +782,10 @@ fi
 
 if [ "$RESTART_MCP_BRIDGE" = true ]; then
     RESTART_SERVICES="$RESTART_SERVICES mcp-bridge"
+fi
+
+if [ "$RESTART_WHATSAPP_WORKER" = true ]; then
+    RESTART_SERVICES="$RESTART_SERVICES whatsapp-worker"
 fi
 
 # Only restart broker if its config changed (or --rebuild-all)
@@ -707,15 +819,18 @@ fi
 # force-recreated 14 days later — load climbed to 26 on 4 cores from
 # 3500 unreaped healthcheck zombies.
 info "Reconciling other services with compose config..."
+CONTAINERS_BEFORE="$(docker compose ps -q | sort)"
 docker compose up -d --remove-orphans
+CONTAINERS_AFTER="$(docker compose ps -q | sort)"
 success "Compose state reconciled"
 
 # Kong loads its declarative config (services/routes) only at container start.
 # If kong.yml changed in this update (e.g. a new route such as the /mcp bridge),
 # restart kong AFTER the reconcile above has created any new upstream service it
 # points at — otherwise kong caches a failed DNS lookup and 502s the new route.
-if [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/volumes/api/kong.yml"; then
-    info "Kong config changed — restarting kong to load new routes..."
+# The same goes for a service the reconcile recreated: it has a new address.
+if [ "$CONTAINERS_BEFORE" != "$CONTAINERS_AFTER" ] || { [ "$BEFORE" != "$AFTER" ] && git -C "$SCRIPT_DIR/.." diff --name-only "$BEFORE" "$AFTER" | grep -q "^Docker/volumes/api/kong.yml"; }; then
+    info "Kong config or services changed — restarting kong..."
     docker compose restart kong
     success "Kong reloaded"
 fi
@@ -742,6 +857,48 @@ if docker compose ps functions | grep -q "Up\|running"; then
 else
     warn "Edge functions may not be healthy — check: docker compose logs functions"
 fi
+
+# ─── VMflow Push Relay ──────────────────────────────────────────────────────
+# The store apps can only be reached with the publisher's Apple/Firebase keys.
+# A server without its own keys can send through the relay instead (encrypted,
+# docs/push-relay.md). Needs the functions running, so it comes after the restart.
+push_relay_off() {
+    if grep -q '^PUSH_RELAY_DISABLED=' .env; then
+        sed -i 's/^PUSH_RELAY_DISABLED=.*/PUSH_RELAY_DISABLED=true/' .env
+    else
+        printf '\nPUSH_RELAY_DISABLED=true\n' >> .env
+    fi
+}
+if [ "$PUSH_RELAY" = "no" ]; then
+    push_relay_off
+    info "Push relay turned off (PUSH_RELAY_DISABLED=true) — update.sh will not ask again"
+elif ! command -v jq >/dev/null; then
+    [ -n "${PUSH_RELAY_SERVER_ID:-}" ] || info "App push via the VMflow Push Relay needs jq (apt install jq), then: bash push-relay.sh register"
+elif [ -n "${PUSH_RELAY_SERVER_ID:-}" ] && [ -n "${PUSH_RELAY_PRIVATE_KEY:-}" ]; then
+    # Registered: a server still waiting for the ownership check retries it now.
+    if bash push-relay.sh status 2>/dev/null | grep -q "Status:   pending"; then
+        info "Push relay registration is pending — retrying the ownership check..."
+        bash push-relay.sh verify || warn "Push relay check failed — see: bash push-relay.sh status"
+    fi
+elif [ "${PUSH_RELAY_DISABLED:-false}" != "true" ] && { [ -z "${APNS_KEY_ID:-}" ] || [ -z "${FCM_SERVICE_ACCOUNT_JSON:-}" ]; }; then
+    if [ "$PUSH_RELAY" = "yes" ]; then
+        bash push-relay.sh register --yes || warn "Push relay registration failed — retry: bash push-relay.sh register"
+    elif [ -t 0 ]; then
+        step "App push (iOS/Android)"
+        info "This server has no Apple/Firebase keys of its own, so the VMflow apps get no push."
+        info "The VMflow Push Relay can deliver them for you, end-to-end encrypted."
+        bash push-relay.sh register \
+            || info "Not set up. Later: bash push-relay.sh register — never ask again: bash update.sh --push-relay=no"
+    else
+        info "App push not set up. Run: bash push-relay.sh register (or bash update.sh --push-relay=yes)"
+    fi
+fi
+
+# Only now, with the new containers running, are the old images unused. The build
+# cache of the last week stays, it makes the next build faster.
+prune_old_images
+docker builder prune -f --filter until=168h >/dev/null || true
+success "Old images removed, $(free_mb) MB of disk space free"
 
 echo
 docker compose ps
