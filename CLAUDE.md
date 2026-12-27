@@ -326,7 +326,7 @@ docker compose down -v --remove-orphans
 
 ### MQTT Forwarder
 
-`Docker/mqtt/forwarder/main.ts` is a Deno service that subscribes to MQTT topics `/+/+/sale`, `/+/+/status`, `/+/+/paxcounter`, `/+/+/mdb-log`, `/+/+/card` and forwards raw payloads (base64-encoded) to the `mqtt-webhook` Supabase edge function via HTTP POST with webhook secret authentication. The `mqtt-webhook` function decrypts XOR payloads, validates checksum + timestamp (±8s), and writes to Supabase tables. The `mdb-log` topic carries plaintext JSON diagnostics (no XOR encryption).
+`Docker/mqtt/forwarder/main.ts` is a Deno service that subscribes to MQTT topics `/+/+/sale`, `/+/+/status`, `/+/+/paxcounter`, `/+/+/mdb-log`, `/+/+/card` and forwards raw payloads (base64-encoded) to the `mqtt-webhook` Supabase edge function via HTTP POST with webhook secret authentication. The `mqtt-webhook` function decrypts XOR payloads, validates checksum + timestamp (±8s), and writes to Supabase tables. The `mdb-log` topic carries plaintext JSON diagnostics (no XOR encryption). Each message is stored in Deno KV before it is acknowledged to the broker and removed once the webhook took it (`inbox.ts`, tests: `deno test --unstable-kv --allow-read --allow-write` in that directory), so stopping the forwarder mid-request loses nothing; the same store is the retry queue.
 
 ### Supabase Local Development
 
