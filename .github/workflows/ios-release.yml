@@ -7,7 +7,7 @@ on:
         description: "fastlane lane"
         required: true
         type: choice
-        options: [beta, metadata, release, screenshots, release_notes]
+        options: [beta, metadata, release, screenshots, release_notes, submit]
         default: beta
       notes:
         description: "release lane — release notes source"

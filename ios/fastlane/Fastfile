@@ -226,6 +226,34 @@ platform :ios do
     stamp_release_notes(since: options[:since])
   end
 
+  desc "Submit a build that is already in App Store Connect for review (no build, no upload)"
+  lane :submit do
+    # For when a release run uploaded the binary but stopped before submitting.
+    # deliver picks the newest processed build of the version being edited.
+    auth = asc_auth
+    bundle_id = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    app = Spaceship::ConnectAPI::App.find(bundle_id)
+    version = app.get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    UI.user_error!("No editable App Store version for #{bundle_id}") unless version
+    UI.message("Submitting #{version.version_string} for review")
+    upload_to_app_store(
+      api_key: auth[:api_key],
+      app_version: version.version_string,
+      force: true,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      automatic_release: true,
+      submission_information: {
+        export_compliance_uses_encryption: false,
+        content_rights_contains_third_party_content: false
+      },
+      precheck_include_in_app_purchases: false
+    )
+    assert_review_submission_started
+  end
+
   desc "Upload metadata + screenshots only (no binary)"
   lane :metadata do
     auth = asc_auth
