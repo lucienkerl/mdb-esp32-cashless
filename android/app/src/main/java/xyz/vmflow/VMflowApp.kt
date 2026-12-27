@@ -6,7 +6,8 @@ import xyz.vmflow.data.WhatsAppSender
 import xyz.vmflow.push.NotificationCenter
 import xyz.vmflow.push.PushRepository
 
-class VMflowApp : Application() {
+// Open for the store-screenshot test, which installs its fixtures first.
+open class VMflowApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this

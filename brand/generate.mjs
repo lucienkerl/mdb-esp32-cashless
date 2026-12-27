@@ -84,4 +84,41 @@ writePng('management-frontend/public/favicon-48.png', MASTER, 48)
 // SVG favicon (modern browsers)
 writeFile('management-frontend/public/favicon.svg', MASTER)
 
+// Google Play listing graphics, uploaded by fastlane (supply) from
+// android/fastlane/metadata/android/<locale>/images/. Play masks the icon
+// itself, so it gets the full-bleed square like the iOS icon.
+console.log('\nGoogle Play listing (icon 512, feature graphic 1024×500)')
+const GLYPHS = JSON.parse(readFileSync(resolve(repo, 'management-frontend/app/lib/vinyl/inter-glyphs.json'), 'utf8'))
+
+/** Text as Inter outlines (no system fonts, see renderPng), left-aligned at x / baseline y. */
+function textPath(text, { x, y, size, weight, fill }) {
+  const glyphs = GLYPHS.weights[weight]
+  const scale = size / GLYPHS.upm
+  let pen = 0
+  const parts = []
+  for (const ch of text) {
+    const [advance, d] = glyphs[ch] ?? glyphs['?']
+    if (d) parts.push(`<path transform="translate(${(x + pen * scale).toFixed(2)} ${y}) scale(${scale.toFixed(5)} ${(-scale).toFixed(5)})" d="${d}"/>`)
+    pen += advance
+  }
+  return `<g fill="${fill}">${parts.join('')}</g>`
+}
+
+const MARK_INNER = BLEED.replace(/^[\s\S]*?<rect[^>]*\/>/, '').replace(/<\/svg>\s*$/, '')
+const FEATURE_TEXT = {
+  'de-DE': 'Automaten, Bestand und Befüllung an einem Ort',
+  'en-US': 'Machines, stock and refills in one place',
+}
+for (const [locale, tagline] of Object.entries(FEATURE_TEXT)) {
+  const feature = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0F172A"/><stop offset="1" stop-color="#1E293B"/></linearGradient></defs>
+  <rect width="1024" height="500" fill="url(#bg)"/>
+  <g transform="translate(96 130) scale(5)"><rect width="48" height="48" rx="11" fill="#0F172A" stroke="#334155" stroke-width="0.4"/>${MARK_INNER}</g>
+  ${textPath('VMflow', { x: 392, y: 262, size: 120, weight: 'Bold', fill: '#FFFFFF' })}
+  ${textPath(tagline, { x: 396, y: 330, size: locale === 'de-DE' ? 25 : 29, weight: 'SemiBold', fill: '#A3E635' })}
+</svg>`
+  writePng(`android/fastlane/metadata/android/${locale}/images/featureGraphic.png`, feature, 1024)
+  writePng(`android/fastlane/metadata/android/${locale}/images/icon.png`, BLEED, 512)
+}
+
 console.log('\nDone.\n')

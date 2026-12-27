@@ -15,8 +15,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import io.ktor.client.engine.HttpClientEngine
 import xyz.vmflow.models.ServerEntry
 import kotlin.time.Duration.Companion.minutes
+
+/**
+ * Replaces the network for every Supabase client built from here on. Only the
+ * store-screenshot test sets it (answering from demo fixtures, as iOS's
+ * FixtureURLProtocol does). Its own object, so setting it does not build the
+ * first client before the application is up.
+ */
+object SupabaseEngineOverride {
+    @Volatile
+    var engine: HttpClientEngine? = null
+}
 
 object SupabaseService {
 
@@ -25,6 +37,7 @@ object SupabaseService {
             supabaseUrl = server.sanitizedUrl,
             supabaseKey = server.anonKey
         ) {
+            SupabaseEngineOverride.engine?.let { httpEngine = it }
             install(Auth)
             install(Postgrest)
             install(Realtime) {
