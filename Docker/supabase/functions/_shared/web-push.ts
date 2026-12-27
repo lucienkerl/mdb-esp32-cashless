@@ -184,7 +184,7 @@ export async function encryptPayload(
   // 2. Import subscriber's public key
   const subscriberKey = await crypto.subtle.importKey(
     'raw',
-    subscriptionPubKey,
+    buf(subscriptionPubKey),
     { name: 'ECDH', namedCurve: 'P-256' },
     false,
     [],
@@ -226,7 +226,7 @@ export async function encryptPayload(
   // 8. Encrypt with AES-128-GCM
   const cryptoKey = await crypto.subtle.importKey(
     'raw',
-    cek,
+    buf(cek),
     { name: 'AES-GCM' },
     false,
     ['encrypt'],
@@ -234,9 +234,9 @@ export async function encryptPayload(
 
   const ciphertext = new Uint8Array(
     await crypto.subtle.encrypt(
-      { name: 'AES-GCM', iv: nonce },
+      { name: 'AES-GCM', iv: buf(nonce) },
       cryptoKey,
-      padded,
+      buf(padded),
     ),
   )
 
@@ -264,9 +264,9 @@ async function hkdf(
   info: Uint8Array,
   length: number,
 ): Promise<Uint8Array> {
-  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits'])
+  const key = await crypto.subtle.importKey('raw', buf(ikm), 'HKDF', false, ['deriveBits'])
   const bits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt, info },
+    { name: 'HKDF', hash: 'SHA-256', salt: buf(salt), info: buf(info) },
     key,
     length * 8,
   )
@@ -629,8 +629,16 @@ async function sendPushNotification(
       // 'normal' lets a sleeping phone hold the message back.
       Urgency: payload.group ? 'high' : 'normal',
     },
-    body,
+    body: buf(body),
   })
+}
+
+/**
+ * Newer TypeScript types make Uint8Array generic over its buffer, and Web
+ * Crypto / fetch want one backed by a plain ArrayBuffer. Ours always are.
+ */
+function buf(u: Uint8Array): Uint8Array<ArrayBuffer> {
+  return u as Uint8Array<ArrayBuffer>
 }
 
 // ─── Push Relay (apps on servers without their own Apple/Firebase keys) ────
