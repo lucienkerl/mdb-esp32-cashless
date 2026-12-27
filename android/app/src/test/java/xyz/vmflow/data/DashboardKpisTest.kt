@@ -1,6 +1,7 @@
 package xyz.vmflow.data
 
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -125,5 +126,23 @@ class DashboardKpisTest {
         // startOfYesterday = 2024-01-09T00:00Z
         val expected = LocalDateTime(2023, 12, 1, 0, 0, 0).toInstant(zone)
         assertEquals(expected, DashboardKpis.queryLowerBound(now, zone))
+    }
+
+    @Test
+    fun `day starts are local midnights, sent as UTC instants`() {
+        val brussels = TimeZone.of("Europe/Brussels")
+        // 00:30 local on 27 December is still 26 December in UTC.
+        val (yesterday, today) = DashboardKpis.dayStarts(Instant.parse("2026-12-26T23:30:00Z"), brussels)
+        assertEquals("2026-12-25T23:00:00Z", yesterday.toString())
+        assertEquals("2026-12-26T23:00:00Z", today.toString())
+    }
+
+    @Test
+    fun `day starts follow the clock change`() {
+        val brussels = TimeZone.of("Europe/Brussels")
+        // Summer time starts on 29 March 2026: that day has 23 hours.
+        val (yesterday, today) = DashboardKpis.dayStarts(Instant.parse("2026-03-30T10:00:00Z"), brussels)
+        assertEquals("2026-03-28T23:00:00Z", yesterday.toString())
+        assertEquals("2026-03-29T22:00:00Z", today.toString())
     }
 }
