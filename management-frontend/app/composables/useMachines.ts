@@ -102,11 +102,187 @@ export type CreateMachineLocation = Omit<MachineSettingsPatch, 'location_lat' | 
   location_lon: number
 }
 
+/** Tray changes within this window are answered by one stock refresh. */
+const REALTIME_REFRESH_MS = 500
+
 export function useMachines() {
   const machines = useState<VendingMachine[]>('machines', () => [])
   const loading = ref(false)
+  // Bumped by every full fetch, so a stock refresh it overtakes is discarded.
+  let fetchGeneration = 0
+
+  /** Everything the stock figures need: all trays (with product names) and the warehouse batches. */
+  async function queryStock(machineIds: string[]) {
+    const supabase = useSupabaseClient()
+    const [traysRes, batchesRes] = await Promise.all([
+      supabase
+        .from('machine_trays')
+        .select('machine_id, item_number, product_id, capacity, current_stock, min_stock, fill_when_below, products(name, image_path, sellprice, discontinued)')
+        .in('machine_id', machineIds),
+      supabase
+        .from('warehouse_stock_batches')
+        .select('product_id, quantity')
+        .gt('quantity', 0),
+    ])
+    return {
+      trays: (traysRes.data ?? []) as unknown[],
+      warehouseBatches: (batchesRes.data ?? []) as unknown[],
+      error: traysRes.error ?? batchesRes.error,
+    }
+  }
+
+  /** Recompute the stock fields of every machine and re-sort by urgency. */
+  function applyStock({ trays, warehouseBatches }: { trays: unknown[]; warehouseBatches: unknown[] }) {
+    // Aggregate warehouse stock per product
+    const { warehouseStockMap, hasWarehouses } = buildWarehouseStockInfo(
+      warehouseBatches as { product_id: string; quantity: number }[],
+    )
+
+    // Aggregate stock stats per machine
+    const trayRows = trays as {
+      machine_id: string
+      item_number: number
+      product_id: string | null
+      capacity: number
+      current_stock: number
+      min_stock: number
+      fill_when_below: number
+      products: { name: string; image_path: string | null; sellprice: number | null; discontinued?: boolean } | null
+    }[]
+
+    type Deficit = NonNullable<VendingMachine['tray_summary']>[number]
+    const stockMap = new Map<string, {
+      total: number
+      refillableEmpty: number
+      refillableLow: number
+      refillableFill: number
+      noStockCount: number
+      emptySlotsWithStock: number
+      totalStock: number
+      totalCapacity: number
+      deficits: Deficit[]
+      noStockDeficits: Deficit[]
+      criticalProductIds: Set<string>
+    }>()
+    const entryFor = (machineId: string) => {
+      let entry = stockMap.get(machineId)
+      if (!entry) {
+        entry = { total: 0, refillableEmpty: 0, refillableLow: 0, refillableFill: 0, noStockCount: 0, emptySlotsWithStock: 0, totalStock: 0, totalCapacity: 0, deficits: [], noStockDeficits: [], criticalProductIds: new Set() }
+        stockMap.set(machineId, entry)
+      }
+      return entry
+    }
+
+    for (const tray of trayRows) {
+      if (!tray.machine_id) continue
+      const entry = entryFor(tray.machine_id)
+      entry.total++
+      entry.totalStock += tray.current_stock
+      entry.totalCapacity += tray.capacity
+    }
+
+    // One entry per product: its slots are summed, so a product that is
+    // empty in one spiral but stocked in another is not "out of stock".
+    const linkedMachineIds = new Set(machines.value.filter(m => m.linked_selections).map(m => m.id))
+    for (const group of groupTraysByProduct(trayRows.filter(t => t.machine_id))) {
+      const entry = entryFor(group.machine_id)
+      if (!groupNeedsRefill(group)) {
+        // A machine that vends from a sibling slot on its own doesn't care about an empty one.
+        if (!linkedMachineIds.has(group.machine_id)) entry.emptySlotsWithStock += group.emptySlots
+        continue
+      }
+
+      const product = group.trays[0]!.products
+      const severity = group.state as Deficit['severity']
+      const refillable = isProductRefillable(group.product_id, warehouseStockMap, hasWarehouses)
+      const deficit: Deficit = {
+        product_name: product?.name ?? `Slot ${group.trays[0]!.item_number}`,
+        product_id: group.product_id,
+        deficit: group.deficit,
+        image_path: product?.image_path ?? null,
+        sellprice: product?.sellprice ?? null,
+        in_stock: refillable,
+        severity,
+        discontinued: product?.discontinued ?? false,
+      }
+
+      if (refillable) {
+        if (severity === 'critical') entry.refillableEmpty++
+        else if (severity === 'low') entry.refillableLow++
+        else entry.refillableFill++
+        entry.deficits.push(deficit)
+        if (severity !== 'fill') entry.criticalProductIds.add(group.product_id)
+      } else {
+        entry.noStockCount++
+        entry.noStockDeficits.push(deficit)
+      }
+    }
+
+    // Apply stock stats to machines
+    for (const machine of machines.value) {
+      const stock = stockMap.get(machine.id)
+      if (stock) {
+        machine.total_trays = stock.total
+        machine.low_trays = stock.refillableLow + stock.refillableEmpty
+        machine.empty_trays = stock.refillableEmpty
+        machine.fill_trays = stock.refillableFill
+        machine.empty_slots_with_stock = stock.emptySlotsWithStock
+        machine.warehouse_tracked = hasWarehouses
+        machine.stock_health = stock.refillableEmpty > 0
+          ? 'critical'
+          : stock.refillableLow > 0
+            ? 'low'
+            : stock.refillableFill > 0
+              ? 'fill'
+              : 'ok'
+        machine.stock_percent = stock.totalCapacity > 0
+          ? Math.round((stock.totalStock / stock.totalCapacity) * 100)
+          : 0
+        machine.tray_summary = stock.deficits.sort((a, b) => b.deficit - a.deficit)
+        machine.critical_product_ids = stock.criticalProductIds
+        machine.no_stock_trays = stock.noStockCount
+        machine.no_stock_summary = stock.noStockDeficits.sort((a, b) => b.deficit - a.deficit)
+      } else {
+        machine.total_trays = 0
+        machine.low_trays = 0
+        machine.empty_trays = 0
+        machine.fill_trays = 0
+        machine.empty_slots_with_stock = 0
+        machine.warehouse_tracked = hasWarehouses
+        machine.stock_health = 'ok'
+        machine.stock_percent = 0
+        machine.tray_summary = []
+        machine.critical_product_ids = new Set()
+        machine.no_stock_trays = 0
+        machine.no_stock_summary = []
+      }
+    }
+
+    // Sort machines by stock urgency: critical > low > ok, then by low_trays desc
+    const healthOrder: Record<string, number> = { critical: 0, low: 1, fill: 2, ok: 3 }
+    machines.value.sort((a, b) => {
+      const ha = healthOrder[a.stock_health ?? 'ok']
+      const hb = healthOrder[b.stock_health ?? 'ok']
+      if (ha !== hb) return ha - hb
+      return (b.low_trays ?? 0) - (a.low_trays ?? 0)
+    })
+  }
+
+  /** Reload only the stock figures: two queries, whatever the fleet size. */
+  async function refreshStock() {
+    const machineIds = machines.value.map(m => m.id)
+    if (machineIds.length === 0) return
+    const generation = fetchGeneration
+    const rows = await queryStock(machineIds)
+    // Keep the figures on screen rather than zeroing them.
+    if (rows.error) throw rows.error
+    // A full fetch started meanwhile: it reads the trays after us.
+    if (generation !== fetchGeneration) return
+    applyStock(rows)
+  }
 
   async function fetchMachines() {
+    fetchGeneration++
     loading.value = true
     try {
       const supabase = useSupabaseClient()
@@ -137,7 +313,7 @@ export function useMachines() {
       const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString()
 
       // Batch queries in parallel — use machine_id instead of embedded_id
-      const [todaySalesRes, yesterdaySalesRes, thisMonthSalesRes, lastMonthSalesRes, paxRes, traysRes, warehouseStockRes, ...lastSaleResults] = await Promise.all([
+      const [todaySalesRes, yesterdaySalesRes, thisMonthSalesRes, lastMonthSalesRes, paxRes, stockRows, ...lastSaleResults] = await Promise.all([
         // Today's sales
         supabase
           .from('sales')
@@ -170,16 +346,8 @@ export function useMachines() {
           .select('machine_id, count')
           .in('machine_id', machineIds)
           .order('created_at', { ascending: false }),
-        // All tray data in one batch (with product names)
-        supabase
-          .from('machine_trays')
-          .select('machine_id, item_number, product_id, capacity, current_stock, min_stock, fill_when_below, products(name, image_path, sellprice, discontinued)')
-          .in('machine_id', machineIds),
-        // Warehouse stock for availability check
-        supabase
-          .from('warehouse_stock_batches')
-          .select('product_id, quantity')
-          .gt('quantity', 0),
+        // Trays + warehouse stock
+        queryStock(machineIds),
         // Last sale per machine
         ...machines.value.map(m =>
           supabase
@@ -246,11 +414,6 @@ export function useMachines() {
         }
       }
 
-      // Aggregate warehouse stock per product
-      const { warehouseStockMap, hasWarehouses } = buildWarehouseStockInfo(
-        (warehouseStockRes.data ?? []) as { product_id: string; quantity: number }[],
-      )
-
       // Apply last sale results
       for (let i = 0; i < machines.value.length; i++) {
         const machine = machines.value[i]!
@@ -277,134 +440,7 @@ export function useMachines() {
         machine.paxcounter_count = paxMap.get(machine.id) ?? null
       }
 
-      // Aggregate stock stats per machine
-      const trayRows = (traysRes.data ?? []) as {
-        machine_id: string
-        item_number: number
-        product_id: string | null
-        capacity: number
-        current_stock: number
-        min_stock: number
-        fill_when_below: number
-        products: { name: string; image_path: string | null; sellprice: number | null; discontinued?: boolean } | null
-      }[]
-
-      type Deficit = NonNullable<VendingMachine['tray_summary']>[number]
-      const stockMap = new Map<string, {
-        total: number
-        refillableEmpty: number
-        refillableLow: number
-        refillableFill: number
-        noStockCount: number
-        emptySlotsWithStock: number
-        totalStock: number
-        totalCapacity: number
-        deficits: Deficit[]
-        noStockDeficits: Deficit[]
-        criticalProductIds: Set<string>
-      }>()
-      const entryFor = (machineId: string) => {
-        let entry = stockMap.get(machineId)
-        if (!entry) {
-          entry = { total: 0, refillableEmpty: 0, refillableLow: 0, refillableFill: 0, noStockCount: 0, emptySlotsWithStock: 0, totalStock: 0, totalCapacity: 0, deficits: [], noStockDeficits: [], criticalProductIds: new Set() }
-          stockMap.set(machineId, entry)
-        }
-        return entry
-      }
-
-      for (const tray of trayRows) {
-        if (!tray.machine_id) continue
-        const entry = entryFor(tray.machine_id)
-        entry.total++
-        entry.totalStock += tray.current_stock
-        entry.totalCapacity += tray.capacity
-      }
-
-      // One entry per product: its slots are summed, so a product that is
-      // empty in one spiral but stocked in another is not "out of stock".
-      const linkedMachineIds = new Set(machines.value.filter(m => m.linked_selections).map(m => m.id))
-      for (const group of groupTraysByProduct(trayRows.filter(t => t.machine_id))) {
-        const entry = entryFor(group.machine_id)
-        if (!groupNeedsRefill(group)) {
-          // A machine that vends from a sibling slot on its own doesn't care about an empty one.
-          if (!linkedMachineIds.has(group.machine_id)) entry.emptySlotsWithStock += group.emptySlots
-          continue
-        }
-
-        const product = group.trays[0]!.products
-        const severity = group.state as Deficit['severity']
-        const refillable = isProductRefillable(group.product_id, warehouseStockMap, hasWarehouses)
-        const deficit: Deficit = {
-          product_name: product?.name ?? `Slot ${group.trays[0]!.item_number}`,
-          product_id: group.product_id,
-          deficit: group.deficit,
-          image_path: product?.image_path ?? null,
-          sellprice: product?.sellprice ?? null,
-          in_stock: refillable,
-          severity,
-          discontinued: product?.discontinued ?? false,
-        }
-
-        if (refillable) {
-          if (severity === 'critical') entry.refillableEmpty++
-          else if (severity === 'low') entry.refillableLow++
-          else entry.refillableFill++
-          entry.deficits.push(deficit)
-          if (severity !== 'fill') entry.criticalProductIds.add(group.product_id)
-        } else {
-          entry.noStockCount++
-          entry.noStockDeficits.push(deficit)
-        }
-      }
-
-      // Apply stock stats to machines
-      for (const machine of machines.value) {
-        const stock = stockMap.get(machine.id)
-        if (stock) {
-          machine.total_trays = stock.total
-          machine.low_trays = stock.refillableLow + stock.refillableEmpty
-          machine.empty_trays = stock.refillableEmpty
-          machine.fill_trays = stock.refillableFill
-          machine.empty_slots_with_stock = stock.emptySlotsWithStock
-          machine.warehouse_tracked = hasWarehouses
-          machine.stock_health = stock.refillableEmpty > 0
-            ? 'critical'
-            : stock.refillableLow > 0
-              ? 'low'
-              : stock.refillableFill > 0
-                ? 'fill'
-                : 'ok'
-          machine.stock_percent = stock.totalCapacity > 0
-            ? Math.round((stock.totalStock / stock.totalCapacity) * 100)
-            : 0
-          machine.tray_summary = stock.deficits.sort((a, b) => b.deficit - a.deficit)
-          machine.critical_product_ids = stock.criticalProductIds
-          machine.no_stock_trays = stock.noStockCount
-          machine.no_stock_summary = stock.noStockDeficits.sort((a, b) => b.deficit - a.deficit)
-        } else {
-          machine.total_trays = 0
-          machine.low_trays = 0
-          machine.empty_trays = 0
-          machine.fill_trays = 0
-          machine.empty_slots_with_stock = 0
-          machine.warehouse_tracked = hasWarehouses
-          machine.stock_health = 'ok'
-          machine.stock_percent = 0
-          machine.tray_summary = []
-          machine.critical_product_ids = new Set()
-          machine.no_stock_trays = 0
-          machine.no_stock_summary = []
-        }
-      }
-
-      // Sort machines by stock urgency: critical > low > ok, then by low_trays desc
-      const healthOrder: Record<string, number> = { critical: 0, low: 1, fill: 2, ok: 3 }
-      machines.value.sort((a, b) => {
-        const ha = healthOrder[a.stock_health ?? 'ok']
-        const hb = healthOrder[b.stock_health ?? 'ok']
-        if (ha !== hb) return ha - hb
-        return (b.low_trays ?? 0) - (a.low_trays ?? 0)
-      })
+      applyStock(stockRows)
     } finally {
       loading.value = false
     }
@@ -453,6 +489,32 @@ export function useMachines() {
 
   function subscribeToStatusUpdates() {
     const supabase = useSupabaseClient()
+
+    // Realtime sends one event per row: refilling a machine changes dozens of
+    // trays at once. The first event starts the timer and the rest join it
+    // (not a debounce: a steady stream of sales must not postpone it forever).
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null
+    let fullRefreshPending = false
+    let stopped = false
+
+    function scheduleRefresh(full = false) {
+      if (stopped) return
+      if (full) fullRefreshPending = true
+      if (refreshTimer) return
+      refreshTimer = setTimeout(async () => {
+        refreshTimer = null
+        // The running fetch may have read the trays before this change.
+        if (loading.value) return scheduleRefresh()
+        const runFull = fullRefreshPending
+        fullRefreshPending = false
+        try {
+          await (runFull ? fetchMachines() : refreshStock())
+        } catch (err) {
+          console.error('[realtime] machines refresh failed:', err)
+        }
+      }, REALTIME_REFRESH_MS)
+    }
+
     const channel = supabase
       .channel('machines-realtime')
       .on(
@@ -522,36 +584,57 @@ export function useMachines() {
           const sale = payload.new as Record<string, any>
           const machine = machines.value.find(m => m.id === sale.machine_id)
           if (machine) {
-            machine.last_sale_at = sale.created_at
-            machine.last_sale_amount = sale.item_price
-            machine.last_sale_item_number = sale.item_number ?? null
+            // Sales queued on an offline device arrive late, with their original time.
+            const soldAt = new Date(sale.created_at)
+            if (!machine.last_sale_at || soldAt >= new Date(machine.last_sale_at)) {
+              machine.last_sale_at = sale.created_at
+              machine.last_sale_amount = sale.item_price
+              machine.last_sale_item_number = sale.item_number ?? null
+            }
 
-            // Update today's stats if the sale is from today
-            const saleDate = new Date(sale.created_at)
             const now = new Date()
-            if (
-              saleDate.getFullYear() === now.getFullYear() &&
-              saleDate.getMonth() === now.getMonth() &&
-              saleDate.getDate() === now.getDate()
-            ) {
-              machine.today_revenue = (machine.today_revenue ?? 0) + (sale.item_price ?? 0)
+            const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+            const yesterdayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+            const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1)
+            const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1)
+            const price = sale.item_price ?? 0
+            if (soldAt >= todayStart) {
+              machine.today_revenue = (machine.today_revenue ?? 0) + price
               machine.today_sales_count = (machine.today_sales_count ?? 0) + 1
+            } else if (soldAt >= yesterdayStart) {
+              machine.yesterday_revenue = (machine.yesterday_revenue ?? 0) + price
+              machine.yesterday_sales_count = (machine.yesterday_sales_count ?? 0) + 1
+            }
+            if (soldAt >= thisMonthStart) {
+              machine.this_month_revenue = (machine.this_month_revenue ?? 0) + price
+              machine.this_month_sales_count = (machine.this_month_sales_count ?? 0) + 1
+            } else if (soldAt >= lastMonthStart) {
+              machine.last_month_revenue = (machine.last_month_revenue ?? 0) + price
+              machine.last_month_sales_count = (machine.last_month_sales_count ?? 0) + 1
             }
           }
         }
       )
       .on(
         'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'sales' },
+        // The payload carries only the id, so the totals have to be re-read.
+        () => scheduleRefresh(true)
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'machine_trays' },
-        () => {
-          fetchMachines()
-        }
+        () => scheduleRefresh()
       )
       .subscribe((_status, err) => {
         if (err) console.error('[realtime] machines channel error:', err)
       })
 
-    return () => supabase.removeChannel(channel)
+    return () => {
+      stopped = true
+      if (refreshTimer) clearTimeout(refreshTimer)
+      return supabase.removeChannel(channel)
+    }
   }
 
   async function createMachine(

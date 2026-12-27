@@ -42,7 +42,10 @@ function startStub(opts: StubOptions = {}): Stub {
         const chunk = new Uint8Array(4096)
         while (true) {
           const n = await conn.read(chunk).catch(() => null)
-          if (n === null) break
+          if (n === null) {
+            conn.close()
+            return
+          }
           buf += dec.decode(chunk.subarray(0, n))
           let nl: number
           while ((nl = buf.indexOf('\r\n')) >= 0) {

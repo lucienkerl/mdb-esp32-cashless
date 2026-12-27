@@ -87,6 +87,16 @@ object DashboardKpis {
     }
 
     /**
+     * Start of yesterday and of today in [zone], as instants. Send these to
+     * PostgREST, never a bare "2026-12-27T00:00:00": the database reads that as
+     * UTC, which moves the day boundary by the local offset.
+     */
+    fun dayStarts(now: Instant, zone: TimeZone): Pair<Instant, Instant> {
+        val b = boundaries(now.toLocalDateTime(zone), zone)
+        return b.startOfYesterday to b.startOfToday
+    }
+
+    /**
      * Earliest of the three "previous period" starts (last month, last week,
      * yesterday). A single fetch from this instant onward covers all six KPI
      * buckets, which are then filled client-side by [bucketSales].

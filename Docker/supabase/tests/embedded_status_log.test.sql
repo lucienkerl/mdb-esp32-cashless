@@ -15,6 +15,8 @@ DECLARE
   v_status   text;
   v_prev     text;
   v_at       timestamptz;
+  -- Relative: rows older than 30 days are pruned by the trigger under test
+  v_t0       timestamptz := date_trunc('minute', now()) - interval '1 day';
 BEGIN
   INSERT INTO public.companies (id, name) VALUES (v_company, 'Log Co'), (v_other, 'Other Co');
   INSERT INTO auth.users (id, instance_id, email, created_at) VALUES
@@ -26,21 +28,21 @@ BEGIN
     (v_foreign, v_other,   'online', now());
 
   -- First status ever: logged, no previous status
-  UPDATE public.embeddeds SET status = 'online', status_at = '2026-11-04 08:00+00' WHERE id = v_device;
+  UPDATE public.embeddeds SET status = 'online', status_at = v_t0 WHERE id = v_device;
   SELECT status, prev_status, created_at INTO v_status, v_prev, v_at
     FROM public.embedded_status_log WHERE embedded_id = v_device ORDER BY id DESC LIMIT 1;
   ASSERT v_status = 'online', 'first status must be logged';
   ASSERT v_prev IS NULL, 'first status has no previous status';
-  ASSERT v_at = '2026-11-04 08:00+00', 'row takes the status_at of the change';
+  ASSERT v_at = v_t0, 'row takes the status_at of the change';
 
   -- A heartbeat only moves status_at: nothing logged
-  UPDATE public.embeddeds SET status_at = '2026-11-04 08:05+00' WHERE id = v_device;
-  UPDATE public.embeddeds SET status = 'online', status_at = '2026-11-04 08:10+00' WHERE id = v_device;
+  UPDATE public.embeddeds SET status_at = v_t0 + interval '5 minutes' WHERE id = v_device;
+  UPDATE public.embeddeds SET status = 'online', status_at = v_t0 + interval '10 minutes' WHERE id = v_device;
   SELECT count(*) INTO v_count FROM public.embedded_status_log WHERE embedded_id = v_device;
   ASSERT v_count = 1, 'unchanged status must not be logged, got ' || v_count;
 
   -- A real change: logged with the previous status
-  UPDATE public.embeddeds SET status = 'offline', status_at = '2026-11-04 09:00+00' WHERE id = v_device;
+  UPDATE public.embeddeds SET status = 'offline', status_at = v_t0 + interval '1 hour' WHERE id = v_device;
   SELECT status, prev_status INTO v_status, v_prev
     FROM public.embedded_status_log WHERE embedded_id = v_device ORDER BY id DESC LIMIT 1;
   ASSERT v_status = 'offline' AND v_prev = 'online', 'offline change must carry prev_status online';

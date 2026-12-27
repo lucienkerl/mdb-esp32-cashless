@@ -1,6 +1,6 @@
 FROM denoland/deno:2.2.2
 WORKDIR /app
-COPY main.ts .
+COPY main.ts inbox.ts ./
 RUN deno cache main.ts
 # /data holds the Deno-KV dead-letter queue (dlq.db). Mounted as a named
 # volume in docker-compose so it survives forwarder restarts and outlives

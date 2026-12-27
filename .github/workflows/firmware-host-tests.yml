@@ -1,0 +1,31 @@
+name: Firmware Host Tests
+
+# Compiles the hardware-independent firmware sources with the host compiler and
+# runs their tests on every pull request that touches the slave firmware. No
+# board and no ESP-IDF needed; the firmware itself is built on release tags.
+on:
+  pull_request:
+    paths:
+      - 'mdb-slave-esp32s3/**'
+      - '.github/workflows/firmware-host-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Host tests
+        run: |
+          fail=0
+          for script in mdb-slave-esp32s3/test/*/run.sh; do
+            echo "::group::$script"
+            sh "$script" || { fail=1; echo "::error::$script failed"; }
+            echo "::endgroup::"
+          done
+          exit $fail
