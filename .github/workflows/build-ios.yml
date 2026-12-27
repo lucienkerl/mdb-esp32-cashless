@@ -2,10 +2,17 @@ name: Build iOS App
 
 on:
   workflow_dispatch:
+    inputs:
+      runs_on:
+        description: "Runner label (to try another macOS pool when one is congested)"
+        required: false
+        type: choice
+        options: [macos-15, macos-26, macos-15-intel]
+        default: macos-15
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runs_on || 'macos-15' }}
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
