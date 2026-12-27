@@ -1,11 +1,11 @@
 {
   "legal": {
     "common": {
-      "lastUpdated": "Stand: Juli 2026"
+      "lastUpdated": "Stand: Dezember 2026"
     },
     "privacy": {
       "title": "Datenschutzerklärung",
-      "intro": "Diese Datenschutzerklärung informiert dich darüber, welche personenbezogenen Daten bei der Nutzung von VMflow (Web-Anwendung und iOS-App) verarbeitet werden, zu welchen Zwecken und welche Rechte dir zustehen.",
+      "intro": "Diese Datenschutzerklärung informiert dich darüber, welche personenbezogenen Daten bei der Nutzung von VMflow (Web-Anwendung, iOS- und Android-App) verarbeitet werden, zu welchen Zwecken und welche Rechte dir zustehen.",
       "sections": [
         {
           "heading": "1. Verantwortlicher",
@@ -35,53 +35,67 @@
           ]
         },
         {
-          "heading": "5. Push-Benachrichtigungen (Apple)",
+          "heading": "5. Push-Benachrichtigungen",
           "paragraphs": [
-            "Wenn du Push-Benachrichtigungen aktivierst (z. B. Warnungen bei niedrigem Bestand), speichern wir das Geräte-Token deines iPhones. Die Zustellung erfolgt über den Apple Push Notification Service der Apple Inc., One Apple Park Way, Cupertino, USA. Dabei werden Daten in die USA übermittelt; Apple ist unter dem EU-US Data Privacy Framework zertifiziert. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit in den iOS-Einstellungen widerrufen kannst."
+            "Wenn du Push-Benachrichtigungen aktivierst (z. B. Warnungen bei niedrigem Bestand), speichern wir ein Geräte-Token deines Smartphones. Auf dem iPhone erfolgt die Zustellung über den Apple Push Notification Service der Apple Inc., One Apple Park Way, Cupertino, USA; auf Android über Firebase Cloud Messaging der Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland (Muttergesellschaft Google LLC, USA). Dabei können Daten in die USA übermittelt werden; Apple und Google sind unter dem EU-US Data Privacy Framework zertifiziert. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), die du jederzeit in den Einstellungen deines Geräts widerrufen kannst."
           ]
         },
         {
-          "heading": "6. Kamera",
+          "heading": "6. Kamera, Mikrofon und Fotos",
           "paragraphs": [
-            "Die iOS-App nutzt die Kamera ausschließlich lokal auf deinem Gerät zum Scannen von Barcodes und QR-Codes. Es werden keine Fotos oder Videos aufgenommen, gespeichert oder hochgeladen."
+            "Die Apps nutzen die Kamera lokal auf deinem Gerät zum Scannen von Barcodes und QR-Codes; dabei werden keine Bilder gespeichert oder hochgeladen.",
+            "Fotos, Videos, Sprachaufnahmen und Dokumente verlassen dein Gerät nur, wenn du sie selbst in einem WhatsApp-Chat versendest (siehe Abschnitt 7). Fotos werden vor dem Versand neu kodiert, wodurch Standort- und andere Metadaten entfernt werden."
           ]
         },
         {
-          "heading": "7. Cookies und lokale Speicherung",
+          "heading": "7. WhatsApp-Chats",
+          "paragraphs": [
+            "Hat dein Unternehmen WhatsApp Business angebunden, werden Nachrichten und Medien, die Kundinnen und Kunden senden oder die Mitglieder deines Teams versenden, auf dem VMflow-Server deines Unternehmens gespeichert und über die WhatsApp Cloud API der Meta Platforms Ireland Limited, Merrion Road, Dublin 4, Irland, übertragen. Zu jeder gesendeten Nachricht wird gespeichert, wer sie gesendet hat. Rechtsgrundlagen sind Art. 6 Abs. 1 lit. b und f DSGVO (Bearbeitung von Kundenanfragen)."
+          ]
+        },
+        {
+          "heading": "8. Standort",
+          "paragraphs": [
+            "Die Apps können auf deinen Wunsch den aktuellen Standort deines Geräts einmalig abfragen, um die Position eines Automaten einzutragen. Gespeichert wird nur diese Position als Betriebsdatum des Automaten. Der Standort wird nicht im Hintergrund und nicht fortlaufend erfasst. Du kannst die Berechtigung jederzeit in den Einstellungen deines Geräts entziehen."
+          ]
+        },
+        {
+          "heading": "9. Cookies und lokale Speicherung",
           "paragraphs": [
             "VMflow verwendet ausschließlich technisch erforderliche Cookies und lokale Speicherung (§ 25 Abs. 2 TDDDG); ein Einwilligungsbanner ist daher nicht erforderlich. Im Einzelnen: ein Authentifizierungs-Cookie für deine Sitzung, ein Cookie zur Speicherung deiner Sprachwahl sowie ein Eintrag im lokalen Speicher deines Browsers für das Farbschema (hell/dunkel). Es gibt kein Tracking, keine Analyse-Cookies und keine Werbe-Cookies."
           ]
         },
         {
-          "heading": "8. Hosting und Auftragsverarbeitung",
+          "heading": "10. Hosting und Auftragsverarbeitung",
           "paragraphs": [
             "VMflow wird selbst betrieben. Die von uns gehostete Instanz läuft auf Servern von Contabo GmbH (Serverstandort: Deutschland). Mit dem Hosting-Anbieter besteht, soweit erforderlich, ein Auftragsverarbeitungsvertrag nach Art. 28 DSGVO. Betreiber, die VMflow auf eigener Infrastruktur installieren, sind für deren Datenverarbeitung selbst verantwortlich."
           ]
         },
         {
-          "heading": "9. Server-Protokolle",
+          "heading": "11. Server-Protokolle",
           "paragraphs": [
             "Beim Aufruf dieser Website und der Schnittstellen werden technisch bedingt Zugriffsdaten verarbeitet (IP-Adresse, Zeitpunkt, aufgerufene Ressource). Diese Protokolle dienen der Betriebssicherheit und Fehleranalyse (Art. 6 Abs. 1 lit. f DSGVO) und werden nach kurzer Zeit gelöscht."
           ]
         },
         {
-          "heading": "10. Speicherdauer und Kontolöschung",
+          "heading": "12. Speicherdauer und Kontolöschung",
           "paragraphs": [
-            "Du kannst dein Konto jederzeit direkt in der iOS-App löschen (Einstellungen → Konto löschen). Bist du die letzte Administratorin oder der letzte Administrator deines Unternehmens, werden dabei nach ausdrücklicher Bestätigung auch die Unternehmensdaten gelöscht.",
+            "Du kannst dein Konto jederzeit direkt in der App löschen: in der iOS-App unter Einstellungen → Konto löschen, in der Android-App auf der Übersicht über das Konto-Symbol oben rechts → Konto löschen. Bist du die letzte Administratorin oder der letzte Administrator deines Unternehmens, werden dabei nach ausdrücklicher Bestätigung auch die Unternehmensdaten gelöscht.",
+            "Alternativ kannst du die Löschung deines Kontos und der zugehörigen Daten per E-Mail an info{'@'}kerl-handel.de beantragen, unter Angabe der E-Mail-Adresse deines Kontos.",
             "Gesetzliche Aufbewahrungspflichten (insbesondere für Buchführungsunterlagen nach HGB und AO) können einer sofortigen Löschung einzelner Daten entgegenstehen (Art. 17 Abs. 3 lit. b DSGVO); solche Daten werden nach Ablauf der Fristen gelöscht."
           ]
         },
         {
-          "heading": "11. Deine Rechte",
+          "heading": "13. Deine Rechte",
           "paragraphs": [
             "Du hast das Recht auf Auskunft (Art. 15), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und Widerspruch gegen Verarbeitungen auf Grundlage berechtigter Interessen (Art. 21 DSGVO). Erteilte Einwilligungen kannst du jederzeit mit Wirkung für die Zukunft widerrufen.",
             "Außerdem hast du das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren."
           ]
         },
         {
-          "heading": "12. Kein Tracking",
+          "heading": "14. Kein Tracking",
           "paragraphs": [
-            "VMflow setzt keine Analyse-, Tracking- oder Werbedienste ein — weder auf dieser Website noch in der App."
+            "VMflow setzt keine Analyse-, Tracking- oder Werbedienste ein — weder auf dieser Website noch in den Apps."
           ]
         }
       ]

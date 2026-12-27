@@ -1,11 +1,11 @@
 {
   "legal": {
     "common": {
-      "lastUpdated": "Laatst bijgewerkt: juli 2026"
+      "lastUpdated": "Laatst bijgewerkt: december 2026"
     },
     "privacy": {
       "title": "Privacyverklaring",
-      "intro": "Deze privacyverklaring informeert u over welke persoonsgegevens worden verwerkt bij het gebruik van VMflow (webtoepassing en iOS-app), voor welke doeleinden dat gebeurt en welke rechten u hebt.",
+      "intro": "Deze privacyverklaring informeert u over welke persoonsgegevens worden verwerkt bij het gebruik van VMflow (webtoepassing, iOS- en Android-app), voor welke doeleinden dat gebeurt en welke rechten u hebt.",
       "sections": [
         {
           "heading": "1. Verwerkingsverantwoordelijke",
@@ -35,53 +35,67 @@
           ]
         },
         {
-          "heading": "5. Pushmeldingen (Apple)",
+          "heading": "5. Pushmeldingen",
           "paragraphs": [
-            "Als u pushmeldingen inschakelt (bijvoorbeeld waarschuwingen bij lage voorraad), slaan wij het apparaattoken van uw iPhone op. De bezorging verloopt via de Apple Push Notification Service van Apple Inc., One Apple Park Way, Cupertino, VS. Daarbij worden gegevens naar de VS doorgegeven; Apple is gecertificeerd onder het EU-US Data Privacy Framework. De rechtsgrondslag is uw toestemming (art. 6, lid 1, onder a AVG), die u op elk moment kunt intrekken in de iOS-instellingen."
+            "Als u pushmeldingen inschakelt (bijv. waarschuwingen bij lage voorraad), slaan we een apparaattoken van uw telefoon op. Op de iPhone verloopt de bezorging via de Apple Push Notification Service van Apple Inc., One Apple Park Way, Cupertino, VS; op Android via Firebase Cloud Messaging van Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ierland (moedermaatschappij Google LLC, VS). Daarbij kunnen gegevens naar de VS worden doorgegeven; Apple en Google zijn gecertificeerd onder het EU-US Data Privacy Framework. De rechtsgrondslag is uw toestemming (art. 6, lid 1, onder a AVG), die u op elk moment in de instellingen van uw apparaat kunt intrekken."
           ]
         },
         {
-          "heading": "6. Camera",
+          "heading": "6. Camera, microfoon en foto's",
           "paragraphs": [
-            "De iOS-app gebruikt de camera uitsluitend lokaal op uw apparaat om streepjescodes en QR-codes te scannen. Er worden geen foto's of video's gemaakt, opgeslagen of geüpload."
+            "De apps gebruiken de camera lokaal op uw apparaat om barcodes en QR-codes te scannen; daarbij worden geen beelden opgeslagen of geüpload.",
+            "Foto's, video's, spraakopnamen en documenten verlaten uw apparaat alleen als u ze zelf in een WhatsApp-chat verstuurt (zie paragraaf 7). Foto's worden vóór verzending opnieuw gecodeerd, waardoor locatie- en andere metadata worden verwijderd."
           ]
         },
         {
-          "heading": "7. Cookies en lokale opslag",
+          "heading": "7. WhatsApp-chats",
+          "paragraphs": [
+            "Als uw bedrijf WhatsApp Business heeft gekoppeld, worden berichten en media die klanten of leden van uw team versturen opgeslagen op de VMflow-server van uw bedrijf en verzonden via de WhatsApp Cloud API van Meta Platforms Ireland Limited, Merrion Road, Dublin 4, Ierland. Bij elk verzonden bericht slaan we op wie het heeft verstuurd. Rechtsgrondslagen zijn art. 6, lid 1, onder b en f AVG (afhandeling van klantvragen)."
+          ]
+        },
+        {
+          "heading": "8. Locatie",
+          "paragraphs": [
+            "Op uw verzoek kunnen de apps eenmalig de huidige locatie van uw apparaat opvragen om de positie van een automaat in te vullen. Alleen die positie wordt opgeslagen, als bedrijfsgegeven van de automaat. De locatie wordt niet op de achtergrond of doorlopend vastgelegd. U kunt de toestemming op elk moment intrekken in de instellingen van uw apparaat."
+          ]
+        },
+        {
+          "heading": "9. Cookies en lokale opslag",
           "paragraphs": [
             "VMflow gebruikt uitsluitend technisch noodzakelijke cookies en lokale opslag (§ 25, lid 2 TDDDG, Duitse wetgeving); een toestemmingsbanner is daarom niet vereist. Concreet: een authenticatiecookie voor uw sessie, een cookie waarin uw taalkeuze wordt bewaard en een vermelding in de lokale opslag van uw browser voor het kleurenschema (licht/donker). Er is geen tracking, er zijn geen analysecookies en geen advertentiecookies."
           ]
         },
         {
-          "heading": "8. Hosting en verwerking in opdracht",
+          "heading": "10. Hosting en verwerking in opdracht",
           "paragraphs": [
             "VMflow wordt in eigen beheer geëxploiteerd. De door ons gehoste instantie draait op servers van Contabo GmbH (serverlocatie: Duitsland). Met de hostingaanbieder is, voor zover vereist, een verwerkersovereenkomst op grond van art. 28 AVG gesloten. Exploitanten die VMflow op eigen infrastructuur installeren, zijn zelf verantwoordelijk voor die verwerking."
           ]
         },
         {
-          "heading": "9. Serverlogboeken",
+          "heading": "11. Serverlogboeken",
           "paragraphs": [
             "Bij het oproepen van deze website en de interfaces worden om technische redenen toegangsgegevens verwerkt (IP-adres, tijdstip, opgevraagde bron). Deze logboeken dienen de operationele veiligheid en foutanalyse (art. 6, lid 1, onder f AVG) en worden na korte tijd verwijderd."
           ]
         },
         {
-          "heading": "10. Bewaartermijn en accountverwijdering",
+          "heading": "12. Bewaartermijn en accountverwijdering",
           "paragraphs": [
-            "U kunt uw account op elk moment rechtstreeks in de iOS-app verwijderen (Instellingen → Account verwijderen). Bent u de laatste beheerder van uw onderneming, dan worden na uitdrukkelijke bevestiging ook de bedrijfsgegevens verwijderd.",
+            "U kunt uw account op elk moment direct in de app verwijderen: in de iOS-app via Instellingen → Account verwijderen, in de Android-app op het overzicht via het accountpictogram rechtsboven → Account verwijderen. Bent u de laatste beheerder van uw bedrijf, dan worden na uitdrukkelijke bevestiging ook de bedrijfsgegevens verwijderd.",
+            "U kunt de verwijdering van uw account en de bijbehorende gegevens ook per e-mail aanvragen via info{'@'}kerl-handel.de, met vermelding van het e-mailadres van uw account.",
             "Wettelijke bewaarplichten (met name voor boekhoudkundige bescheiden op grond van het Duitse HGB en de AO) kunnen aan onmiddellijke verwijdering van bepaalde gegevens in de weg staan (art. 17, lid 3, onder b AVG); zulke gegevens worden na afloop van de termijnen verwijderd."
           ]
         },
         {
-          "heading": "11. Uw rechten",
+          "heading": "13. Uw rechten",
           "paragraphs": [
             "U hebt recht op inzage (art. 15), rectificatie (art. 16), verwijdering (art. 17), beperking van de verwerking (art. 18), overdraagbaarheid van gegevens (art. 20) en bezwaar tegen verwerkingen op grond van gerechtvaardigde belangen (art. 21 AVG). Verleende toestemming kunt u op elk moment intrekken met werking voor de toekomst.",
             "Daarnaast hebt u het recht een klacht in te dienen bij een toezichthoudende autoriteit voor gegevensbescherming."
           ]
         },
         {
-          "heading": "12. Geen tracking",
+          "heading": "14. Geen tracking",
           "paragraphs": [
-            "VMflow zet geen analyse-, tracking- of advertentiediensten in — noch op deze website, noch in de app."
+            "VMflow zet geen analyse-, tracking- of advertentiediensten in — noch op deze website, noch in de apps."
           ]
         }
       ]
