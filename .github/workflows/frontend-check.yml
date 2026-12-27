@@ -1,0 +1,41 @@
+name: Frontend Check
+
+# Runs the Vitest suite and a production build on every pull request that
+# touches the management frontend. The image build only runs on main, so without
+# this a broken test or build would first show up after the merge.
+on:
+  pull_request:
+    paths:
+      - 'management-frontend/**'
+      - '.github/workflows/frontend-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: management-frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: management-frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Unit tests
+        run: npx vitest run
+
+      - name: Production build
+        run: npm run build
+        env:
+          SUPABASE_URL: http://127.0.0.1:54321
+          SUPABASE_KEY: ci-placeholder
