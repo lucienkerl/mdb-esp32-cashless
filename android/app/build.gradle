@@ -128,6 +128,23 @@ android {
     testOptions {
         unitTests {
             returnDefaultValues = true
+            // Robolectric (store screenshots) needs the merged resources.
+            includeAndroidResources = true
+            all {
+                // The screenshot test only runs when asked for:
+                //   ./gradlew testDebugUnitTest --tests '*StoreScreenshots*' -Pscreenshots
+                // It writes straight into fastlane's metadata folder.
+                if (project.hasProperty('screenshots')) {
+                    systemProperty 'vmflow.screenshots', 'true'
+                    systemProperty 'vmflow.screenshots.dir', rootProject.file('fastlane/metadata/android').absolutePath
+                    systemProperty 'vmflow.fixtures.dir', rootProject.file('../ios/VMflow/Fixtures').absolutePath
+                    systemProperty 'vmflow.fixtures.android.dir', file('src/test/fixtures').absolutePath
+                    systemProperty 'robolectric.graphicsMode', 'NATIVE'
+                    systemProperty 'vmflow.fixtures.log', project.findProperty('fixtureLog') ?: 'false'
+                    systemProperty 'robolectric.pixelCopyRenderMode', 'hardware'
+                    outputs.upToDateWhen { false }
+                }
+            }
         }
     }
     buildFeatures {
@@ -193,6 +210,10 @@ dependencies {
 
     // Test
     testImplementation libs.junit
+    testImplementation libs.robolectric
+    testImplementation libs.ktor.client.mock
+    testImplementation platform(libs.androidx.compose.bom)
+    testImplementation libs.androidx.ui.test.junit4
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.androidx.espresso.core
     androidTestImplementation platform(libs.androidx.compose.bom)

@@ -1,11 +1,11 @@
 {
   "legal": {
     "common": {
-      "lastUpdated": "Dernière mise à jour : juillet 2026"
+      "lastUpdated": "Dernière mise à jour : décembre 2026"
     },
     "privacy": {
       "title": "Politique de confidentialité",
-      "intro": "La présente politique de confidentialité vous informe des données à caractère personnel traitées lors de l'utilisation de VMflow (application web et application iOS), des finalités de ce traitement et des droits dont vous disposez.",
+      "intro": "La présente politique de confidentialité vous informe des données à caractère personnel traitées lors de l'utilisation de VMflow (application web, applications iOS et Android), des finalités de ce traitement et des droits dont vous disposez.",
       "sections": [
         {
           "heading": "1. Responsable du traitement",
@@ -35,53 +35,67 @@
           ]
         },
         {
-          "heading": "5. Notifications push (Apple)",
+          "heading": "5. Notifications push",
           "paragraphs": [
-            "Si vous activez les notifications push (par exemple les alertes de stock bas), nous conservons le jeton d'appareil de votre iPhone. La distribution est assurée par le service Apple Push Notification d'Apple Inc., One Apple Park Way, Cupertino, États-Unis. Des données sont à cette occasion transférées aux États-Unis ; Apple est certifiée au titre du cadre de protection des données UE—États-Unis (EU-US Data Privacy Framework). La base légale est votre consentement (art. 6, § 1, point a du RGPD), que vous pouvez retirer à tout moment dans les réglages iOS."
+            "Si vous activez les notifications push (par ex. alertes de stock bas), nous enregistrons un jeton d'appareil de votre téléphone. Sur iPhone, la distribution passe par l'Apple Push Notification Service d'Apple Inc., One Apple Park Way, Cupertino, États-Unis ; sur Android par Firebase Cloud Messaging de Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irlande (société mère Google LLC, États-Unis). Des données peuvent ainsi être transférées vers les États-Unis ; Apple et Google sont certifiés au titre du EU-US Data Privacy Framework. La base juridique est votre consentement (art. 6, par. 1, point a) RGPD), que vous pouvez retirer à tout moment dans les réglages de votre appareil."
           ]
         },
         {
-          "heading": "6. Appareil photo",
+          "heading": "6. Caméra, microphone et photos",
           "paragraphs": [
-            "L'application iOS utilise l'appareil photo exclusivement en local sur votre appareil, pour lire des codes-barres et des QR codes. Aucune photo ni vidéo n'est prise, enregistrée ou transmise."
+            "Les applications utilisent la caméra localement sur votre appareil pour scanner des codes-barres et des codes QR ; aucune image n'est enregistrée ni téléversée.",
+            "Les photos, vidéos, enregistrements vocaux et documents ne quittent votre appareil que si vous les envoyez vous-même dans une conversation WhatsApp (voir section 7). Les photos sont réencodées avant l'envoi, ce qui supprime la localisation et les autres métadonnées."
           ]
         },
         {
-          "heading": "7. Cookies et stockage local",
+          "heading": "7. Conversations WhatsApp",
+          "paragraphs": [
+            "Si votre entreprise a connecté WhatsApp Business, les messages et médias envoyés par les clients ou par les membres de votre équipe sont enregistrés sur le serveur VMflow de votre entreprise et transmis via la WhatsApp Cloud API de Meta Platforms Ireland Limited, Merrion Road, Dublin 4, Irlande. Pour chaque message envoyé, nous enregistrons son expéditeur. Les bases juridiques sont l'art. 6, par. 1, points b) et f) RGPD (traitement des demandes des clients)."
+          ]
+        },
+        {
+          "heading": "8. Localisation",
+          "paragraphs": [
+            "À votre demande, les applications peuvent lire une seule fois la position actuelle de votre appareil pour saisir l'emplacement d'un distributeur. Seule cette position est enregistrée, en tant que donnée d'exploitation du distributeur. La localisation n'est collectée ni en arrière-plan ni en continu. Vous pouvez retirer l'autorisation à tout moment dans les réglages de votre appareil."
+          ]
+        },
+        {
+          "heading": "9. Cookies et stockage local",
           "paragraphs": [
             "VMflow n'utilise que des cookies et un stockage local techniquement nécessaires (§ 25, al. 2 TDDDG allemand) ; aucune bannière de consentement n'est donc requise. Concrètement : un cookie d'authentification pour votre session, un cookie mémorisant votre choix de langue, ainsi qu'une entrée dans le stockage local de votre navigateur pour le thème de couleurs (clair/sombre). Il n'y a ni traçage, ni cookies d'analyse, ni cookies publicitaires."
           ]
         },
         {
-          "heading": "8. Hébergement et sous-traitance",
+          "heading": "10. Hébergement et sous-traitance",
           "paragraphs": [
             "VMflow est exploité en propre. L'instance que nous hébergeons fonctionne sur les serveurs de Contabo GmbH (localisation des serveurs : Allemagne). Un contrat de sous-traitance au sens de l'art. 28 du RGPD est conclu avec l'hébergeur dans la mesure où cela est nécessaire. Les exploitants qui installent VMflow sur leur propre infrastructure sont eux-mêmes responsables du traitement correspondant."
           ]
         },
         {
-          "heading": "9. Journaux serveur",
+          "heading": "11. Journaux serveur",
           "paragraphs": [
             "Lors de la consultation de ce site et de ses interfaces, des données d'accès sont traitées pour des raisons techniques (adresse IP, horodatage, ressource demandée). Ces journaux servent à la sécurité d'exploitation et à l'analyse des erreurs (art. 6, § 1, point f du RGPD) et sont supprimés après une courte durée."
           ]
         },
         {
-          "heading": "10. Durée de conservation et suppression du compte",
+          "heading": "12. Durée de conservation et suppression du compte",
           "paragraphs": [
-            "Vous pouvez supprimer votre compte à tout moment directement dans l'application iOS (Réglages → Supprimer le compte). Si vous êtes le dernier administrateur ou la dernière administratrice de votre entreprise, les données de l'entreprise sont alors également supprimées, après confirmation expresse.",
+            "Vous pouvez supprimer votre compte à tout moment directement dans l'application : dans l'application iOS sous Réglages → Supprimer le compte, dans l'application Android sur le tableau de bord via l'icône de compte en haut à droite → Supprimer le compte. Si vous êtes le dernier administrateur de votre entreprise, les données de l'entreprise sont également supprimées après confirmation explicite.",
+            "Vous pouvez aussi demander la suppression de votre compte et des données associées par e-mail à info{'@'}kerl-handel.de, en indiquant l'adresse e-mail de votre compte.",
             "Des obligations légales de conservation (en particulier pour les documents comptables au titre du HGB et de l'AO allemands) peuvent faire obstacle à la suppression immédiate de certaines données (art. 17, § 3, point b du RGPD) ; ces données sont supprimées à l'expiration des délais."
           ]
         },
         {
-          "heading": "11. Vos droits",
+          "heading": "13. Vos droits",
           "paragraphs": [
             "Vous disposez d'un droit d'accès (art. 15), de rectification (art. 16), d'effacement (art. 17), à la limitation du traitement (art. 18), à la portabilité des données (art. 20) et d'opposition aux traitements fondés sur des intérêts légitimes (art. 21 du RGPD). Vous pouvez retirer à tout moment un consentement donné, avec effet pour l'avenir.",
             "Vous avez en outre le droit d'introduire une réclamation auprès d'une autorité de contrôle de la protection des données."
           ]
         },
         {
-          "heading": "12. Aucun traçage",
+          "heading": "14. Aucun traçage",
           "paragraphs": [
-            "VMflow n'utilise aucun service d'analyse, de traçage ou de publicité — ni sur ce site, ni dans l'application."
+            "VMflow n'utilise aucun service d'analyse, de traçage ou de publicité — ni sur ce site, ni dans les applications."
           ]
         }
       ]

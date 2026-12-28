@@ -26,6 +26,7 @@ mlkitBarcode = "17.3.0"
 zxingCore = "3.5.3"
 firebaseMessaging = "26.0.3"
 media3 = "1.11.2"
+robolectric = "4.18.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -90,6 +91,11 @@ firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging
 # Voice messages and videos in chats
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
+
+# Store screenshots (app/src/test/java/xyz/vmflow/screenshots): the real app
+# under Robolectric, answering from demo fixtures. No emulator needed.
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+ktor-client-mock = { group = "io.ktor", name = "ktor-client-mock", version.ref = "ktor" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

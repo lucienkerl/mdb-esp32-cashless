@@ -105,6 +105,11 @@ Play Console → **All apps** → **Create app**:
 
 ## 4. Turn on Play App Signing and register the upload key
 
+> **Already shipping APKs?** (`docs/android/apk-release.md`) Then do not let
+> Google create the app signing key: upload this keystore's key as the app
+> signing key instead (*Use a different key*), or store installs and sideloaded
+> APKs will not be able to update each other.
+
 Play Console → your app → **Test and release → Setup → App integrity → App
 signing**. Choose *Let Google create and manage my app signing key*, then
 register the certificate of the keystore from step 2 as the upload
@@ -161,9 +166,19 @@ hands you the artefact for it:
 From then on every `internal`/`release` dispatch goes through the API.
 
 If you ended up on a **personal** account after all (section 1), production is
-gated behind a closed test with 12 testers for 14 days. The `internal` lane is
-what feeds that test — dispatch it as often as you like; only the console's
-counter has to be satisfied.
+gated behind a closed test with at least 12 opted-in testers for 14 days in a
+row. Internal testing does **not** count. VMflow is published from the personal
+account "Buchwerk.dev", so it goes through this:
+
+1. Play Console → **Testing → Closed testing** → create a track (the default
+   "Closed testing" track is Play's `alpha`), add a tester list (Google
+   accounts) and copy the opt-in link for the testers.
+2. The very first `.aab` goes up by hand (above), into that closed track.
+3. After that, dispatch lane `closed` for every new build; testers get it as an
+   update.
+4. Once the console shows 12 testers for 14 days, apply for production access
+   (Dashboard), answer the questions about the test, and after approval use
+   `promote` with `promote_from: closed` (or `release`).
 
 ## 8. Store listing
 
@@ -178,12 +193,23 @@ The `metadata` and `release` lanes push these from
 | `changelogs/default.txt` | "What's new" | 500 |
 | `images/phoneScreenshots/*.png` | phone screenshots | ≥ 2 required |
 
-**Screenshots are hand-managed.** iOS generates them from UI tests via
-`snapshot`; Android has no `androidTest` sources to generate them from, so
-Screengrab would mean writing a UI-test suite first. Drop PNGs into
-`images/phoneScreenshots/` (and `images/tenInchScreenshots/` for tablets) and
-they upload with the next `metadata` or `release` run. The iOS screenshots are
-**not** reusable: at 1320 × 2868 they exceed Play's 2:1 aspect-ratio cap.
+**Screenshots are generated from the real app.** A Robolectric test
+(`app/src/test/java/xyz/vmflow/screenshots/StoreScreenshots.kt`) starts
+`MainActivity` against the iOS demo fixtures (`ios/VMflow/Fixtures`, served by a
+Ktor mock engine, no server and no emulator needed) and writes
+`images/phoneScreenshots/1_dashboard.png … 6_products.png` (1080 × 2160) for
+`de-DE` and `en-US`:
+
+```bash
+cd android
+./gradlew :app:testDebugUnitTest --tests '*StoreScreenshots*' -Pscreenshots
+```
+
+Without `-Pscreenshots` the test is skipped, so the normal unit-test run is
+unaffected. Icon (`images/icon.png`, 512 px) and feature graphic
+(`images/featureGraphic.png`, 1024 × 500) come from `brand/generate.mjs`. The
+iOS screenshots are **not** reusable: at 1320 × 2868 they exceed Play's 2:1
+aspect-ratio cap.
 
 These are set **by hand** in the console and block publishing while empty —
 `supply` cannot touch any of them:
@@ -203,8 +229,9 @@ Actions → **Android Release** → Run workflow.
 | lane | what it does |
 |---|---|
 | `internal` | builds, signs, uploads to the internal testing track. The `beta`/TestFlight equivalent. No store listing is touched. |
+| `closed` | builds, signs, uploads to the closed testing track (`alpha`) with release notes. What a personal account's 14-day test runs on. No store listing is touched. |
 | `release` | regenerates the release notes, builds, signs, uploads binary **and** listing to production |
-| `promote` | moves the build already on the internal track to production without rebuilding — the exact bytes testers vetted. No iOS equivalent. |
+| `promote` | moves the build already on the internal (or, with `promote_from: closed`, the closed) track to production without rebuilding — the exact bytes testers vetted. No iOS equivalent. |
 | `metadata` | listing text and screenshots only, no binary |
 | `release_notes` | dry run: generates and prints the notes, needs no secrets |
 

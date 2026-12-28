@@ -24,6 +24,11 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.PersonRemove
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import xyz.vmflow.ui.settings.DeleteAccountDialog
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Badge
@@ -95,6 +100,18 @@ fun DashboardScreen(
         }
     }
     var expandedIds by remember { mutableStateOf(setOf<String>()) }
+    var accountMenu by remember { mutableStateOf(false) }
+    var deletingAccount by remember { mutableStateOf(false) }
+    if (deletingAccount) {
+        DeleteAccountDialog(
+            companyName = uiState.organization?.name,
+            onDeleted = {
+                deletingAccount = false
+                onLogout()
+            },
+            onDismiss = { deletingAccount = false },
+        )
+    }
 
     val inboxCount by InboxCounter.count.collectAsState()
     val whatsAppUnread by InboxCounter.whatsAppUnread.collectAsState()
@@ -146,16 +163,36 @@ fun DashboardScreen(
                             contentDescription = stringResource(R.string.notif_title),
                         )
                     }
-                    IconButton(onClick = {
-                        scope.launch {
-                            viewModel.signOut()
-                            onLogout()
+                    Box {
+                        IconButton(onClick = { accountMenu = true }) {
+                            Icon(
+                                Icons.Outlined.AccountCircle,
+                                contentDescription = stringResource(R.string.account_menu),
+                            )
                         }
-                    }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = stringResource(R.string.action_sign_out),
-                        )
+                        DropdownMenu(expanded = accountMenu, onDismissRequest = { accountMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_sign_out)) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                                onClick = {
+                                    accountMenu = false
+                                    scope.launch {
+                                        viewModel.signOut()
+                                        onLogout()
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete_account_menu), color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = {
+                                    Icon(Icons.Outlined.PersonRemove, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                },
+                                onClick = {
+                                    accountMenu = false
+                                    deletingAccount = true
+                                },
+                            )
+                        }
                     }
                 }
             )

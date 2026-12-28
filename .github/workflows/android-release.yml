@@ -7,10 +7,10 @@ on:
         description: "fastlane lane"
         required: true
         type: choice
-        options: [internal, release, promote, metadata, release_notes]
+        options: [internal, closed, release, promote, metadata, release_notes]
         default: internal
       notes:
-        description: "release lane — release notes source"
+        description: "release/closed lane — release notes source"
         required: false
         type: choice
         options:
@@ -26,9 +26,15 @@ on:
         required: false
         type: string
       version_code:
-        description: "promote lane — versionCode to promote (empty = whatever is on the internal track)"
+        description: "promote lane — versionCode to promote (empty = whatever is on the source track)"
         required: false
         type: string
+      promote_from:
+        description: "promote lane — track to promote from"
+        required: false
+        type: choice
+        options: [internal, closed]
+        default: internal
 
 permissions:
   contents: write # the release lane pushes the android-v* tag it releases from
@@ -85,10 +91,11 @@ jobs:
           NOTES_SINCE: ${{ inputs.notes_since }}
           ROLLOUT: ${{ inputs.rollout }}
           VERSION_CODE: ${{ inputs.version_code }}
+          PROMOTE_FROM: ${{ inputs.promote_from }}
         run: |
           ARGS=()
           case "$LANE" in
-            release)
+            release|closed)
               ARGS+=("notes:$NOTES")
               if [ -n "$NOTES_SINCE" ]; then ARGS+=("since:$NOTES_SINCE"); fi
               if [ -n "$ROLLOUT" ]; then ARGS+=("rollout:$ROLLOUT"); fi
@@ -96,6 +103,7 @@ jobs:
             promote)
               if [ -n "$ROLLOUT" ]; then ARGS+=("rollout:$ROLLOUT"); fi
               if [ -n "$VERSION_CODE" ]; then ARGS+=("version_code:$VERSION_CODE"); fi
+              if [ -n "$PROMOTE_FROM" ]; then ARGS+=("from:$PROMOTE_FROM"); fi
               ;;
             release_notes)
               if [ -n "$NOTES_SINCE" ]; then ARGS+=("since:$NOTES_SINCE"); fi
@@ -107,7 +115,7 @@ jobs:
       # get the very first .aab, which Play requires you to upload by hand
       # through the console before the API will accept anything.
       - name: Upload the built bundle
-        if: always() && (inputs.lane == 'internal' || inputs.lane == 'release')
+        if: always() && (inputs.lane == 'internal' || inputs.lane == 'closed' || inputs.lane == 'release')
         uses: actions/upload-artifact@v5
         with:
           name: vmflow-release-aab
@@ -119,7 +127,7 @@ jobs:
       # 1. Tag the commit that was built:
       #
       #      android-v<version>-<code>      went to the production track
-      #      android-build-<version>-<code> internal track only
+      #      android-build-<version>-<code> internal or closed track only
       #
       #    The release-notes generator diffs against `android-v*`, so only a
       #    build that actually shipped may move that anchor — otherwise the
@@ -134,7 +142,7 @@ jobs:
       #    already shipped. The `chore(android):` subject keeps this commit out
       #    of the next release's notes.
       - name: Tag the built commit and persist its release notes
-        if: success() && (inputs.lane == 'release' || inputs.lane == 'internal')
+        if: success() && (inputs.lane == 'release' || inputs.lane == 'internal' || inputs.lane == 'closed')
         env:
           LANE: ${{ inputs.lane }}
         run: |
@@ -155,7 +163,7 @@ jobs:
             MSG="Android $VERSION (versionCode $CODE) released to production"
           else
             TAG="android-build-${VERSION}-${CODE}"
-            MSG="Android $VERSION (versionCode $CODE) uploaded to the internal track"
+            MSG="Android $VERSION (versionCode $CODE) uploaded to the $LANE track"
           fi
 
           git config user.name "github-actions[bot]"

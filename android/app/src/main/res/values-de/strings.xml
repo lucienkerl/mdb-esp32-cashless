@@ -1281,4 +1281,17 @@
     <string name="chat_draw_redo">Wiederholen</string>
     <string name="chat_draw_select">Auswählen</string>
     <string name="chat_draw_delete">Löschen</string>
+    <!-- Account deletion (Google Play requires it in the app) -->
+    <string name="account_menu">Konto</string>
+    <string name="delete_account_menu">Konto löschen</string>
+    <string name="delete_account_title">Konto löschen?</string>
+    <string name="delete_account_body">Dein Konto wird endgültig gelöscht. Das lässt sich nicht rückgängig machen. Die Firma und ihre Daten bleiben für deine Kollegen erhalten.</string>
+    <string name="delete_account_confirm">Konto löschen</string>
+    <string name="delete_account_last_admin_title">Du bist der letzte Admin</string>
+    <string name="delete_account_last_admin_body">Du bist der einzige Admin von %1$s. Mit deinem Konto werden auch die Firma und alle ihre Daten endgültig gelöscht: Automaten, Verkäufe, Lagerbestand, registrierte Geräte und das Kassenbuch.</string>
+    <string name="delete_account_type_name">Zur Bestätigung den Firmennamen eingeben:</string>
+    <string name="delete_account_confirm_company">Firma und Konto löschen</string>
+    <string name="delete_account_name_mismatch">Der Name stimmt nicht mit dem Firmennamen überein.</string>
+    <string name="delete_account_failed">Das Konto konnte nicht gelöscht werden.</string>
+    <string name="delete_account_done">Dein Konto wurde gelöscht.</string>
 </resources>

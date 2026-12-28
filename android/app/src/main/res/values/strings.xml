@@ -1285,4 +1285,17 @@
     <string name="chat_draw_redo">Redo</string>
     <string name="chat_draw_select">Select</string>
     <string name="chat_draw_delete">Delete</string>
+    <!-- Account deletion (Google Play requires it in the app) -->
+    <string name="account_menu">Account</string>
+    <string name="delete_account_menu">Delete account</string>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_body">Your account will be deleted permanently. This cannot be undone. The company and its data stay as they are for your colleagues.</string>
+    <string name="delete_account_confirm">Delete account</string>
+    <string name="delete_account_last_admin_title">You are the last admin</string>
+    <string name="delete_account_last_admin_body">You are the only admin of %1$s. Deleting your account also deletes the company and all of its data permanently: machines, sales, warehouse stock, registered devices and the cash book.</string>
+    <string name="delete_account_type_name">Type the company name to confirm:</string>
+    <string name="delete_account_confirm_company">Delete company and account</string>
+    <string name="delete_account_name_mismatch">The name does not match the company name.</string>
+    <string name="delete_account_failed">The account could not be deleted.</string>
+    <string name="delete_account_done">Your account has been deleted.</string>
 </resources>

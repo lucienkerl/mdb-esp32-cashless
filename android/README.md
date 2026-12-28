@@ -60,6 +60,12 @@ server with its own Firebase project overrides all four.
 
 The server (or the push relay) must send through the same Firebase project.
 
+## Installing without the Play Store (APK)
+
+GitHub Actions → **Android APK** builds a signed release APK and publishes it as
+a GitHub Release (`android-apk-*`). Setup and the signing-key caveat when the
+Play Store is added later: [docs/android/apk-release.md](../docs/android/apk-release.md).
+
 ## Releasing to Google Play
 
 Releases go out through GitHub Actions → **Android Release**, which runs the

@@ -129,6 +129,30 @@ platform :android do
     )
   end
 
+  desc "Build, sign and upload to the closed testing track (with release notes)"
+  lane :closed do |options|
+    # Personal developer accounts (Buchwerk.dev is one) only get production
+    # access after a closed test with at least 12 opted-in testers for 14 days.
+    # Internal testing does not count towards that, so this lane feeds the
+    # closed track, Play's "alpha". Testers see the "What's new" text, hence
+    # the notes; the listing is left alone like in `internal`.
+    stamp_release_notes(since: options[:since]) unless options[:notes].to_s == "keep"
+
+    json_key = play_auth
+    build_aab
+
+    upload_to_play_store(
+      json_key: json_key,
+      track: "alpha",
+      release_status: "completed",
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: false
+    )
+  end
+
   desc "Build, sign, upload binary + listing to production"
   lane :release do |options|
     # Options (all optional):
@@ -166,20 +190,22 @@ platform :android do
     )
   end
 
-  desc "Promote the build already on the internal track to production, without rebuilding"
+  desc "Promote the build already on a testing track to production, without rebuilding"
   lane :promote do |options|
     # Play has no App Store equivalent for this: the artefact that testers
     # already vetted moves tracks untouched, so production ships the exact bytes
     # that were tested rather than a fresh build of the same commit.
     #
     #   version_code:26082703  promote one specific build (default: whatever is
-    #                          currently on the internal track)
+    #                          currently on the source track)
+    #   from:closed            promote from the closed track instead of internal
     json_key = play_auth
+    from = options[:from].to_s == "closed" ? "alpha" : "internal"
 
     upload_to_play_store(
       **rollout_options(rollout: options[:rollout]),
       json_key: json_key,
-      track: "internal",
+      track: from,
       track_promote_to: "production",
       version_code: options[:version_code],
       skip_upload_aab: true,

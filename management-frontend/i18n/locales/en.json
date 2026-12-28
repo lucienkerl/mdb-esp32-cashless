@@ -1,11 +1,11 @@
 {
   "legal": {
     "common": {
-      "lastUpdated": "Last updated: July 2026"
+      "lastUpdated": "Last updated: December 2026"
     },
     "privacy": {
       "title": "Privacy Policy",
-      "intro": "This privacy policy explains which personal data is processed when you use VMflow (web application and iOS app), for what purposes, and which rights you have.",
+      "intro": "This privacy policy explains which personal data is processed when you use VMflow (web application, iOS and Android app), for what purposes, and which rights you have.",
       "sections": [
         {
           "heading": "1. Controller",
@@ -35,53 +35,67 @@
           ]
         },
         {
-          "heading": "5. Push notifications (Apple)",
+          "heading": "5. Push notifications",
           "paragraphs": [
-            "If you enable push notifications (e.g. low-stock alerts), we store your iPhone's device token. Delivery is handled by the Apple Push Notification service of Apple Inc., One Apple Park Way, Cupertino, USA. This involves a transfer of data to the USA; Apple is certified under the EU-US Data Privacy Framework. The legal basis is your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time in the iOS settings."
+            "If you enable push notifications (e.g. low-stock alerts), we store a device token of your phone. On iPhone, delivery is handled by the Apple Push Notification service of Apple Inc., One Apple Park Way, Cupertino, USA; on Android by Firebase Cloud Messaging of Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (parent company Google LLC, USA). This may involve a transfer of data to the USA; Apple and Google are certified under the EU-US Data Privacy Framework. The legal basis is your consent (Art. 6(1)(a) GDPR), which you can withdraw at any time in your device settings."
           ]
         },
         {
-          "heading": "6. Camera",
+          "heading": "6. Camera, microphone and photos",
           "paragraphs": [
-            "The iOS app uses the camera exclusively on-device to scan barcodes and QR codes. No photos or videos are captured, stored or uploaded."
+            "The apps use the camera on-device to scan barcodes and QR codes; no images are stored or uploaded in the process.",
+            "Photos, videos, voice recordings and documents only leave your device when you send them yourself in a WhatsApp chat (see section 7). Photos are re-encoded before sending, which removes location and other metadata."
           ]
         },
         {
-          "heading": "7. Cookies and local storage",
+          "heading": "7. WhatsApp chats",
+          "paragraphs": [
+            "If your company has connected WhatsApp Business, messages and media sent by customers or by members of your team are stored on your company's VMflow server and transmitted via the WhatsApp Cloud API of Meta Platforms Ireland Limited, Merrion Road, Dublin 4, Ireland. For every message sent, we store who sent it. Legal bases are Art. 6(1)(b) and (f) GDPR (handling customer enquiries)."
+          ]
+        },
+        {
+          "heading": "8. Location",
+          "paragraphs": [
+            "At your request, the apps can read your device's current location once to enter a machine's position. Only that position is stored, as operational data of the machine. Location is not collected in the background or continuously. You can revoke the permission at any time in your device settings."
+          ]
+        },
+        {
+          "heading": "9. Cookies and local storage",
           "paragraphs": [
             "VMflow uses only technically necessary cookies and local storage (§ 25(2) of the German TDDDG); no consent banner is therefore required. Specifically: an authentication cookie for your session, a cookie storing your language preference, and a browser local-storage entry for the colour scheme (light/dark). There is no tracking, no analytics cookies and no advertising cookies."
           ]
         },
         {
-          "heading": "8. Hosting and processing on our behalf",
+          "heading": "10. Hosting and processing on our behalf",
           "paragraphs": [
             "VMflow is self-operated. The instance hosted by us runs on servers of Contabo GmbH (server location: Germany). Where required, a data-processing agreement under Art. 28 GDPR is in place with the hosting provider. Operators who install VMflow on their own infrastructure are responsible for that processing themselves."
           ]
         },
         {
-          "heading": "9. Server logs",
+          "heading": "11. Server logs",
           "paragraphs": [
             "When you access this website and its interfaces, access data is processed for technical reasons (IP address, time, requested resource). These logs serve operational security and troubleshooting (Art. 6(1)(f) GDPR) and are deleted after a short period."
           ]
         },
         {
-          "heading": "10. Retention and account deletion",
+          "heading": "12. Retention and account deletion",
           "paragraphs": [
-            "You can delete your account at any time directly in the iOS app (Settings → Delete Account). If you are your company's last administrator, the company data is deleted as well after explicit confirmation.",
+            "You can delete your account at any time directly in the app: in the iOS app under Settings → Delete Account, in the Android app on the dashboard via the account icon at the top right → Delete account. If you are your company's last administrator, the company data is deleted as well after explicit confirmation.",
+            "Alternatively, you can request deletion of your account and its data by e-mail to info{'@'}kerl-handel.de, stating your account's e-mail address.",
             "Statutory retention duties (in particular for accounting records under German commercial and tax law) may prevent the immediate erasure of individual data (Art. 17(3)(b) GDPR); such data is deleted once the retention periods expire."
           ]
         },
         {
-          "heading": "11. Your rights",
+          "heading": "13. Your rights",
           "paragraphs": [
             "You have the right of access (Art. 15), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20) and objection to processing based on legitimate interests (Art. 21 GDPR). You may withdraw any consent at any time with effect for the future.",
             "You also have the right to lodge a complaint with a data protection supervisory authority."
           ]
         },
         {
-          "heading": "12. No tracking",
+          "heading": "14. No tracking",
           "paragraphs": [
-            "VMflow uses no analytics, tracking or advertising services — neither on this website nor in the app."
+            "VMflow uses no analytics, tracking or advertising services — neither on this website nor in the apps."
           ]
         }
       ]
