@@ -157,8 +157,8 @@ on both. Same reasoning as the iOS `.p8` secret.
 release created in the console.** This catches everyone once. The workflow
 hands you the artefact for it:
 
-1. Actions → **Android Release** → Run workflow → lane `internal`. The upload
-   step will fail — that is expected and fine.
+1. Actions → **App Release** → Run workflow → platform `android`, lane `test`.
+   The upload step will fail — that is expected and fine.
 2. Download the `vmflow-release-aab` artefact from that run.
 3. Play Console → **Testing → Internal testing → Create new release**, upload
    the `.aab` by hand, roll it out.
@@ -174,11 +174,11 @@ account "Buchwerk.dev", so it goes through this:
    "Closed testing" track is Play's `alpha`), add a tester list (Google
    accounts) and copy the opt-in link for the testers.
 2. The very first `.aab` goes up by hand (above), into that closed track.
-3. After that, dispatch lane `closed` for every new build; testers get it as an
-   update.
+3. After that, dispatch **App Release** with lane `test` for every new build;
+   testers get it as an update.
 4. Once the console shows 12 testers for 14 days, apply for production access
    (Dashboard), answer the questions about the test, and after approval use
-   `promote` with `promote_from: closed` (or `release`).
+   lane `android-promote` (or `release`).
 
 ## 8. Store listing
 
@@ -224,16 +224,20 @@ These are set **by hand** in the console and block publishing while empty —
 
 ## 9. Releasing
 
-Actions → **Android Release** → Run workflow.
+Actions → **App Release** → Run workflow, usually for both apps at once:
+[docs/app-release.md](../app-release.md). The Android side runs these fastlane
+lanes:
 
-| lane | what it does |
-|---|---|
-| `internal` | builds, signs, uploads to the internal testing track. The `beta`/TestFlight equivalent. No store listing is touched. |
-| `closed` | builds, signs, uploads to the closed testing track (`alpha`) with release notes. What a personal account's 14-day test runs on. No store listing is touched. |
-| `release` | regenerates the release notes, builds, signs, uploads binary **and** listing to production |
-| `promote` | moves the build already on the internal (or, with `promote_from: closed`, the closed) track to production without rebuilding — the exact bytes testers vetted. No iOS equivalent. |
-| `metadata` | listing text and screenshots only, no binary |
-| `release_notes` | dry run: generates and prints the notes, needs no secrets |
+| App Release lane | fastlane lane | what it does |
+|---|---|---|
+| `test` | `closed` | builds, signs, uploads to the closed testing track (`alpha`) with release notes. No store listing is touched. |
+| `release` | `release` | builds, signs, uploads binary **and** listing to production |
+| `android-promote` | `promote from:closed` | moves the build already on the closed track to production without rebuilding — the exact bytes testers vetted |
+| `metadata` | `metadata` | listing text and screenshots only, no binary |
+| `notes` | – | preview of the shared release notes, needs no secrets |
+
+The `internal` lane still exists in the Fastfile for manual use; the workflow
+does not offer it.
 
 Unlike the App Store, Play reviews **after** the upload rather than gating it,
 so there is no "submit for review" step — a successful production upload *is*
@@ -248,24 +252,16 @@ Dispatch options:
   of regenerating it, for hand-written notes.
 - `notes_since: <ref>` — generate the notes against `<ref>` rather than the last
   tag.
-- `version_code: <code>` — for `promote`, pick a specific build instead of
-  whatever is currently on the internal track.
 
-Afterwards the workflow tags the commit it built and commits the generated
-notes back, exactly as the iOS pipeline does:
-
-| tag | meaning |
-|---|---|
-| `android-v<version>-<code>` | went to the production track |
-| `android-build-<version>-<code>` | internal track only |
-
-Only `android-v*` anchors the release notes, so the commits in an internal build
-still show up in the next real release's notes instead of vanishing.
+The workflow tags what it uploaded and keeps the notes of a release in git; the
+tags are listed in [docs/app-release.md](../app-release.md).
 
 ## 10. versionCode
 
 `versionCode` is `yyMMdd * 100 + the day's commit count` — `26082703` is the
-third commit of 2026-08-27 (`android/app/build.gradle`). Play permanently
+third commit of 2026-08-27. The App Release workflow computes it once for both
+apps (`VMFLOW_BUILD`, also the iOS build number) and raises it past any build
+number already tagged; local builds derive it in `android/app/build.gradle`. Play permanently
 refuses a versionCode it has already seen, so this must only ever increase.
 
 Two consequences:

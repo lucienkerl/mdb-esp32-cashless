@@ -20,9 +20,10 @@
 #     no `assert_review_submission_started` counterpart — a successful
 #     `upload_to_play_store` to production IS the submission.
 #
-# UPLOADS HAPPEN ONLY FROM CI. versionCode is derived from the build date plus
-# the day's commit count (android/app/build.gradle); local archives are for
-# debugging and would burn a versionCode that CI then cannot reuse.
+# UPLOADS HAPPEN ONLY FROM CI. The App Release workflow passes one version and
+# build number for both apps (VMFLOW_VERSION / VMFLOW_BUILD, docs/app-release.md);
+# local archives are for debugging and would burn a versionCode that CI then
+# cannot reuse.
 
 default_platform(:android)
 

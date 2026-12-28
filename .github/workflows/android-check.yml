@@ -27,5 +27,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests and debug build
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      # assembleRelease (unsigned without the secrets): the minified R8 build the
+      # stores and the APK get, which a debug build does not exercise.
+      - name: Unit tests, debug and release build
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease

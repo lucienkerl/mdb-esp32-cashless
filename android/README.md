@@ -55,31 +55,31 @@ Push needs the values of a Firebase Android app with the package name
 The defaults in `app/build.gradle` are the Firebase project **VMflow**
 (`vmflow-29de5`), whose service account the VMflow Push Relay uses; only
 `FIREBASE_API_KEY` has to come from outside (GitHub secret of the same name for
-the Android Release workflow, or `~/.gradle/gradle.properties` locally). A
+the App Release workflow, or `~/.gradle/gradle.properties` locally). A
 server with its own Firebase project overrides all four.
 
 The server (or the push relay) must send through the same Firebase project.
 
 ## Installing without the Play Store (APK)
 
-GitHub Actions → **Android APK** builds a signed release APK and publishes it as
-a GitHub Release (`android-apk-*`). Setup and the signing-key caveat when the
+GitHub Actions → **App Release** (`test` or `release`, `apk` ticked) also builds a
+signed release APK and publishes it as a GitHub Release (`android-apk-*`). Setup and the signing-key caveat when the
 Play Store is added later: [docs/android/apk-release.md](../docs/android/apk-release.md).
 
 ## Releasing to Google Play
 
-Releases go out through GitHub Actions → **Android Release**, which runs the
-fastlane lanes in `fastlane/Fastfile`: `internal` (internal testing track),
-`release` (production, with auto-generated release notes), `promote` (move the
-tested build to production without rebuilding), `metadata` (store listing only)
-and `release_notes` (dry run).
+Releases go out through GitHub Actions → **App Release**, together with iOS
+(same version, build number and release notes): see
+[docs/app-release.md](../docs/app-release.md). It runs the fastlane lanes in
+`fastlane/Fastfile`: `closed` (closed test), `release` (production), `promote`
+(move the tested build to production without rebuilding) and `metadata`.
 
 The one-time account, keystore and service-account setup — and the fact that
 Play requires the very first upload to go through the console by hand — is in
 [docs/android/play-console-setup.md](../docs/android/play-console-setup.md).
 
-Do not upload from your machine: `versionCode` is derived from the build date
-plus the day's commit count, and a local upload burns a number CI cannot reuse.
+Do not upload from your machine: CI passes the shared version and build number
+(`VMFLOW_VERSION` / `VMFLOW_BUILD`), and a local upload burns a number CI cannot reuse.
 Local release builds come out unsigned on purpose when the keystore env vars
 are absent.
 

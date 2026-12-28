@@ -82,7 +82,7 @@ My Apps → **+** → New App:
   Without this, the first `beta` dispatch fails "no suitable application records".
 
 ## 5. First TestFlight build
-GitHub → Actions → **iOS Release** → Run workflow → lane `beta`. This uploads the
+GitHub → Actions → **App Release** → Run workflow → platform `ios`, lane `test`. This uploads the
 first build; TestFlight processing takes a few minutes.
 
 ## 6. Store listing (before `release` / review submission)
@@ -114,10 +114,12 @@ submission if empty:
   which is what lets the automated submissions below go through untouched.
 
 ## 8. Releasing (no App Store Connect visit needed)
-Actions → **iOS Release** → Run workflow → lane `release`. That single dispatch:
+Actions → **App Release** → Run workflow → lane `release` (platform `both` also
+releases Android with the same version and notes, see `docs/app-release.md`).
+That single dispatch:
 
 1. regenerates the localized release notes from the commits since the last
-   `ios-v*` tag (see `release-notes.md`) and prints them to the job summary,
+   release tag (see `release-notes.md`) and prints them to the job summary,
 2. builds, signs and uploads the binary plus all metadata and screenshots,
 3. **selects the uploaded build** — deliver waits out build processing and
    attaches it to the version by itself,

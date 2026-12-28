@@ -4,7 +4,8 @@ The fastest way to get the app onto Android devices without the Play Store:
 GitHub Actions builds a signed release APK and attaches it to a GitHub Release.
 On the phone, download the file and install it.
 
-Workflow: `.github/workflows/android-apk.yml` (**Android APK**).
+Workflow: `.github/workflows/app-release.yml` (**App Release**, Android `test` or
+`release` with `apk` ticked), see [docs/app-release.md](../app-release.md).
 
 ## One-time: keystore and secrets
 
@@ -37,12 +38,12 @@ Workflow: `.github/workflows/android-apk.yml` (**Android APK**).
 
 ## Publishing an APK
 
-Actions → **Android APK** → *Run workflow* (branch `main`). Tick
-*prerelease* for a test build.
+Actions → **App Release** → *Run workflow* (branch `main`), lane `test` (the APK
+becomes a pre-release) or `release`, `apk` ticked (the default).
 
-The result is a release `android-apk-<version>-<versionCode>` under the repo's
-Releases with the file `VMflow-<version>-<versionCode>.apk` and the changes since
-the last Play release (same notes engine as the Play pipeline). It is never
+The result is a release `android-apk-<version>-<build>` under the repo's
+Releases with the file `VMflow-<version>-<build>.apk` and the same release notes
+as the stores. It is never
 marked "Latest", so the firmware releases keep that spot.
 
 The repository is public, so the release — and the APK — can be downloaded by

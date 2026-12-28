@@ -18,7 +18,9 @@
 # certificate/profile calls and `upload_to_app_store`/`upload_to_testflight`
 # both go through it (Apple forums thread 698117 re: distribution certs).
 #
-# Build numbers: both prebuild scripts run `git rev-list --count HEAD`
+# Build numbers: in CI the App Release workflow passes VMFLOW_VERSION and
+# VMFLOW_BUILD (shared with Android, docs/app-release.md) and both prebuild
+# scripts use them. Without them both scripts run `git rev-list --count HEAD`
 # independently (app + extension). In CI nothing commits mid-build, so they
 # always agree; locally a commit landing between the two stamps mismatched
 # CFBundleVersions, which App Store Connect rejects. Policy: UPLOADS HAPPEN
