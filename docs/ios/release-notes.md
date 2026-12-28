@@ -17,11 +17,17 @@ its own tests: `ruby scripts/lib/release_notes_core_test.rb`.
 Preview what the next release would say, without building or uploading anything:
 
 ```bash
-ruby ios/scripts/release_notes.rb --print
+ruby scripts/app_release_notes.rb --print
 ```
 
-or in CI: Actions → **iOS Release** → lane `release_notes` (needs no secrets;
-the result lands in the job summary).
+or in CI: Actions → **App Release** → lane `notes` (needs no secrets; the result
+lands in the job summary).
+
+Since the shared **App Release** workflow, iOS and Android get one changelog:
+`scripts/app_release_notes.rb` reads the commits under `ios/` **and**
+`android/` since the older of the last `ios-v*` / `android-v*` tags and writes
+the same bullets for both stores (see `docs/app-release.md`). The per-platform
+scripts below still work for local previews.
 
 ## What goes in
 

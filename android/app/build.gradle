@@ -5,12 +5,30 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Base version, bumped by hand. The date is stamped at build time so a
-// version string from the field identifies the exact build.
-def versionBase = "2.0"
+// Base version, shared with iOS: app-version.txt at the repository root,
+// bumped by hand. The date is stamped at build time so a version string from
+// the field identifies the exact build.
+//
+// The "App Release" workflow computes version and build number ONCE and hands
+// them to both apps as VMFLOW_VERSION (e.g. 1.0.261228) and VMFLOW_BUILD
+// (e.g. 26122803), so iOS and Android ship the same numbers even when one
+// build finishes after midnight. Without them (local builds) both are derived
+// here exactly as before.
+def versionBase = rootProject.file("../app-version.txt").text.trim()
 def buildDate = new Date()
 def versionDate = buildDate.format("yyMMdd")
+def envVersion = System.getenv("VMFLOW_VERSION") ?: ""
+def envBuild = System.getenv("VMFLOW_BUILD") ?: ""
 def displayVersion = "${versionBase}.${buildDate.format("M.d")}"
+if (envVersion) {
+    // 1.0.261228 -> 1.0.12.28, the short form the settings screen shows.
+    def m = envVersion =~ /^(.*)\.\d\d(\d\d)(\d\d)$/
+    if (m.matches()) {
+        displayVersion = "${m.group(1)}.${m.group(2).toInteger()}.${m.group(3).toInteger()}"
+    } else {
+        displayVersion = envVersion
+    }
+}
 
 // Number of commits made today, capped at 99. Only used to widen the
 // versionCode below; see there for why.
@@ -50,8 +68,8 @@ android {
         // given day. Monotonic within a day (the count grows) and across days
         // (the date dominates), and at 8 digits still far below Play's ceiling
         // of 2100000000. Never hand-lower it.
-        versionCode versionDate.toInteger() * 100 + commitsToday
-        versionName "${versionBase}.${versionDate}"
+        versionCode envBuild ? envBuild.toInteger() : versionDate.toInteger() * 100 + commitsToday
+        versionName envVersion ?: "${versionBase}.${versionDate}"
         buildConfigField "String", "DISPLAY_VERSION", "\"${displayVersion}\""
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

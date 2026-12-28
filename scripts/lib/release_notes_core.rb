@@ -81,7 +81,7 @@ module ReleaseNotesCore
   Config = Struct.new(
     :label,             # "iOS" / "Android" — used in the job-summary heading
     :tag_glob,          # git tag pattern anchoring the range, e.g. "ios-v*"
-    :pathspec,          # git pathspec limiting the commits, e.g. ":(top)ios/"
+    :pathspec,          # git pathspec(s) limiting the commits, e.g. ":(top)ios/"
     :pathspec_label,    # human-readable form of the above, for log lines
     :char_limit,        # store's hard limit for the release-notes field
     :default_max_bullets,
@@ -136,7 +136,8 @@ module ReleaseNotesCore
     else
       args << "--max-count=#{config.max_fallback_commits}"
     end
-    args += ["--", config.pathspec]
+    # One pathspec or several (the shared app notes read ios/ and android/).
+    args += ["--", *Array(config.pathspec)]
 
     git(*args).split("\x1e").map do |record|
       sha, subject, body = record.strip.split("\x1f", 3)

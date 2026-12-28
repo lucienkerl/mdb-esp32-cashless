@@ -2,8 +2,8 @@
 
 Fallback for when GitHub's macOS runners don't pick up jobs ("The job was not
 acquired by Runner of type hosted even after multiple attempts"). The
-`iOS Release` workflow runs on the Mac only when you dispatch it with
-**runner: mac**; the default stays the GitHub runner.
+iOS job of the `App Release` workflow runs on the Mac only when you dispatch it
+with **ios_runner: mac**; the default stays the GitHub runner.
 
 ## Safety
 
@@ -38,7 +38,7 @@ acquired by Runner of type hosted even after multiple attempts"). The
 
 ## Use
 
-*Actions → iOS Release → Run workflow*, pick the lane and **runner: mac**.
+*Actions → App Release → Run workflow*, pick the app(s), the lane and **ios_runner: mac**.
 
 ## Remove again
 

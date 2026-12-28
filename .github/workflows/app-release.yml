@@ -1,0 +1,507 @@
+name: App Release
+
+# One release pipeline for both mobile apps. Pick the app(s) and what to do:
+#
+#   test     iOS → TestFlight, Android → Play closed test (+ APK pre-release)
+#   release  iOS → App Store review, auto-release once approved,
+#            Android → Play production (+ APK release)
+#   metadata store listings only (texts, screenshots), no build
+#   notes    preview the release notes, uploads nothing
+#   ios-submit       submit the build already in App Store Connect for review
+#   ios-screenshots  regenerate the App Store screenshots
+#   android-promote  move the build on the closed test to production, no rebuild
+#
+# Both apps get the SAME version (app-version.txt + build date, e.g. 1.0.261228)
+# and the SAME build number (e.g. 26122803), computed once in `prepare`, and
+# the SAME release notes, generated once from the commits under ios/ and
+# android/ (scripts/app_release_notes.rb). Docs: docs/app-release.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "App(s)"
+        required: true
+        type: choice
+        options: [both, ios, android]
+        default: both
+      lane:
+        description: "What to do (test, release, metadata, notes; ios-*/android-* only for that app)"
+        required: true
+        type: choice
+        options: [test, release, metadata, notes, ios-submit, ios-screenshots, android-promote]
+        default: test
+      notes:
+        description: "Release notes: auto = from the commits since the last release, keep = the committed files"
+        required: false
+        type: choice
+        options: [auto, keep]
+        default: auto
+      notes_since:
+        description: "Optional git ref to generate the notes against (default: the apps' last release tags)"
+        required: false
+        type: string
+      apk:
+        description: "Android test/release: also publish the APK as a GitHub Release for direct download"
+        required: false
+        type: boolean
+        default: true
+      ios_runner:
+        description: "iOS: github = GitHub macOS runner; mac = Lucien's Mac (label vmflow-mac, docs/ios/self-hosted-mac-runner.md)"
+        required: false
+        type: choice
+        options: [github, mac]
+        default: github
+      rollout:
+        description: "Android release/promote: staged rollout fraction, e.g. 0.2 for 20% (empty = everyone)"
+        required: false
+        type: string
+
+permissions:
+  contents: write # tags, the APK release and the release-notes commit
+
+concurrency:
+  group: app-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      ios: ${{ steps.plan.outputs.ios }}
+      android: ${{ steps.plan.outputs.android }}
+      ios_lane: ${{ steps.plan.outputs.ios_lane }}
+      android_lane: ${{ steps.plan.outputs.android_lane }}
+      kind: ${{ steps.plan.outputs.kind }}
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The notes diff against the last ios-v*/android-v* tags and the build
+          # number looks at today's commits and tags: a shallow clone has neither.
+          fetch-depth: 0
+
+      - name: Plan the run
+        id: plan
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          LANE: ${{ inputs.lane }}
+        run: |
+          IOS=false; ANDROID=false
+          case "$PLATFORM" in
+            both) IOS=true; ANDROID=true ;;
+            ios) IOS=true ;;
+            android) ANDROID=true ;;
+          esac
+          # Lanes that exist on one store only pick their app themselves.
+          case "$LANE" in
+            ios-*) IOS=true; ANDROID=false ;;
+            android-*) IOS=false; ANDROID=true ;;
+            notes) ;;
+          esac
+          case "$LANE" in
+            test) IOS_LANE=beta; ANDROID_LANE=closed ;;
+            release) IOS_LANE=release; ANDROID_LANE=release ;;
+            metadata) IOS_LANE=metadata; ANDROID_LANE=metadata ;;
+            ios-submit) IOS_LANE=submit; ANDROID_LANE= ;;
+            ios-screenshots) IOS_LANE=screenshots; ANDROID_LANE= ;;
+            android-promote) IOS_LANE=; ANDROID_LANE=promote ;;
+            notes) IOS_LANE=; ANDROID_LANE= ;;
+            *) echo "::error::Unknown lane $LANE"; exit 1 ;;
+          esac
+          [ -n "$IOS_LANE" ] || IOS=false
+          [ -n "$ANDROID_LANE" ] || ANDROID=false
+          # test/release build new binaries; they carry a version and notes.
+          case "$LANE" in test|release) KIND=build ;; notes) KIND=notes ;; *) KIND=other ;; esac
+          {
+            echo "ios=$IOS"; echo "android=$ANDROID"
+            echo "ios_lane=$IOS_LANE"; echo "android_lane=$ANDROID_LANE"
+            echo "kind=$KIND"
+          } >> "$GITHUB_OUTPUT"
+          echo "Plan: iOS=$IOS ($IOS_LANE), Android=$ANDROID ($ANDROID_LANE)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Version and build number
+        id: version
+        run: |
+          # Version = app-version.txt + build date (Berlin): 1.0.261228.
+          # Build = yyMMdd * 100 + the day's commit count: 26122803. Bumped past
+          # every build number already tagged today, so a second run on the
+          # same commit (test, then release) never reuses a number — both
+          # stores reject a build number they have seen.
+          BASE=$(tr -d '[:space:]' < app-version.txt)
+          export TZ=Europe/Berlin
+          DATE=$(date +%y%m%d)
+          COUNT=$(git rev-list --count --since="$(date +%Y-%m-%d) 00:00:00" HEAD)
+          [ "$COUNT" -gt 99 ] && COUNT=99
+          BUILD=$((10#$DATE * 100 + COUNT))
+          for n in $(git tag --list 'ios-*' 'android-*' | sed -n 's/.*-\([0-9]\{8\}\)$/\1/p'); do
+            if [ "$n" -ge "$BUILD" ]; then BUILD=$((n + 1)); fi
+          done
+          echo "version=$BASE.$DATE" >> "$GITHUB_OUTPUT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "Version **$BASE.$DATE**, build **$BUILD**" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release notes (one changelog for both apps)
+        if: steps.plan.outputs.kind == 'build' || steps.plan.outputs.kind == 'notes'
+        env:
+          NOTES: ${{ inputs.notes }}
+          NOTES_SINCE: ${{ inputs.notes_since }}
+          IOS: ${{ steps.plan.outputs.ios }}
+          ANDROID: ${{ steps.plan.outputs.android }}
+          KIND: ${{ steps.plan.outputs.kind }}
+        run: |
+          if [ "$KIND" = "notes" ]; then
+            P="ios,android"
+          else
+            P=""
+            [ "$IOS" = "true" ] && P="ios"
+            [ "$ANDROID" = "true" ] && P="${P:+$P,}android"
+          fi
+          ARGS=(--platforms "$P")
+          [ -n "$NOTES_SINCE" ] && ARGS+=(--since "$NOTES_SINCE")
+          if [ "$KIND" = "notes" ]; then
+            ruby scripts/app_release_notes.rb "${ARGS[@]}" --print
+          elif [ "$NOTES" = "keep" ]; then
+            echo "Using the committed release notes" >> "$GITHUB_STEP_SUMMARY"
+          else
+            ruby scripts/app_release_notes.rb "${ARGS[@]}"
+          fi
+
+      - name: Hand the notes to the app jobs
+        if: steps.plan.outputs.kind == 'build'
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-notes
+          path: |
+            ios/fastlane/metadata/*/release_notes.txt
+            android/fastlane/metadata/android/*/changelogs/default.txt
+
+  ios:
+    needs: prepare
+    if: needs.prepare.outputs.ios == 'true'
+    # The Mac is opt-in per run. Reverting = dispatch with ios_runner:github
+    # (the default) and stop/remove the runner; nothing else depends on it.
+    runs-on: ${{ inputs.ios_runner == 'mac' && fromJSON('["self-hosted","macOS","vmflow-mac"]') || 'macos-15' }}
+    timeout-minutes: 60
+    env:
+      # Read by the Fastfile: temporary, non-default keychain instead of setup_ci.
+      VMFLOW_SELF_HOSTED: ${{ inputs.ios_runner == 'mac' && '1' || '' }}
+      # Read by the prebuild scripts of both targets (app + extension).
+      VMFLOW_VERSION: ${{ needs.prepare.outputs.version }}
+      VMFLOW_BUILD: ${{ needs.prepare.outputs.build }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Release notes from prepare
+        if: needs.prepare.outputs.kind == 'build'
+        uses: actions/download-artifact@v5
+        with:
+          name: release-notes
+          path: ${{ github.workspace }}
+
+      - uses: ruby/setup-ruby@v1
+        # Its prebuilt Rubies only install under /Users/runner (GitHub images).
+        if: inputs.ios_runner != 'mac'
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: ios
+
+      - name: Ruby from the Mac (Homebrew, 3.3+), gems in the workspace
+        if: inputs.ios_runner == 'mac'
+        run: |
+          # fastlane's Dir.mktmpdir (App Store Connect key) lands here, wiped at the end.
+          echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          # A runner started from a script/nohup has no UTF-8 locale; fastlane then
+          # crashes re-encoding xcodebuild's typographic quotes ("Cr" on UTF-16).
+          # GitHub's images set this already.
+          echo "LANG=en_US.UTF-8" >> "$GITHUB_ENV"
+          echo "LC_ALL=en_US.UTF-8" >> "$GITHUB_ENV"
+          for d in /opt/homebrew/opt/ruby/bin /usr/local/opt/ruby/bin; do
+            if [ -x "$d/ruby" ]; then echo "$d" >> "$GITHUB_PATH"; export PATH="$d:$PATH"; break; fi
+          done
+          ruby -e 'exit(Gem::Version.new(RUBY_VERSION) >= Gem::Version.new("3.3") ? 0 : 1)' \
+            || { echo "::error::Ruby 3.3+ needed on the Mac (brew install ruby), found $(ruby -v)"; exit 1; }
+          bundle config set --local path vendor/bundle
+          bundle install
+
+      - name: Select Xcode 26 or later
+        # Apple requires the iOS 26 SDK (Xcode 26+) for every App Store upload.
+        # Pick the highest Xcode present rather than a fixed patch, so an image
+        # update can't silently break this.
+        env:
+          RUNNER_KIND: ${{ inputs.ios_runner }}
+        run: |
+          if [ "$RUNNER_KIND" = "mac" ]; then
+            # No sudo on the Mac and no change to its global xcode-select:
+            # DEVELOPER_DIR applies to this job only.
+            XCODE=""; BEST=0
+            for app in /Applications/Xcode*.app; do
+              v=$(defaults read "$app/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)
+              major=${v%%.*}
+              case "$major" in ''|*[!0-9]*) continue;; esac
+              if [ "$major" -ge 26 ] && [ "$major" -ge "$BEST" ]; then XCODE="$app"; BEST=$major; fi
+            done
+            if [ -z "$XCODE" ]; then
+              echo "::error::No Xcode 26 or later in /Applications on the Mac"; ls -d /Applications/Xcode*.app; exit 1
+            fi
+            echo "Using $XCODE for this job"
+            echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+            DEVELOPER_DIR="$XCODE/Contents/Developer" xcodebuild -version
+            exit 0
+          fi
+          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then
+            echo "::error::No Xcode 26 found on this runner"; ls -d /Applications/Xcode_*.app; exit 1
+          fi
+          echo "Selecting $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      # beta/release sign via fastlane match, which clones the private
+      # lucienkerl/vmflow-ios-certs repo over SSH using a read-only deploy key.
+      - name: Load match deploy key
+        if: needs.prepare.outputs.ios_lane == 'beta' || needs.prepare.outputs.ios_lane == 'release'
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.MATCH_SSH_PRIVATE_KEY }}
+
+      - name: Run fastlane lane
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          # Only consulted by the screenshots lane's Snapfile (same 6.9-inch and
+          # iPad 13-inch classes as the newer simulators).
+          SNAPSHOT_DEVICE: "iPhone 16 Pro Max"
+          SNAPSHOT_IPAD_DEVICE: "iPad Pro 13-inch (M4)"
+          LANE: ${{ needs.prepare.outputs.ios_lane }}
+        run: |
+          ARGS=()
+          # prepare already wrote the notes (or kept the committed ones).
+          [ "$LANE" = "release" ] && ARGS+=("notes:keep" "submit:true")
+          bundle exec fastlane "$LANE" "${ARGS[@]}"
+
+      - name: Clean up on the Mac
+        # The App Store Connect key and match's temp files live in RUNNER_TEMP;
+        # the runner only empties it at the start of the next job.
+        if: always() && inputs.ios_runner == 'mac'
+        run: rm -rf "${RUNNER_TEMP:?}"/* || true
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ios-fastlane-logs
+          path: |
+            ios/fastlane/report.xml
+            ~/Library/Logs/gym
+          if-no-files-found: ignore
+
+  android:
+    needs: prepare
+    if: needs.prepare.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Read by android/app/build.gradle (versionName / versionCode).
+      VMFLOW_VERSION: ${{ needs.prepare.outputs.version }}
+      VMFLOW_BUILD: ${{ needs.prepare.outputs.build }}
+      # Push: the Firebase API key of the app; the other Firebase values are
+      # defaults in app/build.gradle. Empty = the app runs without push.
+      FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Release notes from prepare
+        if: needs.prepare.outputs.kind == 'build'
+        uses: actions/download-artifact@v5
+        with:
+          name: release-notes
+          path: ${{ github.workspace }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: android
+
+      - name: Run fastlane lane
+        env:
+          # Service-account JSON for the Play Developer Publishing API, base64.
+          PLAY_JSON_KEY_BASE64: ${{ secrets.PLAY_JSON_KEY_BASE64 }}
+          # The Fastfile decodes the upload keystore and points Gradle at it.
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          LANE: ${{ needs.prepare.outputs.android_lane }}
+          ROLLOUT: ${{ inputs.rollout }}
+        run: |
+          ARGS=()
+          case "$LANE" in
+            closed|release) ARGS+=("notes:keep") ;;
+            promote) ARGS+=("from:closed") ;;
+          esac
+          case "$LANE" in
+            release|promote) [ -n "$ROLLOUT" ] && ARGS+=("rollout:$ROLLOUT") ;;
+          esac
+          bundle exec fastlane "$LANE" "${ARGS[@]}"
+
+      # Always keep the bundle, even on a failed upload: it is what you upload by
+      # hand when Play refuses the API (first release, missing permissions).
+      - name: Keep the built bundle
+        if: always() && needs.prepare.outputs.kind == 'build'
+        uses: actions/upload-artifact@v5
+        with:
+          name: vmflow-release-aab
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: ignore
+
+      # The same build as a signed APK, for installing without the Play Store.
+      # After fastlane, because its `gradle clean` would wipe the APK.
+      - name: Build the APK
+        if: success() && inputs.apk && needs.prepare.outputs.kind == 'build'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          path="$RUNNER_TEMP/upload.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$path"
+          [ -s "$path" ] || { echo "::error::ANDROID_KEYSTORE_BASE64 decoded to an empty file"; exit 1; }
+          ANDROID_KEYSTORE_PATH="$path" ./gradlew --no-daemon assembleRelease
+          rm -f "$path"
+          # Fail here, not on someone's phone, if the signing did not take.
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish the APK as a GitHub Release
+        if: success() && inputs.apk && needs.prepare.outputs.kind == 'build'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ needs.prepare.outputs.build }}
+          LANE: ${{ inputs.lane }}
+        run: |
+          FILE="VMflow-${VERSION}-${BUILD}.apk"
+          mkdir -p dist && cp app/build/outputs/apk/release/app-release.apk "dist/$FILE"
+          TAG="android-apk-${VERSION}-${BUILD}"
+          {
+            echo "Android-App **VMflow ${VERSION}** (Build ${BUILD}) zum direkten Installieren."
+            echo
+            echo "Auf dem Handy die Datei \`${FILE}\` herunterladen, öffnen und die Installation aus dieser Quelle erlauben. Ein Update installiert sich über die vorhandene App, die Anmeldung bleibt erhalten."
+            echo
+            cat fastlane/metadata/android/de-DE/changelogs/default.txt 2>/dev/null || true
+          } > "$RUNNER_TEMP/notes.md"
+          # Never "Latest": that badge belongs to the firmware releases, which
+          # the server imports from GitHub.
+          FLAGS=(--latest=false)
+          [ "$LANE" = "test" ] && FLAGS+=(--prerelease)
+          gh release create "$TAG" "dist/$FILE" \
+            --target "$GITHUB_SHA" \
+            --title "Android ${VERSION} (${BUILD})$([ "$LANE" = "test" ] && echo " · Test")" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            "${FLAGS[@]}"
+          echo "APK: [$TAG]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: android-fastlane-logs
+          path: |
+            android/fastlane/report.xml
+            android/app/build/reports
+          if-no-files-found: ignore
+
+  # Tag what was uploaded, per app, and keep the notes of a release in git.
+  #
+  #   ios-v<version>-<build> / android-v<version>-<build>
+  #       went to App Store review / Play production. Only these move the
+  #       anchor the next release notes are generated from.
+  #   ios-build-… / android-build-…
+  #       TestFlight / closed test only, so their commits still show up in the
+  #       next release's notes.
+  finish:
+    needs: [prepare, ios, android]
+    if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.kind == 'build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Release notes from prepare
+        uses: actions/download-artifact@v5
+        with:
+          name: release-notes
+          path: ${{ github.workspace }}
+
+      - name: Tag and persist the release notes
+        env:
+          LANE: ${{ inputs.lane }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD: ${{ needs.prepare.outputs.build }}
+          IOS_RESULT: ${{ needs.ios.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          tag() { # prefix, message
+            local t="$1-${VERSION}-${BUILD}"
+            if git rev-parse -q --verify "refs/tags/$t" >/dev/null; then
+              echo "::warning::Tag $t already exists — leaving it alone"; return
+            fi
+            git tag -a "$t" -m "$2" "$GITHUB_SHA"
+            git push origin "$t"
+            echo "Tagged \`$t\` — $2" >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          PATHS=()
+          if [ "$IOS_RESULT" = "success" ]; then
+            if [ "$LANE" = "release" ]; then
+              tag ios-v "iOS $VERSION ($BUILD) submitted for App Store review"
+              PATHS+=(ios/fastlane/metadata)
+            else
+              tag ios-build "iOS $VERSION ($BUILD) uploaded to TestFlight"
+            fi
+          fi
+          if [ "$ANDROID_RESULT" = "success" ]; then
+            if [ "$LANE" = "release" ]; then
+              tag android-v "Android $VERSION ($BUILD) released to production"
+              PATHS+=(android/fastlane/metadata)
+            else
+              tag android-build "Android $VERSION ($BUILD) uploaded to the closed test"
+            fi
+          fi
+
+          # The metadata lanes upload what is committed; keep the live notes
+          # there. Best-effort: a protected branch must not fail a release
+          # that already went through. `chore(apps):` keeps this commit out of
+          # the next notes.
+          if [ ${#PATHS[@]} -gt 0 ] && [ -n "$(git status --porcelain -- "${PATHS[@]}")" ]; then
+            git add "${PATHS[@]}"
+            git commit -m "chore(apps): release notes for $VERSION ($BUILD)"
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "Committed the release notes to \`${GITHUB_REF_NAME}\`" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not push the release-notes commit — commit the metadata folders by hand"
+            fi
+          fi

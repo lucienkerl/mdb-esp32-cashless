@@ -44,9 +44,12 @@ targets:
     preBuildScripts:
       - name: Auto-increment build number from git
         script: |
-          BUILD_NUM=$(git -C "${SRCROOT}/.." rev-list --count HEAD)
+          # The App Release workflow passes VMFLOW_VERSION/VMFLOW_BUILD so iOS and Android
+          # ship the same numbers; local builds derive them as before.
+          BUILD_NUM="${VMFLOW_BUILD:-$(git -C "${SRCROOT}/.." rev-list --count HEAD)}"
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUM" "${SRCROOT}/VMflow/Resources/Info.plist"
-          SHORT_VERSION="${MARKETING_VERSION}.$(date +%y%m%d)"
+          BASE=$(tr -d '[:space:]' < "${SRCROOT}/../app-version.txt" 2>/dev/null || true)
+          SHORT_VERSION="${VMFLOW_VERSION:-${BASE:-$MARKETING_VERSION}.$(date +%y%m%d)}"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $SHORT_VERSION" "${SRCROOT}/VMflow/Resources/Info.plist"
         runOnlyWhenInstalling: false
         basedOnDependencyAnalysis: false
@@ -73,9 +76,12 @@ targets:
     preBuildScripts:
       - name: Auto-increment extension build number from git
         script: |
-          BUILD_NUM=$(git -C "${SRCROOT}/.." rev-list --count HEAD)
+          # The App Release workflow passes VMFLOW_VERSION/VMFLOW_BUILD so iOS and Android
+          # ship the same numbers; local builds derive them as before.
+          BUILD_NUM="${VMFLOW_BUILD:-$(git -C "${SRCROOT}/.." rev-list --count HEAD)}"
           /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $BUILD_NUM" "${SRCROOT}/NotificationService/Info.plist"
-          SHORT_VERSION="${MARKETING_VERSION}.$(date +%y%m%d)"
+          BASE=$(tr -d '[:space:]' < "${SRCROOT}/../app-version.txt" 2>/dev/null || true)
+          SHORT_VERSION="${VMFLOW_VERSION:-${BASE:-$MARKETING_VERSION}.$(date +%y%m%d)}"
           /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $SHORT_VERSION" "${SRCROOT}/NotificationService/Info.plist"
         runOnlyWhenInstalling: false
         basedOnDependencyAnalysis: false

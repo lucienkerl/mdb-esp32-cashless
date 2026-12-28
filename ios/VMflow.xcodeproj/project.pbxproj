@@ -906,7 +906,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "BUILD_NUM=$(git -C \"${SRCROOT}/..\" rev-list --count HEAD)\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD_NUM\" \"${SRCROOT}/NotificationService/Info.plist\"\nSHORT_VERSION=\"${MARKETING_VERSION}.$(date +%y%m%d)\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $SHORT_VERSION\" \"${SRCROOT}/NotificationService/Info.plist\"\n";
+			shellScript = "# The App Release workflow passes VMFLOW_VERSION/VMFLOW_BUILD so iOS and Android\n# ship the same numbers; local builds derive them as before.\nBUILD_NUM=\"${VMFLOW_BUILD:-$(git -C \"${SRCROOT}/..\" rev-list --count HEAD)}\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD_NUM\" \"${SRCROOT}/NotificationService/Info.plist\"\nBASE=$(tr -d '[:space:]' < \"${SRCROOT}/../app-version.txt\" 2>/dev/null || true)\nSHORT_VERSION=\"${VMFLOW_VERSION:-${BASE:-$MARKETING_VERSION}.$(date +%y%m%d)}\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $SHORT_VERSION\" \"${SRCROOT}/NotificationService/Info.plist\"\n";
 		};
 		D8695835E12245D68B90C6BF /* Auto-increment build number from git */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -925,7 +925,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "BUILD_NUM=$(git -C \"${SRCROOT}/..\" rev-list --count HEAD)\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD_NUM\" \"${SRCROOT}/VMflow/Resources/Info.plist\"\nSHORT_VERSION=\"${MARKETING_VERSION}.$(date +%y%m%d)\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $SHORT_VERSION\" \"${SRCROOT}/VMflow/Resources/Info.plist\"\n";
+			shellScript = "# The App Release workflow passes VMFLOW_VERSION/VMFLOW_BUILD so iOS and Android\n# ship the same numbers; local builds derive them as before.\nBUILD_NUM=\"${VMFLOW_BUILD:-$(git -C \"${SRCROOT}/..\" rev-list --count HEAD)}\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $BUILD_NUM\" \"${SRCROOT}/VMflow/Resources/Info.plist\"\nBASE=$(tr -d '[:space:]' < \"${SRCROOT}/../app-version.txt\" 2>/dev/null || true)\nSHORT_VERSION=\"${VMFLOW_VERSION:-${BASE:-$MARKETING_VERSION}.$(date +%y%m%d)}\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleShortVersionString $SHORT_VERSION\" \"${SRCROOT}/VMflow/Resources/Info.plist\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
